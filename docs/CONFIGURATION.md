@@ -487,6 +487,11 @@ be set in a real deployment.
 |---|---|---|
 | `TT_OAUTH_BASE_URL` | — | Overrides the OAuth authorize/token origin. Internal, unsupported. A value that is not an absolute `http(s)` URL fails startup validation (`invalid_configuration`, like any other malformed setting). A well-formed URL is honoured **only** when its host is loopback (`127.0.0.0/8` or `[::1]`); any other origin is ignored and the pinned origin is used, so it can never redirect a token exchange to someone else's host. There is no test-harness detection — the guard is the loopback check (`src/core/oauth.ts`). |
 
+For first-run setup, put both app credentials in the owner-only env file
+(`TT_ENV_FILE` or the platform default), outside client JSON. Then run
+`tiktok-mcp-ai login`. The local `tiktok_get_auth_status` result reports
+`app_credentials` without disclosing either value.
+
 The `server.json` registry manifest is hand-maintained, not generated, and
 declares only the variables a registry installer should prompt for:
 `TT_CLIENT_KEY` and `TT_CLIENT_SECRET` (both `isRequired: true` and

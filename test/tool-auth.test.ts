@@ -98,11 +98,45 @@ function dataOf(result: ToolResult<AuthStatus>): AuthStatus {
 // the local report
 // ---------------------------------------------------------------------------
 
+test('first run asks for app setup before login and skips a requested probe', async () => {
+  const sandbox = await fsSandbox();
+  try {
+    const path = join(sandbox.dir, 'missing.env');
+    const ctx = toolCtx(apiCtx(path));
+    for (const lines of [[], APP_CREDENTIALS.slice(0, 1), APP_CREDENTIALS.slice(1)]) {
+      if (lines.length > 0) await writeFile(path, lines.join('\n'), { mode: 0o600 });
+      const result = await getAuthStatusTool.handler({ probe: true }, ctx);
+      assert.equal(dataOf(result).app_credentials, 'missing');
+      assert.equal(dataOf(result).profiles[0]?.probe, undefined);
+      assert.equal(result.hints?.length, 1);
+      const hint = result.hints?.[0];
+      assert.equal(hint?.type, 'user_action');
+      assert.equal(hint?.action, 'configure_server');
+      assert.match(
+        hint?.text ?? '',
+        /TT_CLIENT_KEY and TT_CLIENT_SECRET.*TT_ENV_FILE.*\.env.*login/,
+      );
+      assert.ok((hint?.text.length ?? 0) <= 300);
+      assert.doesNotMatch(
+        JSON.stringify(result),
+        /test-secret|test-client-key|client configuration/,
+      );
+    }
+    await writeFile(path, [...APP_CREDENTIALS, 'TT_TOKEN_EXPIRES_AT=invalid'].join('\n'));
+    const repaired = await getAuthStatusTool.handler({}, ctx);
+    assert.equal(dataOf(repaired).app_credentials, 'present');
+    assert.equal(repaired.hints?.[0]?.type, 'reauth');
+  } finally {
+    await sandbox.cleanup();
+  }
+});
+
 test('a fully granted profile reports every package as ok and needs no hint', async () => {
   await withStore(HEALTHY_DEFAULT, async (path) => {
     const result = await getAuthStatusTool.handler({}, toolCtx(apiCtx(path)));
     const [row] = dataOf(result).profiles;
 
+    assert.equal(dataOf(result).app_credentials, 'present');
     assert.equal(dataOf(result).profiles.length, 1);
     assert.equal(row?.name, 'DEFAULT');
     assert.equal(row?.is_default, true);

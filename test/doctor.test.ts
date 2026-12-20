@@ -411,6 +411,8 @@ test('an installation with nothing configured fails on the app credentials', asy
     assert.match(r.out, /\[info\] env file: no file at /);
     assert.match(r.out, /\[FAIL\] app credentials: missing TikTok app credentials: /);
     assert.match(r.out, /TT_CLIENT_KEY, TT_CLIENT_SECRET/);
+    assert.ok(r.out.indexOf('TT_CLIENT_KEY') < r.out.indexOf('login'));
+    assert.doesNotMatch(r.out, /MCP client configuration/);
     assert.match(r.out, /→ Create an app at developers\.tiktok\.com/);
     // The rows after the failure still ran: the whole point is the full picture.
     assert.match(r.out, /\[ ok \] transport: stdio\n/);

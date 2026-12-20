@@ -607,6 +607,11 @@ function presentValue(
   return undefined;
 }
 
+const APP_SETUP_GUIDANCE =
+  'Create an app at developers.tiktok.com, then set TT_CLIENT_KEY and TT_CLIENT_SECRET in the owner-only env file ' +
+  '(TT_ENV_FILE, ~/.config/tiktok-mcp-ai/.env or %LOCALAPPDATA%\\tiktok-mcp-ai\\.env on Windows). ' +
+  'Then run tiktok-mcp-ai login.';
+
 /**
  * Read one profile's credentials.
  *
@@ -654,8 +659,7 @@ export function readProfile(
     throw configError({
       code: 'missing_credentials',
       message: `missing TikTok app credentials: ${problems.join(', ')}`,
-      remediation:
-        'Create an app at developers.tiktok.com, then set TT_CLIENT_KEY and TT_CLIENT_SECRET in the MCP client configuration or the env file.',
+      remediation: APP_SETUP_GUIDANCE,
     });
   }
   // Every path to the app secret runs through here, so this is where it becomes a

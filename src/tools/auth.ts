@@ -17,7 +17,7 @@ import { z } from 'zod';
 
 import {
   maskOpenId,
-  readCredentialSnapshot,
+  readAuthSnapshot,
   type ProfileCredentialSummary,
 } from '../api/context.js';
 import { getUserInfo } from '../api/user.js';
@@ -76,6 +76,7 @@ export interface ProfileStatus {
 }
 
 export interface AuthStatus {
+  app_credentials: 'present' | 'missing';
   profiles: ProfileStatus[];
 }
 
@@ -191,8 +192,25 @@ export const getAuthStatusTool = defineTool<AuthStatusInput, AuthStatus>({
   },
   input: INPUT,
   handler: async (args, ctx): Promise<ToolResult<AuthStatus>> => {
-    const summaries = await readCredentialSnapshot(ctx.api);
+    const { appCredentials, profiles: summaries } = await readAuthSnapshot(ctx.api);
     const rows = summaries.map(toRow);
+    const data = { app_credentials: appCredentials, profiles: rows };
+    if (appCredentials === 'missing') {
+      return {
+        ok: true,
+        data,
+        hints: [
+          {
+            type: 'user_action',
+            action: 'configure_server',
+            text:
+              'Ask the user to set TT_CLIENT_KEY and TT_CLIENT_SECRET in their private env file ' +
+              '(TT_ENV_FILE, ~/.config/tiktok-mcp-ai/.env or %LOCALAPPDATA%\\tiktok-mcp-ai\\.env on Windows), ' +
+              'then run tiktok-mcp-ai login. Never request secrets in chat.',
+          },
+        ],
+      };
+    }
     const nowMs = ctx.api.clock.now();
 
     if (args.probe === true) {
@@ -240,7 +258,7 @@ export const getAuthStatusTool = defineTool<AuthStatusInput, AuthStatus>({
       hints.push(loginHint(unavailable, scopes));
     }
 
-    const result: ToolResult<AuthStatus> = { ok: true, data: { profiles: rows } };
+    const result: ToolResult<AuthStatus> = { ok: true, data };
     if (hints.length > 0) result.hints = hints;
     return result;
   },

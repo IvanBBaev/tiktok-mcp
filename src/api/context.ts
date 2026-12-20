@@ -288,15 +288,21 @@ export interface ProfileCredentialSummary {
  * reported with no scopes rather than failing the whole call — the same
  * degradation the bootstrap's `profiles()` applies.
  */
-export async function readCredentialSnapshot(
+export async function readAuthSnapshot(
   ctx: ApiContext,
   env: NodeJS.ProcessEnv = process.env,
-): Promise<readonly ProfileCredentialSummary[]> {
+): Promise<{
+  appCredentials: 'present' | 'missing';
+  profiles: readonly ProfileCredentialSummary[];
+}> {
   const path = ctx.settings.envFile ?? resolveEnvFilePath(env);
   const snapshot = await readEnvFile(path);
   const active = ctx.settings.lockProfile ?? ctx.settings.activeProfile;
 
-  return listProfiles(snapshot, env).map((name) => {
+  // The key pair is shared. Only its specific error means setup is missing:
+  // a damaged token expiry must not send the user back to app registration.
+  let appCredentials: 'present' | 'missing' = 'present';
+  const profiles = listProfiles(snapshot, env).map((name) => {
     const base: ProfileCredentialSummary = {
       name,
       isDefault: name === active,
@@ -316,12 +322,22 @@ export async function readCredentialSnapshot(
         summary.refreshExpiresAt = credentials.refreshExpiresAt;
       }
       return summary;
-    } catch {
+    } catch (error) {
+      if (isTikTokError(error) && error.code === 'missing_credentials')
+        appCredentials = 'missing';
       // An unreadable profile is reported as "granted nothing", never as a
       // failed call: the other profiles' answers are still useful.
       return base;
     }
   });
+  return { appCredentials, profiles };
+}
+
+export async function readCredentialSnapshot(
+  ctx: ApiContext,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<readonly ProfileCredentialSummary[]> {
+  return (await readAuthSnapshot(ctx, env)).profiles;
 }
 
 /** The granted scopes of `ctx.profile`, or `[]` when the profile has none. */

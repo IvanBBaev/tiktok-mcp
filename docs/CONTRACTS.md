@@ -740,6 +740,9 @@ export interface ProfileCredentialSummary {
 /** Re-read on EVERY call by contract (TOOLS.md § 6.2) — a `login` in another
  *  terminal changes the answer, and a cached snapshot would let a stale
  *  `[UNAVAILABLE]` outlive the grant that fixed it. */
+export function readAuthSnapshot(
+  ctx: ApiContext, env?: NodeJS.ProcessEnv,
+): Promise<{ appCredentials: 'present' | 'missing'; profiles: readonly ProfileCredentialSummary[] }>;
 export function readCredentialSnapshot(
   ctx: ApiContext, env?: NodeJS.ProcessEnv,
 ): Promise<readonly ProfileCredentialSummary[]>;

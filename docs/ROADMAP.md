@@ -398,7 +398,7 @@ Deps — · Status done · Est 1.5 h
 - **Acceptance:** see `mcp-ai-dx.md` § DX-R2.
 
 #### DX-R6 — Fix the first-run credential diagnostics
-Deps — · Status todo · Est 2 h
+Deps — · Status done · Est 2 h
 
 - **Scope:** **Release-blocking.** Missing or invalid credentials on first start
   produce one clear, actionable error.

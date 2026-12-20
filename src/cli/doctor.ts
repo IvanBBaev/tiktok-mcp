@@ -287,7 +287,9 @@ const envFileCheck: Check = {
           // everything. It is still the first thing to know when nothing works.
           info(
             `no file at ${ctx.envFilePath}; configuration comes from the process environment only`,
-            `Run ${loginCommand(ctx.profile)} to create it.`,
+            hasCode(ctx.credentialsError, 'missing_credentials')
+              ? 'Set TT_CLIENT_KEY and TT_CLIENT_SECRET in this owner-only env file before login.'
+              : `Run ${loginCommand(ctx.profile)} to create it.`,
           ),
     ];
     // Duplicate keys, unknown `TT_*` keys, an unparseable TT_CONFIG_SCHEMA (CC-F1).

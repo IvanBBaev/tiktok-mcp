@@ -668,13 +668,15 @@ Notes:
   | `account` | string | no | configured profile | (common, § 2.2) |
   | `probe` | boolean | no | default `false` | "true = make one live user-info request to confirm the token works. false (default) = report from local state only, no network." |
 
-- **Output:** `{ profiles: [{ name, is_default, open_id_masked,
+- **Output:** `{ app_credentials: "present" | "missing", profiles: [{ name, is_default, open_id_masked,
   scopes: string[], token_expires_at, refresh_expires_at, packages: { auth:
   "ok", video: "ok" | "missing_scope:video.list", publish: ...,
   "publish-write": ... }, probe?: { ok, checked_at } }] }` — the per-profile ×
   per-package availability matrix (§ 6, item 4).
 - **Errors:** shared catalog only (`probe: true` can surface `auth_expired`).
-- **Hints:** `reauth` when any profile's token is expired/rejected;
+- **Hints:** Missing app credentials return a single `user_action` hint
+  (`configure_server`) before any login step and skip the network probe.
+  Otherwise, `reauth` when any profile's token is expired/rejected;
   `user_action` when a package is unavailable for every profile (text mirrors
   the § 6 marker).
 

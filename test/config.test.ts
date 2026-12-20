@@ -571,7 +571,8 @@ test('a profile with no app credentials is a config error naming both keys', () 
   );
   assert.equal(err.code, 'missing_credentials');
   assert.match(err.message, /TT_CLIENT_KEY, TT_CLIENT_SECRET/);
-  assert.match(err.remediation ?? '', /developers\.tiktok\.com/);
+  assert.match(err.remediation ?? '', /developers\.tiktok\.com.*TT_ENV_FILE.*login/);
+  assert.doesNotMatch(err.remediation ?? '', /MCP client configuration/);
 });
 
 test('cc-f2 the process env overlays the file per key, presence-based', () => {
