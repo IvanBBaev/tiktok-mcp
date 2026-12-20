@@ -834,6 +834,34 @@ test('cc-e3 the video title cap counts UTF-16 code units, so an emoji costs 2', 
 // preview (§ 2.6.1)
 // ---------------------------------------------------------------------------
 
+test('the README Quick demo previews the exact Inspector arguments and never uploads', async () => {
+  const readme = await readFile('README.md', 'utf8');
+  const demo = readme.split('## Quick demo\n')[1]?.split('## Features')[0];
+  assert.ok(demo);
+  const blocks = [...demo.matchAll(/```json\n([\s\S]+?)\n```/gu)];
+  assert.equal(blocks.length, 2);
+  const [preview, execute] = blocks.map((match) =>
+    postVideoTool.input.parse(JSON.parse(match[1] ?? '')),
+  );
+  assert.ok(preview && execute);
+  assert.equal(preview.plan_id, undefined);
+  assert.equal(preview.file_path, 'clips/launch-teaser.mp4');
+  assert.match(execute.plan_id ?? '', PLAN_ID_PATTERN);
+  assert.deepEqual(execute, { ...preview, plan_id: execute.plan_id });
+
+  await withCtx({}, async (ctx, dir) => {
+    await mkdir(join(mediaRootOf(dir), 'clips'));
+    await writeMedia(dir, 'clips/launch-teaser.mp4', MEDIA_BYTES);
+    const stub = fakeApi();
+    const result = await withFetch(stub, async () => run(ctx, preview));
+    const data = previewOf(result);
+    assert.ok(data.plan_id);
+    assert.equal(hintsOf(result)[0]?.type, 'approval_required');
+    assert.equal(data.payload.post_info?.['privacy_level'], preview.privacy_level);
+    assert.deepEqual(paths(stub), [CREATOR_PATH]);
+  });
+});
+
 test('a preview reads creator_info and posts nothing to /publish/video/init/', async () => {
   await withCtx({}, async (ctx) => {
     const stub = fakeApi();

@@ -386,7 +386,7 @@ Deps — · Status todo · Est 1 h
   - `npm run check` is green.
 
 #### DX-R2 — Correct the README demo and stale facts, and guard them with a test
-Deps — · Status todo · Est 1.5 h
+Deps — · Status done · Est 1.5 h
 
 - **Scope:** **Release-blocking.**
   - Flatten the Quick demo JSON. Today the strict schema rejects `post_info`.

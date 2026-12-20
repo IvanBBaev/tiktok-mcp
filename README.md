@@ -35,58 +35,43 @@ Full [Support](#support) options are near the end._
 
 ## Quick demo
 
-The signature move is **safe publishing**: a write tool never mutates on the
-first call. Point your MCP client at a TikTok app ([Setup](#setup)), authorize
-once (`npx tiktok-mcp-ai login`), and ask:
+Build the server as described in [Setup](#setup). Set `TT_TOOL_PACKAGES=all`
+and `TT_MEDIA_ROOT` to a dedicated media folder. Leave `TT_WRITE_MODE=plan`,
+run `node bin/tiktok-mcp-ai.cjs login` with that configuration, and start the
+server. Place a video at `clips/launch-teaser.mp4` under the media folder.
 
-**1. "Post this clip — but show me exactly what will happen first."** The model
-calls `tiktok_post_video` **without** a `plan_id`. Nothing is posted: the result
-is a full, human-readable **preview** — the resolved creator identity, the
-privacy level, every flag, the chunk plan for the upload, the exact upstream
-request that would be sent — plus a single-use `plan_id` valid for 10 minutes:
+**1. Preview a private post.** Choose `SELF_ONLY` only if that is the visibility
+you want and the account offers it. Paste these arguments into
+`tiktok_post_video` in the MCP Inspector. Check the account, caption, privacy,
+interaction settings and consent line. A complete preview includes an
+`approval_required` hint and a single-use `plan_id` valid for ten minutes.
 
-```jsonc
-// tiktok_post_video  — preview (no plan_id ⇒ nothing is posted)
+```json
 {
   "source": "file",
   "file_path": "clips/launch-teaser.mp4",
-  "post_info": {
-    "title": "Launch day! #buildinpublic",
-    "privacy_level": "PUBLIC_TO_EVERYONE",
-  },
+  "title": "Launch day! #buildinpublic",
+  "privacy_level": "SELF_ONLY"
 }
 ```
 
-**2. "Looks right — do it."** The model calls the **same tool again with the
-`plan_id`** from the preview. The payload is re-resolved through the identical
-code path, its SHA-256 digest is compared against the plan, the plan is consumed
-atomically, and only then is the upload dispatched — so a retry can never
-double-post, and nothing but the previewed payload can ever run:
+**2. Publish only after explicit approval.** Replace the example `plan_id`
+with the one from the preview and call `tiktok_post_video` again. Keep all
+other arguments identical. If anything changes, request a new preview.
 
-```jsonc
-// tiktok_post_video  — execute (the plan_id selects execution)
+```json
 {
   "source": "file",
   "file_path": "clips/launch-teaser.mp4",
-  "post_info": {
-    "title": "Launch day! #buildinpublic",
-    "privacy_level": "PUBLIC_TO_EVERYONE",
-  },
-  "plan_id": "plan_9f2c7b1e4a6d0c83f5b2e19a7d4c6f80",
+  "title": "Launch day! #buildinpublic",
+  "privacy_level": "SELF_ONLY",
+  "plan_id": "plan_9f2c7b1e4a6d0c83f5b2e19a7d4c6f80"
 }
 ```
 
-**3. "Did anything actually post?"** Every attempt — intent before the request,
-outcome after — is written to a local append-only journal. Read it back with a
-tool, no matter which client made the post:
-
-```bash
-npx tiktok-mcp-ai doctor   # among other checks: reconciles the publish journal
-```
-
-All read tools are safe to call anytime; the four write tools are the only ones
-gated by plan-then-execute, and they return the `publish_id` immediately so the
-model can poll `tiktok_get_publish_status` for the terminal state.
+**3. Check the outcome.** Call `tiktok_get_publish_status` with the returned
+`publish_id` to check TikTok's processing status. Use
+`tiktok_list_publish_journal` to read local attempts and outcomes.
 
 ## Features
 
@@ -197,7 +182,9 @@ npm install
 npm run build
 ```
 
-Or run the published package directly, without cloning:
+Run the local build with `node bin/tiktok-mcp-ai.cjs`. For a client, set
+`command` to `node` and pass the absolute path to that file in `args`.
+The following `npx` examples require a release available in your npm registry:
 
 ```bash
 npx tiktok-mcp-ai
@@ -381,7 +368,7 @@ knobs. See [.env.example](.env.example) for a template and
 | `TT_CLIENT_SECRET` | yes | — | TikTok app client secret. Never logged or returned by any tool. |
 | `TT_MEDIA_ROOT` | no | — (fail-closed) | The only directory `FILE_UPLOAD` tools may read media from; unset ⇒ `source:"file"` is rejected locally. Choose a dedicated media folder, never `$HOME`. |
 | `TT_VERIFIED_URL_PREFIXES` | no | — | Comma-separated `https://` prefixes verified in the developer portal, so the plan phase can catch unverifiable `PULL_FROM_URL` domains early. **Advisory only** — TikTok's portal is the source of truth. |
-| `TT_TOOL_PACKAGES` | no | `core` | Comma-separated list of packages (`auth`, `user`, `video`, `publish`, `publish-write`, `analytics`) or a profile: `core` = all reads, `all` = everything. |
+| `TT_TOOL_PACKAGES` | no | `core` | Comma-separated list of packages (`auth`, `user`, `video`, `publish`, `publish-write`, `analytics`, `embed`) or a profile: `core` = default reads, `all` = everything. |
 | `TT_PACKAGES_DENY` | no | — | Packages forced off regardless of `TT_TOOL_PACKAGES` (deny wins). |
 | `TT_PACKAGES_READONLY` | no | `0` | `1` registers only read-only tools (unregisters `publish-write`). |
 | `TT_WRITE_MODE` | no | `plan` | `plan` (default — preview then `plan_id`), `apply` (**trusted automation only: no injection resistance**), or `deny` (the `publish-write` package is not registered). |
@@ -421,11 +408,11 @@ independently:
 
 | Control | Effect |
 | ------- | ------ |
-| `TT_TOOL_PACKAGES` | Which packages are registered at all. `core` (default) = the read packages `auth,user,video,publish,analytics`; `all` adds `publish-write`. |
+| `TT_TOOL_PACKAGES` | Which packages are registered at all. `core` (default) = the read packages `auth,user,video,publish,analytics`; `all` adds `publish-write` and `embed`. |
 | `TT_PACKAGES_DENY` | Packages forced off even if enabled above (deny always wins). |
 | `TT_PACKAGES_READONLY=1` / `TT_WRITE_MODE=deny` | Two ways to drop the write tools: `PACKAGES_READONLY` registers only read-only tools; `WRITE_MODE=deny` unregisters the `publish-write` package specifically. |
 
-A read-only deployment (`core`, the default) never even registers the four write
+A read-only deployment (`core`, the default) never even registers the six write
 tools, and its derived login scopes never carry posting authority — so a leaked
 read token cannot post. See [Security notes](#security-notes) for the full model.
 
@@ -513,8 +500,9 @@ with an `[UNAVAILABLE: …]` prefix naming the `login` command that fixes it.
 
 All tools carry MCP annotations (`readOnlyHint`, `destructiveHint`,
 `idempotentHint`, `openWorldHint`) so clients can apply the right confirmation
-UX. Read tools are safe to call anytime; the four `publish-write` tools are the
-only writes, gated by plan-then-execute.
+UX. The six write tools are in `publish-write`. The four individual publishing
+tools and batch publishing use previews in plan mode. Cancelling a scheduled
+publish changes the local queue immediately.
 
 ### Tool packages
 
@@ -522,12 +510,11 @@ Tools are grouped into packages so you can expose only what a given client needs
 (fewer tools keep the model focused). Set `TT_TOOL_PACKAGES` to a comma-separated
 list of profiles or package names:
 
-- `core` (default) — `auth`, `user`, `video`, `publish`, `analytics` (all the
-  read tools, including the read-only publishing context: creator info, publish
-  status, and the journal reader, and the computed video analytics).
-- `all` — `core` plus `publish-write` (the four write tools).
+- `core` (default) — `auth`, `user`, `video`, `publish`, `analytics` (includes the read-only publishing context: creator info, publish
+  status, and the journal reader, plus video analytics).
+- `all` — `core` plus `publish-write` and `embed`.
 - Individual packages: `auth`, `user`, `video`, `publish`, `publish-write`,
-  `analytics`.
+  `analytics`, `embed`.
 
 `TT_PACKAGES_DENY` removes packages even if enabled; `TT_PACKAGES_READONLY=1`
 forces the `publish-write` package off. Packages group by **risk class**, so the
@@ -540,7 +527,7 @@ TT_TOOL_PACKAGES=core
 
 ### The plan-then-execute contract
 
-The four `publish-write` tools never mutate on the first call:
+In plan mode, an individual video or photo post or draft follows these steps.
 
 1. **Preview** — call the tool **without** a `plan_id`. It runs every *read*
    step for real (the `creator_info` pre-flight on direct-post tools, media

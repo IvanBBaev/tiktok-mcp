@@ -175,7 +175,9 @@ in any result, hint, error message, progress notification, or journal line.
 
 ### 2.6 Write safety — the plan/execute contract
 
-One mechanism gates all four write tools. (rationale: SYNTHESIS § 2.8)
+The four individual publishing tools and `tiktok_publish_batch` use this
+contract in plan mode. The sixth write tool, `tiktok_cancel_scheduled`,
+cancels a local queue entry directly (§ 3.14).
 
 **There is no `apply` parameter.** The `apply` boolean is deleted from the
 surface. The presence of `plan_id` alone selects the step:
@@ -388,7 +390,7 @@ The dialog is asked **once per approval**:
 
 (rationale: SYNTHESIS § 2.3)
 
-- **Default `false` on all four write tools; default `true` on
+- **Default `false` on all four individual publishing tools; default `true` on
   `tiktok_get_publish_status`.**
 - A write apply returns `publish_id` **immediately**, plus a `poll` hint
   carrying the exact tool name (`tiktok_get_publish_status`), the
@@ -458,7 +460,7 @@ The dialog is asked **once per approval**:
 TikTok's API has no scheduling, so scheduling is local: a promise this machine
 keeps, not one TikTok does.
 
-- **Queue.** Each of the four write tools accepts `run_at` on its **apply**
+- **Queue.** Each of the four individual publishing tools accepts `run_at` on its **apply**
   call (with `plan_id`): an ISO-8601 date-time with `Z` or an explicit offset,
   strictly in the future and at most 30 days ahead (else `invalid_params`,
   plan unspent). The apply runs § 2.6.3 up to the plan check, then — instead of
@@ -1285,7 +1287,7 @@ Notes:
   | Field | Type | Req | Constraints | `.describe()` |
   |---|---|---|---|---|
   | `account` | string | no | | (common) |
-  | `items` | array | yes | 1–10 `{ tool, args }`; `tool` one of the four write tools; `args` without `plan_id`, `force`, `wait_for_completion`, `run_at` | "The publishes, 1–10, applied in this order." |
+  | `items` | array | yes | 1–10 `{ tool, args }`; `tool` one of the four individual publishing tools; `args` without `plan_id`, `force`, `wait_for_completion`, `run_at` | "The publishes, 1–10, applied in this order." |
   | `plan_id` | string | no | `plan_` + 32 lowercase hex characters | "Omit to preview. To apply, the plan_id from the batch preview, after the user approved it." |
   | `run_at` | string | no | as § 3.10; forwarded to every item | (as § 3.10) |
 
@@ -1898,7 +1900,7 @@ reads it. `resources/unsubscribe` answers `{}` for any URI, subscribed or not.
 ## Appendix A — `fail_reason` → recovery mapping
 
 Normative `fail_recovery` texts returned by `tiktok_get_publish_status`
-(§ 3.6) when `status: "FAILED"`, and by the four write tools' applied result
+(§ 3.6) when `status: "FAILED"`, and by the four individual publishing tools' applied result
 when `wait_for_completion: true` observed a terminal `FAILED` (§ 3.10):
 
 | `fail_reason` | Recovery text (normative) |
