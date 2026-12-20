@@ -512,13 +512,17 @@ publishing requires an explicit re-login opting into `video.publish` /
 Every claim below is a statement about a file in this repository, and each one
 names the file so it can be checked rather than believed.
 
-- **Minimal runtime dependency set** (two direct runtime dependencies), root
+- **Minimal runtime dependency set** (three direct runtime dependencies), root
   `package-lock.json` committed. `npm audit --omit=dev --audit-level=high` runs
   in CI (`.github/workflows/ci.yml`, the ubuntu/Node 22 leg) and fails the
   build on a high or critical advisory in a *runtime* dependency. It is
   deliberately **not** part of `npm run check`: the local gate must not turn
   red because a registry-side advisory was published overnight, on a machine
   that may be offline.
+- Routine npm updates have a seven-day Dependabot cooldown. Security updates
+  remain eligible immediately. The overrides for `test-exclude@8.0.0` keep
+  the coverage tool on patched glob and minimatch releases. Remove the
+  overrides once its declared dependency ranges include those releases.
 - **Every third-party GitHub Action is pinned to a full 40-character commit
   SHA**, with the human-readable version in a trailing comment — across all of
   `ci.yml`, `codeql.yml`, `pages.yml`, `publish.yml`, `publish-mcp.yml` and
