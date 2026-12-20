@@ -46,7 +46,7 @@ import {
   rm,
 } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import type { Clock } from './clock.js';
 import { systemClock } from './clock.js';
@@ -220,6 +220,19 @@ export type EnvFileSnapshot = ExistingEnvFile | MissingEnvFile;
 // ---------------------------------------------------------------------------
 // path resolution
 // ---------------------------------------------------------------------------
+
+/**
+ * Format paths for tool results only. Keep real paths in file operations,
+ * stored schedules and plan bindings. Compare components, not string prefixes.
+ */
+export function displayPath(value: string): string {
+  if (!isAbsolute(value)) return value;
+  const suffix = relative(homedir(), value);
+  if (suffix === '') return '~';
+  if (suffix === '..' || suffix.startsWith('..' + sep) || isAbsolute(suffix))
+    return value;
+  return '~/' + suffix.split(sep).join('/');
+}
 
 function expandTilde(value: string): string {
   if (value === '~') return homedir();

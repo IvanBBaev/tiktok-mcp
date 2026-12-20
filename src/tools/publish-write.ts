@@ -26,6 +26,8 @@
  */
 
 import { z } from 'zod';
+import { displayPath } from '../core/config.js';
+import { MEDIA_LIMITS } from '../api/media.js';
 
 import {
   auditRestrictionsActive,
@@ -289,7 +291,7 @@ async function resolveSource(
     value: {
       block: {
         type: 'file',
-        resolved_path: media.path,
+        resolved_path: displayPath(media.path),
         file_size: media.size,
         chunk_summary: {
           file_size: media.size,
@@ -453,7 +455,8 @@ const POST_VIDEO_INPUT = toolInput({
   video_cover_timestamp_ms: z
     .number()
     .int()
-    .nonnegative()
+    .min(0)
+    .max(MEDIA_LIMITS.maxDurationSec * 1000)
     .optional()
     .describe(
       "Video frame to use as the cover, in milliseconds from the start. Omit for TikTok's " +

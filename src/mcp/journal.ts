@@ -37,7 +37,7 @@ import { mkdir, open, rename, stat, type FileHandle } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import type { Clock } from '../core/clock.js';
-import { canonicalProfileName, resolveEnvFilePath } from '../core/config.js';
+import { displayPath, canonicalProfileName, resolveEnvFilePath } from '../core/config.js';
 import { withEnvLock } from '../core/env-lock.js';
 import { TikTokError } from '../core/errors.js';
 import { silentLogger, type Logger } from '../core/log.js';
@@ -453,7 +453,7 @@ function unreadable(path: string, cause: unknown): TikTokError {
     kind: 'internal',
     code: 'journal_unreadable',
     message:
-      `The journal file at ${path} is missing or unreadable. Publishes may still have ` +
+      `The journal file at ${displayPath(path)} is missing or unreadable. Publishes may still have ` +
       'happened — verify with tiktok_list_videos. Ask the user to check the file if an ' +
       'audit trail is required.',
     retryable: false,

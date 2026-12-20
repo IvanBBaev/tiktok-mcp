@@ -38,7 +38,8 @@ function issuePath(path: readonly PropertyKey[]): string {
  * told it is missing. Every other issue keeps zod's own wording.
  */
 export const argumentErrorMap: z.core.$ZodErrorMap = (issue) =>
-  issue.code === 'invalid_type' && issue.input === undefined
+  (issue.code === 'invalid_type' || issue.code === 'invalid_value') &&
+  issue.input === undefined
     ? 'required argument is missing'
     : undefined;
 

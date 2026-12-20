@@ -32,6 +32,7 @@
  *   and only records what it saw.
  */
 
+import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import {
@@ -1785,7 +1786,7 @@ test('a plan whose total is not the file size is refused before the first PUT', 
     assert.equal(error.kind, 'policy');
     assert.equal(error.code, 'plan_mismatch');
     assert.match(error.message, /The file changed since plan/);
-    assert.ok(error.message.includes(media.path));
+    assert.ok(error.message.includes(displayPath(media.path)));
     assert.equal(stub.puts.length, 0);
   });
 });

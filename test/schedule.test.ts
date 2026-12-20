@@ -16,6 +16,7 @@
  * `creator_info` and no file, so the only upstream call is the inbox init.
  */
 
+import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -384,7 +385,7 @@ test('tiktok_list_scheduled lists summaries only, filtered and sorted by run_at'
       data.entries.map((e) => e.schedule_id),
       [sooner, later],
     );
-    assert.equal(data.schedule_path, join(h.dir, 'schedule.json'));
+    assert.equal(data.schedule_path, displayPath(join(h.dir, 'schedule.json')));
     const wire = JSON.stringify(data);
     assert.ok(!wire.includes('payload_digest') && !wire.includes('open_id'));
     assert.ok(!wire.includes(VIDEO_URL), 'the approved arguments stay in the file');

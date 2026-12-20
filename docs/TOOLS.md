@@ -71,8 +71,10 @@ every tool):
   by prior local writes.
 - Write tools: `destructiveHint: true` because a published post (or delivered
   draft) **cannot be edited or deleted through this server** — an irreversible
-  external effect, which is exactly what the hint exists to signal;
-  `idempotentHint: false` because re-invocation creates a new publish attempt.
+  external effect. Both draft tools keep this warning because the server
+  cannot retract delivery to the creator's inbox, even though it does not
+  publish the draft. Every repeated write starts a new attempt, so these
+  tools use `idempotentHint: false`.
 - `tiktok_cancel_scheduled` is the one non-destructive write: it changes only
   the local schedule (`openWorldHint: false`), removes nothing that exists
   upstream (`destructiveHint: false`), and cancelling twice leaves the entry
@@ -116,6 +118,13 @@ Every tool returns:
 - `data.meta.account` echoes the resolved profile name on every call.
 - Output is always valid JSON, whatever gets truncated (CC-G2); truncation
   never removes `ok`, `error`, or `hints` (CC-G7).
+
+Local paths under the server user's home directory appear with a `~/`
+prefix in tool results and mirrored resources. This applies to
+`journal_path`, `schedule_path`, `log_path` and the file preview's
+`resolved_path`. Paths outside the home directory keep their original form.
+Use the original `file_path` argument when applying a preview. The server
+still binds the actual file path to the plan.
 
 ### 2.2 The `account` parameter
 
@@ -562,9 +571,9 @@ seven. Per-tool sections list only additions.
 | `media_root_not_configured` | no | "source \"file\" is disabled: the operator has not set TT_MEDIA_ROOT (the only directory this server may read media from). Ask the user to set TT_MEDIA_ROOT in the server configuration and restart, or host the media on a verified URL and use source \"url\"." |
 | `schedule_full` | no | "The local publish schedule already holds 50 pending entries. Cancel some with tiktok_cancel_scheduled, or let the runner publish them first." Only on an apply with `run_at` (§ 2.10); the plan stays unspent. |
 | `schedule_unreadable` | no | "The publish schedule at <path> cannot be read: <problem>." — `kind: config`; the file is never rewritten while it cannot be read, so no entry is lost. Also raised by § 3.9 and § 3.14. |
-| `file_outside_media_root` | no | "file_path resolves to <resolved_abs_path>, which is outside the configured media root <TT_MEDIA_ROOT>. This server only reads media inside that directory (operator policy). Ask the user to move the file there or to change TT_MEDIA_ROOT. Do not attempt alternative paths." |
-| `file_not_found` | no | "file_path <resolved_abs_path> does not exist or is not a regular file. Ask the user for the correct path under <TT_MEDIA_ROOT>." |
-| `file_empty` | no | "file_path <resolved_abs_path> is an empty file (0 bytes). Ask the user for the correct path under <TT_MEDIA_ROOT>." |
+| `file_outside_media_root` | no | "file_path resolves to <display_path>, which is outside the configured media root <TT_MEDIA_ROOT>. This server only reads media inside that directory (operator policy). Ask the user to move the file there or to change TT_MEDIA_ROOT. Do not attempt alternative paths." |
+| `file_not_found` | no | "file_path <display_path> does not exist or is not a regular file. Ask the user for the correct path under <TT_MEDIA_ROOT>." |
+| `file_empty` | no | "file_path <display_path> is an empty file (0 bytes). Ask the user for the correct path under <TT_MEDIA_ROOT>." |
 | `file_too_large` | no | "The file is <size> bytes; TikTok's maximum is <cap>. The user must shorten or re-encode the video." |
 | `url_prefix_unverified` | no | "<field> does not match any verified URL prefix configured in TT_VERIFIED_URL_PREFIXES. TikTok only pulls media from domains its developer verified in the TikTok developer portal — this is a platform rule, not a server setting. Use source \"file\" for local video files, or ask the user to host the media under a verified prefix. No request was sent." |
 | `upload_interrupted` | no | "Upload failed at chunk <i>/<n> after automatic retries (publish_id <publish_id>). The upload cannot be resumed; TikTok will expire this attempt on its own. Check tiktok_get_publish_status for <publish_id>; if the user still wants the post, generate a fresh preview and apply again — that creates a NEW publish attempt." |
@@ -1025,7 +1034,7 @@ Notes:
   | `disable_comment` | boolean | no | default `true` | "Comments are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
   | `disable_duet` | boolean | no | default `true` | "Duets are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
   | `disable_stitch` | boolean | no | default `true` | "Stitches are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
-  | `video_cover_timestamp_ms` | integer | no | ≥ 0 | "Video frame to use as the cover, in milliseconds from the start. Omit for TikTok's default." |
+  | `video_cover_timestamp_ms` | integer | no | 0–600000 ms (server media limit) | "Video frame to use as the cover, in milliseconds from the start. Omit for TikTok's default." |
   | `brand_content_toggle` | boolean | no | default `false` | "true ONLY when the user states this is paid partnership / branded content for a third party. Incompatible with privacy_level SELF_ONLY — and therefore unavailable while the app is unaudited. Adds the Branded Content consent line to the preview." |
   | `brand_organic_toggle` | boolean | no | default `false` | "true when the post promotes the user's OWN business (organic branded content)." |
   | `is_aigc` | boolean | no | default from `TT_DEFAULT_AIGC_LABEL` (ships as `true`) | "Label the post as AI-generated content on TikTok. Defaults to true because posts made through an AI assistant usually are. Set false only if the user confirms the content is not AI-generated." |

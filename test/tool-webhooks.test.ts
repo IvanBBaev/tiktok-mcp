@@ -4,6 +4,7 @@
  * beside a real env file in an `fsSandbox()`.
  */
 
+import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -114,7 +115,7 @@ test('newest first, limit cuts the answer but not total_matching, and the path i
     assert.equal(byDefault.events.length, 20);
     assert.equal(byDefault.events[0]?.received_at, records[24]?.received_at);
     assert.equal(byDefault.meta.total_matching, 25);
-    assert.equal(byDefault.meta.log_path, join(dir, 'webhooks.ndjson'));
+    assert.equal(byDefault.meta.log_path, displayPath(join(dir, 'webhooks.ndjson')));
     const three = dataOf(await listWebhookEventsTool.handler({ limit: 3 }, ctx));
     assert.equal(three.events.length, 3);
   });
@@ -200,6 +201,6 @@ test('without TT_ENV_FILE in settings the default env file location is used', as
       listWebhookEventsTool.handler({}, { ...ctx, api: { ...ctx.api, settings } }),
     );
     const data = dataOf(await pending);
-    assert.equal(data.meta.log_path, join(dir, 'webhooks.ndjson'));
+    assert.equal(data.meta.log_path, displayPath(join(dir, 'webhooks.ndjson')));
   });
 });

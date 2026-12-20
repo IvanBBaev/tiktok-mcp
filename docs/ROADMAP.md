@@ -784,7 +784,7 @@ Deps — · Status done · Est 2 h
   messages.
 
 #### DX-R8 — Tighten schema bounds and error wording
-Deps — · Status todo · Est 1 h
+Deps — · Status done · Est 1 h
 
 - **Scope:** tighten the schema bounds and the error wording.
 

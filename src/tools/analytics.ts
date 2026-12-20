@@ -465,7 +465,8 @@ const ANALYTICS_INPUT = toolInput({
     .number()
     .int()
     .optional()
-    .describe(`How many top videos to return (0–${MAX_TOP}).`),
+    .describe(`How many top videos to return (0–${MAX_TOP}).`)
+    .meta({ minimum: 0, maximum: MAX_TOP }),
 });
 
 type VideoAnalyticsInput = z.infer<typeof ANALYTICS_INPUT>;

@@ -12,7 +12,7 @@
 
 import { z } from 'zod';
 
-import { canonicalProfileName, resolveEnvFilePath } from '../core/config.js';
+import { displayPath, canonicalProfileName, resolveEnvFilePath } from '../core/config.js';
 import { UPSTREAM_NOTICE, defineTool, toolInput } from '../mcp/define.js';
 import type { Hint, ToolResult } from '../mcp/result.js';
 import {
@@ -161,7 +161,7 @@ export const listWebhookEventsTool = defineTool<
       data: {
         events,
         meta: {
-          log_path: logPath,
+          log_path: displayPath(logPath),
           total_matching: matching.length,
           skipped_lines: skippedLines,
         },

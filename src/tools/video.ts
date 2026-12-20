@@ -201,7 +201,13 @@ const LIST_INPUT = toolInput({
       "Opaque pagination token from the previous result's meta.next_cursor. Pass it back " +
         'unchanged. Do not construct this value yourself.',
     ),
-  max_count: z.number().int().optional().describe('Videos per page (1–20).'),
+  // Advertise the actual range while preserving CC-C5 for older callers.
+  max_count: z
+    .number()
+    .int()
+    .optional()
+    .describe('Videos per page (1–20).')
+    .meta({ minimum: MIN_PAGE_SIZE, maximum: MAX_PAGE_SIZE }),
   fetch_all: z
     .boolean()
     .optional()

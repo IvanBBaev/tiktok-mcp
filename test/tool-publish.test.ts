@@ -17,6 +17,7 @@
  * env file is all the isolation this needs.
  */
 
+import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -188,7 +189,10 @@ test('an error entry carries its code and no publish_id', async () => {
 test('the journal path is reported, so a human can go and read the file', async () => {
   const result = await withJournal([], async (ctx, dir) => {
     const answer = await listPublishJournalTool.handler({}, ctx);
-    assert.equal(dataOf(answer).meta.journal_path, join(dir, 'journal.ndjson'));
+    assert.equal(
+      dataOf(answer).meta.journal_path,
+      displayPath(join(dir, 'journal.ndjson')),
+    );
     return answer;
   });
   assert.equal(dataOf(result).entries.length, 0);

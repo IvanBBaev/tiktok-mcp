@@ -29,6 +29,7 @@
  * preview (CC-D3/CC-D4).
  */
 
+import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import {
   mkdir,
@@ -604,7 +605,7 @@ test('cc-d8 a media root that does not exist is a config error naming the root',
       assert.equal(error.kind, 'config');
       assert.equal(error.code, 'media_root_not_configured');
       // The operator has to fix this, so the value they set is quoted back.
-      assert.ok(error.message.includes(missingRoot));
+      assert.ok(error.message.includes(displayPath(missingRoot)));
       assert.ok(error.message.includes('does not exist or cannot be read'));
       return true;
     });
@@ -642,8 +643,8 @@ test('cc-d8 an absolute path outside the root is file_outside_media_root', async
       assert.ok(isTikTokError(error));
       assert.equal(error.kind, 'validation');
       assert.equal(error.code, 'file_outside_media_root');
-      assert.ok(error.message.includes(outside));
-      assert.ok(error.message.includes(box.root));
+      assert.ok(error.message.includes(displayPath(outside)));
+      assert.ok(error.message.includes(displayPath(box.root)));
       assert.ok(error.message.includes('Do not attempt alternative paths'));
       return true;
     });
@@ -665,7 +666,7 @@ test('cc-d8 a .. traversal that climbs out of the root is file_outside_media_roo
       (error: unknown) => {
         assert.ok(isTikTokError(error));
         assert.equal(error.code, 'file_outside_media_root');
-        assert.ok(error.message.includes(outside));
+        assert.ok(error.message.includes(displayPath(outside)));
         return true;
       },
     );
@@ -706,7 +707,7 @@ test('cc-d8 a sibling directory that merely prefixes the root name is rejected',
       assert.ok(isTikTokError(error));
       assert.equal(error.kind, 'validation');
       assert.equal(error.code, 'file_outside_media_root');
-      assert.ok(error.message.includes(evil));
+      assert.ok(error.message.includes(displayPath(evil)));
       return true;
     });
   } finally {
@@ -733,7 +734,7 @@ test(
         assert.ok(isTikTokError(error));
         assert.equal(error.kind, 'validation');
         assert.equal(error.code, 'file_outside_media_root');
-        assert.ok(error.message.includes(weird));
+        assert.ok(error.message.includes(displayPath(weird)));
         return true;
       });
     } finally {
@@ -758,7 +759,7 @@ test(
         assert.equal(error.code, 'file_outside_media_root');
         // The *resolved* target is reported: containment ran after realpath,
         // which is the only order that catches this.
-        assert.ok(error.message.includes(outside));
+        assert.ok(error.message.includes(displayPath(outside)));
         return true;
       });
     } finally {
@@ -781,7 +782,7 @@ test(
         assert.equal(error.kind, 'validation');
         assert.equal(error.code, 'file_not_found');
         // The candidate is named, never the target it failed to reach.
-        assert.ok(error.message.includes(link));
+        assert.ok(error.message.includes(displayPath(link)));
         assert.equal(error.message.includes('ghost.mp4'), false);
         return true;
       });
@@ -798,8 +799,8 @@ test('cc-d1 a file_path that does not exist under the root is file_not_found', a
       assert.ok(isTikTokError(error));
       assert.equal(error.kind, 'validation');
       assert.equal(error.code, 'file_not_found');
-      assert.ok(error.message.includes(path.join(box.root, 'ghost.mp4')));
-      assert.ok(error.message.includes(box.root));
+      assert.ok(error.message.includes(displayPath(path.join(box.root, 'ghost.mp4'))));
+      assert.ok(error.message.includes(displayPath(box.root)));
       return true;
     });
   } finally {
@@ -844,7 +845,7 @@ test('cc-d8 a directory inside the root is not a regular file', async () => {
       assert.equal(error.kind, 'validation');
       assert.equal(error.code, 'file_not_found');
       assert.ok(error.message.includes('is not a regular file'));
-      assert.ok(error.message.includes(dir));
+      assert.ok(error.message.includes(displayPath(dir)));
       return true;
     });
   } finally {
@@ -864,8 +865,8 @@ test('cc-d1 a zero-byte file is file_empty, so no init is spent on it', async ()
       assert.equal(error.code, 'file_empty');
       // TOOLS.md § 3.0 catalog text, asserted rather than paraphrased.
       assert.ok(error.message.includes('is an empty file (0 bytes)'));
-      assert.ok(error.message.includes(empty));
-      assert.ok(error.message.includes(box.root));
+      assert.ok(error.message.includes(displayPath(empty)));
+      assert.ok(error.message.includes(displayPath(box.root)));
       return true;
     });
   } finally {
@@ -973,7 +974,7 @@ test('cc-d3 a same-length rewrite is caught as plan_mismatch', async () => {
       assert.equal(error.kind, 'policy');
       assert.equal(error.code, 'plan_mismatch');
       assert.ok(error.message.includes('The file changed since plan'));
-      assert.ok(error.message.includes(clip));
+      assert.ok(error.message.includes(displayPath(clip)));
       return true;
     });
   } finally {
@@ -1026,7 +1027,7 @@ test('cc-d4 a file deleted between plan and apply is file_not_found', async () =
       assert.ok(isTikTokError(error));
       assert.equal(error.kind, 'validation');
       assert.equal(error.code, 'file_not_found');
-      assert.ok(error.message.includes(clip));
+      assert.ok(error.message.includes(displayPath(clip)));
       return true;
     });
   } finally {

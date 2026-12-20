@@ -41,7 +41,7 @@ import {
   isTerminalStatus,
   type PublishStatus,
 } from '../api/publish.js';
-import { canonicalProfileName } from '../core/config.js';
+import { displayPath, canonicalProfileName } from '../core/config.js';
 import type { Clock } from '../core/clock.js';
 import { UPSTREAM_NOTICE, defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
 import { invalidParamsError, publishToolError } from '../mcp/errors.js';
@@ -702,7 +702,7 @@ export const listPublishJournalTool = defineTool<ListJournalInput, ListJournalDa
       data: {
         entries,
         meta: {
-          journal_path: journalPath,
+          journal_path: displayPath(journalPath),
           total_matching: matching.length,
           skipped_lines: skippedLines,
         },

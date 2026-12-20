@@ -42,6 +42,7 @@ import {
 } from '../api/webhook.js';
 import type { Clock } from '../core/clock.js';
 import {
+  displayPath,
   listProfiles,
   readEnvFile,
   readProfile,
@@ -152,7 +153,7 @@ async function readGeneration(path: string): Promise<string | undefined> {
       kind: 'internal',
       code: 'webhook_log_unreadable',
       message:
-        `The webhook event log at ${path} exists but cannot be read. Ask the user to check ` +
+        `The webhook event log at ${displayPath(path)} exists but cannot be read. Ask the user to check ` +
         'its permissions; events TikTok sends are still recorded while the file can be appended to.',
       retryable: false,
       cause,

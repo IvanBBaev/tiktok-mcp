@@ -28,6 +28,7 @@
  * park on a `mockClock` backoff that nothing advances.
  */
 
+import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -563,7 +564,7 @@ test('§ 2.6.3 step 3: a file that vanished after the preview refuses the apply,
 
     const error = errorOf(result);
     assert.equal(error.code, 'file_not_found');
-    assert.ok(error.message.includes(path));
+    assert.ok(error.message.includes(displayPath(path)));
     assert.equal(countPath(stub, INBOX_INIT_PATH), 0);
     assert.equal(putCalls(stub).length, 0);
     // Nothing was attempted, so the journal was never even opened — there is
@@ -707,7 +708,7 @@ test('§ 3.11 / § 2.6.1: a file preview shows the resolved path, the size and t
     const preview = previewOf(result);
     const source = fileSource(preview.payload.source);
     // A relative `file_path` resolves against TT_MEDIA_ROOT, never the CWD.
-    assert.equal(source.resolved_path, clip);
+    assert.equal(source.resolved_path, displayPath(clip));
     assert.equal(source.file_size, size);
 
     // The summary is the plan the apply will execute, not a restatement of the
@@ -798,8 +799,8 @@ test('CC-D8: a file outside TT_MEDIA_ROOT — directly or through a symlink — 
         assert.equal(error.code, 'file_outside_media_root', filePath);
         // The symlink is *resolved* before containment is decided, so the
         // message names the real file rather than the link that hid it.
-        assert.ok(error.message.includes(outside), error.message);
-        assert.ok(error.message.includes(box.media));
+        assert.ok(error.message.includes(displayPath(outside)), error.message);
+        assert.ok(error.message.includes(displayPath(box.media)));
       }
     });
 

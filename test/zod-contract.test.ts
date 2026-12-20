@@ -171,16 +171,53 @@ test('a declared integer range is advertised exactly, not widened to the safe ra
   });
 });
 
-test('an undeclared integer bound falls back to the safe-integer range', () => {
-  const maxCount = propertyOf(shippedTool('tiktok_list_videos'), 'max_count');
-  assert.equal(maxCount['type'], 'integer');
-  assert.equal(maxCount['minimum'], Number.MIN_SAFE_INTEGER);
-  assert.equal(maxCount['maximum'], Number.MAX_SAFE_INTEGER);
+test('advertised integer bounds describe the actual video, photo and analytics ranges', () => {
+  for (const [name, key, min, max] of [
+    ['tiktok_list_videos', 'max_count', 1, 20],
+    ['tiktok_post_video', 'video_cover_timestamp_ms', 0, 600000],
+    ['tiktok_post_photos', 'photo_cover_index', 0, 34],
+    ['tiktok_upload_photos_draft', 'photo_cover_index', 0, 34],
+    ['tiktok_get_video_analytics', 'top', 0, 20],
+  ] as const) {
+    const property = propertyOf(shippedTool(name), key);
+    assert.equal(property['type'], 'integer');
+    assert.equal(property['minimum'], min);
+    assert.equal(property['maximum'], max);
+  }
+  for (const tool of allTools())
+    assert.doesNotMatch(JSON.stringify(inputSchemaOf(tool)), /9007199254740991/);
+});
 
-  const cover = propertyOf(shippedTool('tiktok_post_video'), 'video_cover_timestamp_ms');
-  assert.equal(cover['type'], 'integer');
-  assert.equal(cover['minimum'], 0, 'nonnegative() declares the lower bound');
-  assert.equal(cover['maximum'], Number.MAX_SAFE_INTEGER);
+test('rejects cover positions outside the media limits before contacting TikTok', async () => {
+  for (const [name, args] of [
+    [
+      'tiktok_post_video',
+      { source: 'file', file_path: 'clip.mp4', video_cover_timestamp_ms: 600001 },
+    ],
+    [
+      'tiktok_post_photos',
+      { photo_urls: ['https://example.test/a.jpg'], photo_cover_index: 35 },
+    ],
+  ] as const) {
+    const error = errorOf(
+      await callTool(shippedTool(name), args, validationOnlyRuntime()),
+    );
+    assert.equal(error.code, 'invalid_params');
+    assert.match(error.message, /cover_/);
+  }
+});
+
+test('video tools distinguish an omitted source from an invalid source', async () => {
+  for (const name of ['tiktok_post_video', 'tiktok_upload_video_draft']) {
+    const spec = shippedTool(name);
+    const missing = errorOf(await callTool(spec, {}, validationOnlyRuntime()));
+    assert.equal(missing.code, 'invalid_params');
+    assert.match(missing.message, /source: required argument is missing/);
+    const invalid = errorOf(
+      await callTool(spec, { source: 'unknown' }, validationOnlyRuntime()),
+    );
+    assert.match(invalid.message, /source: Invalid option/);
+  }
 });
 
 test('array length bounds are advertised as minItems/maxItems', () => {

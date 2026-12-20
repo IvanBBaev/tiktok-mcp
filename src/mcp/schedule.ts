@@ -32,7 +32,7 @@ import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import type { Clock } from '../core/clock.js';
-import { resolveEnvFilePath } from '../core/config.js';
+import { displayPath, resolveEnvFilePath } from '../core/config.js';
 import { withEnvLock } from '../core/env-lock.js';
 import { TikTokError } from '../core/errors.js';
 import { silentLogger, type Logger } from '../core/log.js';
@@ -138,7 +138,7 @@ function unreadable(path: string, problem: string): TikTokError {
   return new TikTokError({
     kind: 'config',
     code: 'schedule_unreadable',
-    message: `The publish schedule at ${path} cannot be read: ${problem}.`,
+    message: `The publish schedule at ${displayPath(path)} cannot be read: ${problem}.`,
     retryable: false,
     remediation:
       'Fix or move the file aside; nothing is published from a schedule that cannot be read.',

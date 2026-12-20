@@ -231,7 +231,8 @@ const POST_PHOTOS_INPUT = toolInput({
   photo_cover_index: z
     .number()
     .int()
-    .nonnegative()
+    .min(0)
+    .max(MAX_PHOTOS - 1)
     .optional()
     .describe(COVER_INDEX_DESCRIPTION),
   title: utf16String(PHOTO_TITLE_MAX).optional().describe(TITLE_DESCRIPTION),
@@ -568,7 +569,8 @@ const UPLOAD_PHOTOS_DRAFT_INPUT = toolInput({
   photo_cover_index: z
     .number()
     .int()
-    .nonnegative()
+    .min(0)
+    .max(MAX_PHOTOS - 1)
     .optional()
     .describe(COVER_INDEX_DESCRIPTION),
   title: utf16String(PHOTO_TITLE_MAX).optional().describe(TITLE_DESCRIPTION),

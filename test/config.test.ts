@@ -19,6 +19,7 @@ import test, { mock } from 'node:test';
 
 import {
   CONFIG_SCHEMA_VERSION,
+  displayPath,
   envKeyFor,
   listProfiles,
   canonicalProfileName,
@@ -1860,4 +1861,21 @@ test('cc-f1 a removed variable leaves the known set, and the live ones stay in i
   );
   assert.ok(known.has('TT_PUBLISH_RPM'), 'a live variable must still be known');
   assert.ok(known.has('TT_CHUNK_RETRIES'), 'a live variable must still be known');
+});
+
+test('display paths hide the home directory only at a path boundary', () => {
+  const home = homedir();
+  assert.equal(displayPath(home), '~');
+  assert.equal(
+    displayPath(path.join(home, '.config', 'tiktok', 'schedule.json')),
+    '~/.config/tiktok/schedule.json',
+  );
+  assert.equal(
+    displayPath(path.join(home, '..cache', 'media.mp4')),
+    '~/..cache/media.mp4',
+  );
+  assert.equal(displayPath('media.mp4'), 'media.mp4');
+  const sibling = path.join(home + '-other', 'media.mp4');
+  assert.equal(displayPath(sibling), sibling);
+  assert.equal(displayPath(path.dirname(home)), path.dirname(home));
 });

@@ -177,9 +177,9 @@
           },
           "max_count": {
             "description": "Videos per page (1–20).",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 20,
+            "type": "integer"
           },
           "fetch_all": {
             "description": "true = follow pagination automatically until done or the server cap (default 200 items) is hit; the result then reports truncation with a resume cursor.",
@@ -525,7 +525,7 @@
             "description": "Video frame to use as the cover, in milliseconds from the start. Omit for TikTok's default.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 600000
           },
           "brand_content_toggle": {
             "description": "true ONLY when the user states this is paid partnership / branded content for a third party. Incompatible with privacy_level SELF_ONLY — and therefore unavailable while the app is unaudited. Adds the Branded Content consent line to the preview.",
@@ -663,7 +663,7 @@
             "description": "Zero-based index of the cover photo. Must be a valid index into photo_urls.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 34
           },
           "title": {
             "description": "Photo post title — max 90 UTF-16 code units (NOT 2200; photos differ from videos). Longer text goes in description.",
@@ -765,7 +765,7 @@
             "description": "Zero-based index of the cover photo. Must be a valid index into photo_urls.",
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 34
           },
           "title": {
             "description": "Photo post title — max 90 UTF-16 code units (NOT 2200; photos differ from videos). Longer text goes in description.",
@@ -959,9 +959,9 @@
           },
           "top": {
             "description": "How many top videos to return (0–20).",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 0,
+            "maximum": 20,
+            "type": "integer"
           }
         },
         "additionalProperties": false

@@ -35,6 +35,7 @@ import type { BigIntStats } from 'node:fs';
 import { open, realpath, stat, type FileHandle } from 'node:fs/promises';
 import { isAbsolute, relative, resolve as resolvePath } from 'node:path';
 
+import { displayPath } from '../core/config.js';
 import { isTikTokError, TikTokError } from '../core/errors.js';
 import { assertAllowedUrl, putChunk } from '../core/http.js';
 import type { ApiContext } from './context.js';
@@ -220,8 +221,8 @@ function notFound(path: string, root: string): TikTokError {
     kind: 'validation',
     code: 'file_not_found',
     message:
-      `file_path ${path} does not exist or is not a regular file. Ask the user ` +
-      `for the correct path under ${root}.`,
+      `file_path ${displayPath(path)} does not exist or is not a regular file. Ask the user ` +
+      `for the correct path under ${displayPath(root)}.`,
   });
 }
 
@@ -260,7 +261,7 @@ export async function resolveMediaFile(
       kind: 'config',
       code: 'media_root_not_configured',
       message:
-        `TT_MEDIA_ROOT is set to ${mediaRoot}, which does not exist or cannot be ` +
+        `TT_MEDIA_ROOT is set to ${displayPath(mediaRoot)}, which does not exist or cannot be ` +
         'read. Ask the operator to point it at an existing, readable directory.',
       cause,
     });
@@ -278,8 +279,8 @@ export async function resolveMediaFile(
       kind: 'validation',
       code: 'file_not_found',
       message:
-        `file_path ${candidate} does not exist or is not a regular file. Ask the ` +
-        `user for the correct path under ${mediaRoot}.`,
+        `file_path ${displayPath(candidate)} does not exist or is not a regular file. Ask the ` +
+        `user for the correct path under ${displayPath(mediaRoot)}.`,
       cause,
     });
   }
@@ -302,8 +303,8 @@ export async function resolveMediaFile(
       kind: 'validation',
       code: 'file_empty',
       message:
-        `file_path ${real} is an empty file (0 bytes). Ask the user for the ` +
-        `correct path under ${mediaRoot}.`,
+        `file_path ${displayPath(real)} is an empty file (0 bytes). Ask the user for the ` +
+        `correct path under ${displayPath(mediaRoot)}.`,
     });
   }
   if (identity.size > MAX_FILE_BYTES) {
@@ -324,8 +325,8 @@ function outsideRoot(resolved: string, root: string): TikTokError {
     kind: 'validation',
     code: 'file_outside_media_root',
     message:
-      `file_path resolves to ${resolved}, which is outside the configured media ` +
-      `root ${root}. This server only reads media inside that directory ` +
+      `file_path resolves to ${displayPath(resolved)}, which is outside the configured media ` +
+      `root ${displayPath(root)}. This server only reads media inside that directory ` +
       '(operator policy). Ask the user to move the file there or to change ' +
       'TT_MEDIA_ROOT. Do not attempt alternative paths.',
   });
@@ -360,7 +361,7 @@ function fileChanged(path: string, cause?: unknown): TikTokError {
     kind: 'policy',
     code: 'plan_mismatch',
     message:
-      `The file changed since plan: ${path} no longer matches the ` +
+      `The file changed since plan: ${displayPath(path)} no longer matches the ` +
       'size, modification time and identity captured when the preview was ' +
       'generated. Generate a fresh preview and apply again.',
     ...(cause === undefined ? {} : { cause }),

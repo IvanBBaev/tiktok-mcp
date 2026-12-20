@@ -16,7 +16,7 @@
 
 import { z } from 'zod';
 
-import { canonicalProfileName } from '../core/config.js';
+import { displayPath, canonicalProfileName } from '../core/config.js';
 import { UPSTREAM_NOTICE, defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
 import { invalidParamsError, toolErrorFrom } from '../mcp/errors.js';
 import { titleExcerpt } from '../mcp/journal.js';
@@ -285,7 +285,7 @@ export const listScheduledTool = defineTool<ListScheduledInput, ListScheduledDat
       ok: true,
       data: {
         entries: matching.map(summaryOf),
-        schedule_path: resolveSchedulePath(opts),
+        schedule_path: displayPath(resolveSchedulePath(opts)),
       },
     };
   },

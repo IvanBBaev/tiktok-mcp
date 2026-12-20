@@ -34,6 +34,7 @@
  * `mockClock` backoff that nothing advances, and the test would simply hang.
  */
 
+import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import {
   mkdir,
@@ -2813,7 +2814,7 @@ test('a file preview publishes the resolved path and the chunk plan (CC-D2, § 3
 
     const preview = previewOf(result);
     const source = fileSource(preview.payload.source);
-    assert.equal(source.resolved_path, path);
+    assert.equal(source.resolved_path, displayPath(path));
     assert.equal(source.file_size, MEDIA_BYTES);
 
     // The summary is the planner's own arithmetic, not a restatement of it.
@@ -3223,7 +3224,7 @@ test('a file outside TT_MEDIA_ROOT is refused before any request (CC-D1, CC-D8)'
     const error = errorOf(result);
     assert.equal(error.code, 'file_outside_media_root');
     assert.ok(error.message.includes('outside the configured media root'));
-    assert.ok(error.message.includes(mediaRootOf(dir)));
+    assert.ok(error.message.includes(displayPath(mediaRootOf(dir))));
     assert.equal(stub.calls.length, 0);
     assert.equal(stub.puts.length, 0);
   });
@@ -3245,7 +3246,7 @@ test(
       const error = errorOf(result);
       assert.equal(error.code, 'file_outside_media_root');
       // Containment is decided on the resolved target, not on the link.
-      assert.ok(error.message.includes(outside));
+      assert.ok(error.message.includes(displayPath(outside)));
       assert.equal(stub.calls.length, 0);
       assert.equal(stub.puts.length, 0);
     });
