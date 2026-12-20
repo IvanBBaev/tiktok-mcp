@@ -429,20 +429,20 @@ const POST_VIDEO_INPUT = toolInput({
   disable_comment: z
     .boolean()
     .optional()
-    .describe('true disables comments on this post. Leave false unless the user asks.'),
+    .describe(
+      'Comments are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply.',
+    ),
   disable_duet: z
     .boolean()
     .optional()
     .describe(
-      "true disables duets. If the creator's account already disables duets, the server forces " +
-        'true and flags it in the preview — a false here cannot override it.',
+      'Duets are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply.',
     ),
   disable_stitch: z
     .boolean()
     .optional()
     .describe(
-      "true disables stitch. Forced true when the creator's account disables stitch, " +
-        'flagged in the preview.',
+      'Stitches are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply.',
     ),
   video_cover_timestamp_ms: z
     .number()

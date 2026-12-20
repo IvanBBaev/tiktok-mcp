@@ -350,7 +350,7 @@ Deps — · Status done 2026-11-07 · Est 4 h
 - **Acceptance:** see `architecture.md` § ARC-R1.
 
 #### PLT-R1 — Default interaction toggles to off and fix the docs that misread the rule
-Deps — · Status todo · Est 2 h
+Deps — · Status done · Est 2 h
 
 - **Scope:** **Release-blocking.**
   - Comment, duet and stitch default to off (`src/api/publish.ts:379-399`).

@@ -194,16 +194,23 @@ test('a resolved video post_info carries exactly the documented upstream keys', 
   assert.deepEqual(resolved.postInfo, {
     title: 'Hello #world',
     privacy_level: 'PUBLIC_TO_EVERYONE',
-    disable_comment: false,
-    disable_duet: false,
-    disable_stitch: false,
+    disable_comment: true,
+    disable_duet: true,
+    disable_stitch: true,
     video_cover_timestamp_ms: 1500,
     brand_content_toggle: false,
     brand_organic_toggle: true,
     is_aigc: false,
   });
-  // Nothing was forced and nothing came from an env default.
-  assert.deepEqual(resolved.derived, []);
+  assert.deepEqual(
+    resolved.derived.map(({ field, value }) => [field, value]),
+    [
+      ['disable_comment', true],
+      ['disable_duet', true],
+      ['disable_stitch', true],
+    ],
+  );
+  assert.ok(resolved.derived.every(({ reason }) => reason.includes('off by default')));
 });
 
 test('re-resolving the same request reproduces the payload byte-for-byte', () => {
@@ -222,13 +229,16 @@ test('is_aigc falls back to the server default and says so in derived', () => {
   );
 
   assert.equal(resolved.postInfo['is_aigc'], true);
-  assert.deepEqual(resolved.derived, [
-    {
-      field: 'is_aigc',
-      value: true,
-      reason: 'defaulted from the server setting TT_DEFAULT_AIGC_LABEL',
-    },
-  ]);
+  assert.deepEqual(
+    resolved.derived.filter(({ field }) => field === 'is_aigc'),
+    [
+      {
+        field: 'is_aigc',
+        value: true,
+        reason: 'defaulted from the server setting TT_DEFAULT_AIGC_LABEL',
+      },
+    ],
+  );
 });
 
 test('an absent or empty title is sent as no title at all', () => {
@@ -358,7 +368,13 @@ test('cc-e1 before cc-e2: an unavailable privacy level is reported before the co
 
 test('cc-e4: creator-level switches force the payload and are reported in derived', () => {
   const resolved = resolveVideoPostInfo(
-    { privacyLevel: 'SELF_ONLY', disableDuet: true, isAigc: true },
+    {
+      privacyLevel: 'SELF_ONLY',
+      disableComment: false,
+      disableDuet: true,
+      disableStitch: false,
+      isAigc: true,
+    },
     creator({ commentDisabled: true, duetDisabled: true, stitchDisabled: true }),
     DEFAULTS,
   );
@@ -377,12 +393,20 @@ test('cc-e4: creator-level switches force the payload and are reported in derive
 
 test('cc-e4: a creator who allows an interaction keeps the caller’s choice', () => {
   const resolved = resolveVideoPostInfo(
-    { privacyLevel: 'SELF_ONLY', disableComment: true, isAigc: true },
+    {
+      privacyLevel: 'SELF_ONLY',
+      disableComment: false,
+      disableDuet: false,
+      disableStitch: false,
+      isAigc: true,
+    },
     creator(),
     DEFAULTS,
   );
 
-  assert.equal(resolved.postInfo['disable_comment'], true);
+  assert.equal(resolved.postInfo['disable_comment'], false);
+  assert.equal(resolved.postInfo['disable_duet'], false);
+  assert.equal(resolved.postInfo['disable_stitch'], false);
   assert.deepEqual(resolved.derived, []);
 });
 
@@ -433,12 +457,26 @@ test('a resolved photo post_info has no duet/stitch keys and its own caption cap
     title: 'Carousel',
     description: 'A description',
     privacy_level: 'PUBLIC_TO_EVERYONE',
-    disable_comment: false,
+    disable_comment: true,
     auto_add_music: true,
     brand_content_toggle: false,
     brand_organic_toggle: false,
     is_aigc: false,
   });
+  assert.deepEqual(
+    resolved.derived.map(({ field }) => field),
+    ['disable_comment'],
+  );
+});
+
+test('photo comments can be enabled explicitly', () => {
+  const resolved = resolvePhotoPostInfo(
+    { privacyLevel: 'SELF_ONLY', disableComment: false, isAigc: false },
+    creator(),
+    DEFAULTS,
+  );
+  assert.equal(resolved.postInfo['disable_comment'], false);
+  assert.deepEqual(resolved.derived, []);
 });
 
 test('cc-e3: photo captions are capped at 90 and 4000 UTF-16 code units', () => {
@@ -478,7 +516,7 @@ test('cc-e3: photo captions are capped at 90 and 4000 UTF-16 code units', () => 
 
 test('cc-e4: a creator with comments disabled forces the photo payload too', () => {
   const resolved = resolvePhotoPostInfo(
-    { privacyLevel: 'SELF_ONLY' },
+    { privacyLevel: 'SELF_ONLY', disableComment: false },
     creator({ commentDisabled: true, duetDisabled: true }),
     DEFAULTS,
   );

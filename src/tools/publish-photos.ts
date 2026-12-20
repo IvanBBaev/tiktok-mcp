@@ -243,7 +243,9 @@ const POST_PHOTOS_INPUT = toolInput({
   disable_comment: z
     .boolean()
     .optional()
-    .describe('true disables comments on this post.'),
+    .describe(
+      'Comments are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply.',
+    ),
   auto_add_music: z
     .boolean()
     .optional()

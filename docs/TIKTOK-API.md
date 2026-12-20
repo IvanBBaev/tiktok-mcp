@@ -706,7 +706,11 @@ contracts are designed so a compliant UX is the natural path:
   this.
 - Privacy level is **manually chosen from the returned options with no default
   value**; interaction toggles (comment/duet/stitch) and the
-  commercial-content toggle default to **off**.
+  commercial-content toggle default to **off**. The [Content Sharing Guidelines](https://developers.tiktok.com/docs/en/content-sharing-guidelines) (accessed 2026-12-20) say
+  "none should be checked by default". Omitted video interaction flags become
+  `disable_comment: true`, `disable_duet: true` and `disable_stitch: true`.
+  Photos support only the comment flag. Each default appears in `derived[]`.
+  Send `false` only for an interaction the user enabled and the creator allows.
 - Surface commercial-content disclosure (`brand_content_toggle`,
   `brand_organic_toggle`) and music-usage confirmation for photo posts
   (`auto_add_music`) as first-class tool inputs, not hidden defaults; the

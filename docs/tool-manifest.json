@@ -510,15 +510,15 @@
             ]
           },
           "disable_comment": {
-            "description": "true disables comments on this post. Leave false unless the user asks.",
+            "description": "Comments are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply.",
             "type": "boolean"
           },
           "disable_duet": {
-            "description": "true disables duets. If the creator's account already disables duets, the server forces true and flags it in the preview — a false here cannot override it.",
+            "description": "Duets are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply.",
             "type": "boolean"
           },
           "disable_stitch": {
-            "description": "true disables stitch. Forced true when the creator's account disables stitch, flagged in the preview.",
+            "description": "Stitches are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply.",
             "type": "boolean"
           },
           "video_cover_timestamp_ms": {
@@ -686,7 +686,7 @@
             ]
           },
           "disable_comment": {
-            "description": "true disables comments on this post.",
+            "description": "Comments are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply.",
             "type": "boolean"
           },
           "auto_add_music": {

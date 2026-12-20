@@ -127,6 +127,11 @@ registry.
 
 ### Fixed
 
+- Direct posts now disable comments, duets and stitches by default. The
+  preview explains each default. Enable an interaction explicitly by setting
+  its `disable_*` flag to `false` when the creator allows it. Photo posts
+  support comments only.
+
 - On Windows, a `TT_` variable exported in another case (`set tt_client_key=…`)
   lost to the env file's value as soon as an env file existed, although
   Windows itself reads it as `TT_CLIENT_KEY`. The process environment now wins

@@ -315,11 +315,19 @@ function assertPrivacy(
  */
 function resolveInteractionFlag(
   field: string,
-  requested: boolean,
+  requested: boolean | undefined,
   creatorDisabled: boolean,
   noun: string,
   derived: DerivedField[],
 ): boolean {
+  if (requested === undefined) {
+    derived.push({
+      field,
+      value: true,
+      reason: `${noun} are off by default until the user explicitly enables them`,
+    });
+    return true;
+  }
   if (!creatorDisabled || requested) return requested;
   derived.push({
     field,
@@ -378,21 +386,21 @@ export function resolveVideoPostInfo(
     privacy_level: input.privacyLevel,
     disable_comment: resolveInteractionFlag(
       'disable_comment',
-      input.disableComment ?? false,
+      input.disableComment,
       creator.commentDisabled,
       'comments',
       derived,
     ),
     disable_duet: resolveInteractionFlag(
       'disable_duet',
-      input.disableDuet ?? false,
+      input.disableDuet,
       creator.duetDisabled,
       'duets',
       derived,
     ),
     disable_stitch: resolveInteractionFlag(
       'disable_stitch',
-      input.disableStitch ?? false,
+      input.disableStitch,
       creator.stitchDisabled,
       'stitches',
       derived,
@@ -435,7 +443,7 @@ export function resolvePhotoPostInfo(
     privacy_level: input.privacyLevel,
     disable_comment: resolveInteractionFlag(
       'disable_comment',
-      input.disableComment ?? false,
+      input.disableComment,
       creator.commentDisabled,
       'comments',
       derived,

@@ -1005,9 +1005,9 @@ Notes:
   | `video_url` | string | iff `source: "url"` | optional in the zod shape, required (and only accepted) for `source: "url"` — handler check; absolute https, no embedded credentials (CC-D10), matches a verified prefix | "HTTPS URL of the video. Must start with one of the verified URL prefixes; TikTok refuses pulls from unverified domains. Must serve the bytes without redirects and stay reachable for about 1 hour. Mutually exclusive with file_path." |
   | `title` | string | no | ≤ 2200 UTF-16 code units | "Caption. Up to 2200 UTF-16 code units (emoji count as 2, the way TikTok counts). #hashtags and @mentions are parsed by TikTok. Omit for an untitled post." |
   | `privacy_level` | enum `PUBLIC_TO_EVERYONE \| MUTUAL_FOLLOW_FRIENDS \| FOLLOWER_OF_CREATOR \| SELF_ONLY` | for execution | must be in the creator's live options | "Who can see the post. NO default — the user must choose from the options in the preview (they depend on account type and app audit status; unaudited apps allow only SELF_ONLY). A preview without this field returns the options and no plan_id." |
-  | `disable_comment` | boolean | no | default `false` | "true disables comments on this post. Leave false unless the user asks." |
-  | `disable_duet` | boolean | no | default `false` | "true disables duets. If the creator's account already disables duets, the server forces true and flags it in the preview — a false here cannot override it." |
-  | `disable_stitch` | boolean | no | default `false` | "true disables stitch. Forced true when the creator's account disables stitch, flagged in the preview." |
+  | `disable_comment` | boolean | no | default `true` | "Comments are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
+  | `disable_duet` | boolean | no | default `true` | "Duets are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
+  | `disable_stitch` | boolean | no | default `true` | "Stitches are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
   | `video_cover_timestamp_ms` | integer | no | ≥ 0 | "Video frame to use as the cover, in milliseconds from the start. Omit for TikTok's default." |
   | `brand_content_toggle` | boolean | no | default `false` | "true ONLY when the user states this is paid partnership / branded content for a third party. Incompatible with privacy_level SELF_ONLY — and therefore unavailable while the app is unaudited. Adds the Branded Content consent line to the preview." |
   | `brand_organic_toggle` | boolean | no | default `false` | "true when the post promotes the user's OWN business (organic branded content)." |
@@ -1147,7 +1147,7 @@ Notes:
   | `title` | string | no | ≤ 90 UTF-16 code units | "Photo post title — max 90 UTF-16 code units (NOT 2200; photos differ from videos). Longer text goes in description." |
   | `description` | string | no | ≤ 4000 UTF-16 code units | "Photo post description, up to 4000 UTF-16 code units. #hashtags and @mentions are parsed here." |
   | `privacy_level` | enum | for execution | as § 3.10 | (as § 3.10) |
-  | `disable_comment` | boolean | no | default `false` | "true disables comments on this post." |
+  | `disable_comment` | boolean | no | default `true` | "Comments are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
   | `auto_add_music` | boolean | no | default `false` | "true lets TikTok add recommended music to the carousel. Ask the user; photo posts without music play silent." |
   | `brand_content_toggle` | boolean | no | default `false` | (as § 3.10) |
   | `brand_organic_toggle` | boolean | no | default `false` | (as § 3.10) |
