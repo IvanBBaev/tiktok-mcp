@@ -17,7 +17,7 @@
 import { z } from 'zod';
 
 import { canonicalProfileName } from '../core/config.js';
-import { defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
+import { UPSTREAM_NOTICE, defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
 import { invalidParamsError, toolErrorFrom } from '../mcp/errors.js';
 import { titleExcerpt } from '../mcp/journal.js';
 import { CONTROL_FIELDS, planFailureError } from '../mcp/plan.js';
@@ -249,7 +249,7 @@ function summaryOf(entry: ScheduledEntry): ScheduledSummary {
 export const listScheduledTool = defineTool<ListScheduledInput, ListScheduledData>({
   name: 'tiktok_list_scheduled',
   title: 'List scheduled publishes',
-  description: LIST_DESCRIPTION,
+  description: LIST_DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'publish',
   scopes: [],
   annotations: {

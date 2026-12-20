@@ -43,7 +43,7 @@ import {
 } from '../api/publish.js';
 import { canonicalProfileName } from '../core/config.js';
 import type { Clock } from '../core/clock.js';
-import { defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
+import { UPSTREAM_NOTICE, defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
 import { invalidParamsError, publishToolError } from '../mcp/errors.js';
 import {
   foldAttempts,
@@ -359,7 +359,7 @@ export function auditRestrictionsNote(): Hint {
 export const getCreatorInfoTool = defineTool<CreatorInfoInput, CreatorInfoData>({
   name: 'tiktok_get_creator_info',
   title: 'Get creator posting state',
-  description: CREATOR_INFO_DESCRIPTION,
+  description: CREATOR_INFO_DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'publish',
   scopes: ['video.publish'],
   annotations: {
@@ -558,7 +558,7 @@ function stillProcessingHint(publishId: string, pollAfter: string): Hint {
 export const getPublishStatusTool = defineTool<PublishStatusInput, PublishStatusData>({
   name: 'tiktok_get_publish_status',
   title: 'Get publish status',
-  description: PUBLISH_STATUS_DESCRIPTION,
+  description: PUBLISH_STATUS_DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'publish',
   // TikTok answers `/publish/status/fetch/` for either grant, and a
   // draft-only installation holds only `video.upload` (§ 3.6).
@@ -628,7 +628,7 @@ export const getPublishStatusTool = defineTool<PublishStatusInput, PublishStatus
 export const listPublishJournalTool = defineTool<ListJournalInput, ListJournalData>({
   name: 'tiktok_list_publish_journal',
   title: 'List publish journal entries',
-  description: DESCRIPTION,
+  description: DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'publish',
   scopes: [],
   annotations: {

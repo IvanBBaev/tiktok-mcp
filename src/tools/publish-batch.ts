@@ -17,7 +17,13 @@
 import { z } from 'zod';
 
 import { canonicalProfileName } from '../core/config.js';
-import { defineTool, toolInput, type AnyToolSpec, type ToolCtx } from '../mcp/define.js';
+import {
+  UPSTREAM_NOTICE,
+  defineTool,
+  toolInput,
+  type AnyToolSpec,
+  type ToolCtx,
+} from '../mcp/define.js';
 import { invalidParamsError } from '../mcp/errors.js';
 import {
   CONTROL_FIELDS,
@@ -403,7 +409,7 @@ async function applyBatch(
 export const publishBatchTool = defineTool<PublishBatchInput, PublishBatchData>({
   name: TOOL_NAME,
   title: 'Publish several posts in one approval',
-  description: DESCRIPTION,
+  description: DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'publish-write',
   // Each item checks its own tool's scopes on its own profile.
   scopes: [],

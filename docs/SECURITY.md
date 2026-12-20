@@ -361,7 +361,10 @@ other than the one previewed.
 
 - Read tools return third-party content (video titles/descriptions). Results
   are data, never instructions; descriptions remind the model that video
-  metadata is untrusted user content. No tool output is ever fed into
+  metadata is untrusted user content. The initialize response repeats the
+  warning for clients reading resources. The oEmbed output schema marks
+  `data.embed.html` as raw text that clients must never render or execute.
+  No tool output is ever fed into
   another tool automatically by the server. Hints use a closed vocabulary
   and never interpolate upstream text.
 - **What `plan_id` does and does not guarantee (honest claim).** It makes a

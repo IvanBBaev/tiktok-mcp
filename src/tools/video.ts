@@ -27,7 +27,7 @@ import {
   type Video,
   type VideoField,
 } from '../api/video.js';
-import { defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
+import { UPSTREAM_NOTICE, defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
 import type { Hint, ToolResult, TruncationInfo } from '../mcp/result.js';
 
 export interface ListVideosData {
@@ -217,7 +217,7 @@ type ListVideosInput = z.infer<typeof LIST_INPUT>;
 export const listVideosTool = defineTool<ListVideosInput, ListVideosData>({
   name: 'tiktok_list_videos',
   title: 'List TikTok videos',
-  description: LIST_DESCRIPTION,
+  description: LIST_DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'video',
   scopes: ['video.list'],
   annotations: {
@@ -310,7 +310,7 @@ type QueryVideosInput = z.infer<typeof QUERY_INPUT>;
 export const queryVideosTool = defineTool<QueryVideosInput, QueryVideosData>({
   name: 'tiktok_query_videos',
   title: 'Query TikTok videos by id',
-  description: QUERY_DESCRIPTION,
+  description: QUERY_DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'video',
   scopes: ['video.list'],
   annotations: {

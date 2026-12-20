@@ -359,7 +359,7 @@ Deps — · Status done · Est 2 h
 - **Acceptance:** see `tiktok-platform.md` § PLT-R1.
 
 #### SEC-R2 — Untrusted-content notice on upstream text, plus server instructions
-Deps — · Status todo · Est 2 h
+Deps — · Status done · Est 2 h
 
 - **Scope:** **Release-blocking.**
   - Every tool that returns upstream text gets a shared notice suffix. This is

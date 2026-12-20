@@ -19,7 +19,7 @@ import {
   type UserField,
   type UserInfo,
 } from '../api/user.js';
-import { defineTool, toolInput } from '../mcp/define.js';
+import { UPSTREAM_NOTICE, defineTool, toolInput } from '../mcp/define.js';
 import type { ToolResult } from '../mcp/result.js';
 
 /**
@@ -131,7 +131,7 @@ type UserInfoInput = z.infer<typeof INPUT>;
 export const getUserInfoTool = defineTool<UserInfoInput, UserInfoData>({
   name: 'tiktok_get_user_info',
   title: 'TikTok user info',
-  description: DESCRIPTION,
+  description: DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'user',
   // Only the basic scope is required; profile/stats fields degrade to omissions.
   scopes: ['user.info.basic'],

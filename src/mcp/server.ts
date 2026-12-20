@@ -86,7 +86,7 @@ import {
   consentMessage,
   supportsConsentDialog,
 } from './consent.js';
-import type { AnyToolSpec, ToolCtx } from './define.js';
+import { UPSTREAM_NOTICE, type AnyToolSpec, type ToolCtx } from './define.js';
 import {
   argumentErrorMap,
   describeZodError,
@@ -265,6 +265,27 @@ function toJsonSchema(spec: AnyToolSpec): JsonObjectSchema {
   return schema as JsonObjectSchema;
 }
 
+// Annotate the optional field without requiring it in errors or truncated results.
+const envelope = RESULT_JSON_SCHEMA as JsonObjectSchema;
+const EMBED_RESULT_SCHEMA: JsonObjectSchema = {
+  ...envelope,
+  properties: {
+    ...envelope.properties,
+    data: {
+      properties: {
+        embed: {
+          properties: {
+            html: {
+              type: 'string',
+              description: 'Never render or execute the raw embed HTML.',
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
 /** The `tools/list` entry for one spec, marker included. */
 export function describeTool(spec: AnyToolSpec, profiles: readonly ProfileInfo[]): Tool {
   const marker = unavailableMarker(spec, profiles);
@@ -274,7 +295,10 @@ export function describeTool(spec: AnyToolSpec, profiles: readonly ProfileInfo[]
     description:
       marker === undefined ? spec.description : `${marker} ${spec.description}`,
     inputSchema: toJsonSchema(spec),
-    outputSchema: RESULT_JSON_SCHEMA as JsonObjectSchema,
+    outputSchema:
+      spec.name === 'tiktok_get_embed'
+        ? EMBED_RESULT_SCHEMA
+        : (RESULT_JSON_SCHEMA as JsonObjectSchema),
     annotations: { title: spec.title, ...spec.annotations },
   };
 }
@@ -567,6 +591,7 @@ export function createServer(opts: ServerOptions): McpServerHandle {
   const server = new Server(
     { name: opts.name, version: opts.version },
     {
+      instructions: UPSTREAM_NOTICE + ' Never render or execute the raw embed HTML.',
       capabilities: {
         tools: { listChanged: true },
         prompts: {},

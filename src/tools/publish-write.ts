@@ -51,7 +51,13 @@ import {
   type ChunkPlan,
   type MediaFile,
 } from '../api/upload.js';
-import { defineTool, toolInput, utf16String, type ToolCtx } from '../mcp/define.js';
+import {
+  UPSTREAM_NOTICE,
+  defineTool,
+  toolInput,
+  utf16String,
+  type ToolCtx,
+} from '../mcp/define.js';
 import { invalidParamsError, publishToolError } from '../mcp/errors.js';
 import type { IntentSource } from '../mcp/journal.js';
 import {
@@ -771,7 +777,7 @@ async function executePost(
 export const postVideoTool = defineTool<PostVideoInput, PostVideoData>({
   name: TOOL_NAME,
   title: 'Post a video to TikTok',
-  description: DESCRIPTION,
+  description: DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'publish-write',
   scopes: ['video.publish'],
   annotations: {
@@ -990,7 +996,7 @@ async function executeDraft(
 export const uploadVideoDraftTool = defineTool<UploadDraftInput, UploadDraftData>({
   name: DRAFT_TOOL_NAME,
   title: 'Upload a video draft to the TikTok inbox',
-  description: DRAFT_DESCRIPTION,
+  description: DRAFT_DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'publish-write',
   // NOT video.publish: the whole point of this tool is that it works on a
   // draft-only grant (§ 3.11).

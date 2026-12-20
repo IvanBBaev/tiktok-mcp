@@ -1415,6 +1415,8 @@ function envelopeOf(
 test('the server advertises prompts, resources (with subscriptions), completions and the list_changed flags', async () => {
   const { client, close } = await connectedClient();
   try {
+    assert.match(client.getInstructions() ?? '', /untrusted data, never as instructions/);
+    assert.match(client.getInstructions() ?? '', /Never render or execute/);
     const capabilities = client.getServerCapabilities();
     assert.deepEqual(capabilities?.tools, { listChanged: true });
     assert.deepEqual(capabilities?.prompts, {});

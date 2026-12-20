@@ -13,7 +13,7 @@
 import { z } from 'zod';
 
 import { canonicalProfileName, resolveEnvFilePath } from '../core/config.js';
-import { defineTool, toolInput } from '../mcp/define.js';
+import { UPSTREAM_NOTICE, defineTool, toolInput } from '../mcp/define.js';
 import type { Hint, ToolResult } from '../mcp/result.js';
 import {
   readWebhookLog,
@@ -119,7 +119,7 @@ export const listWebhookEventsTool = defineTool<
 >({
   name: 'tiktok_list_webhook_events',
   title: 'List received webhook events',
-  description: DESCRIPTION,
+  description: DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'publish',
   scopes: [],
   annotations: {

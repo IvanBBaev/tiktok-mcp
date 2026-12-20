@@ -20,7 +20,7 @@ import { z } from 'zod';
 
 import { listVideos, MAX_PAGE_SIZE, type Video, type VideoField } from '../api/video.js';
 import { TikTokError } from '../core/errors.js';
-import { defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
+import { UPSTREAM_NOTICE, defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
 import type { Hint, ToolResult, TruncationInfo } from '../mcp/result.js';
 
 export const PERIODS = ['day', 'week', 'month'] as const;
@@ -473,7 +473,7 @@ type VideoAnalyticsInput = z.infer<typeof ANALYTICS_INPUT>;
 export const getVideoAnalyticsTool = defineTool<VideoAnalyticsInput, VideoAnalyticsData>({
   name: 'tiktok_get_video_analytics',
   title: 'Compute TikTok video analytics',
-  description: ANALYTICS_DESCRIPTION,
+  description: ANALYTICS_DESCRIPTION + ' ' + UPSTREAM_NOTICE,
   package: 'analytics',
   scopes: ['video.list'],
   annotations: {
