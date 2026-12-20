@@ -1796,6 +1796,7 @@ export function revocationListener(opts: RevocationListenerOptions):
 
 ```ts
 export interface PlanRecord {
+  fieldDigests?: ReadonlyMap<string, string>; // diagnostics only
   digest: string;       // sha256Hex(canonicalJson(fully resolved payload))
   profile: string;
   openId: string;
@@ -1841,10 +1842,11 @@ export type ConsumeFailure =
 
 /** What the apply call claims the plan approved. */
 export interface PlanExpectation {
+  fieldDigests?: ReadonlyMap<string, string>;
   digest: string; profile: string; openId: string; tool: string;
   fileIdentity?: string;  // re-resolved at apply, compared verbatim
 }
-export type ConsumeResult = { ok: true } | { ok: false; reason: ConsumeFailure };
+export type ConsumeResult = { ok: true } | { ok: false; reason: ConsumeFailure; differingFields?: string[] };
 
 /** Everything `consumePlan` checks, WITHOUT marking the plan used. The execute
  *  pipeline verifies at step 5 but consumes at step 7 (TOOLS.md § 2.6.3), so a
@@ -1936,7 +1938,7 @@ export function resetRateBuckets(): void;
  *  codes callers see; the internal reason is deliberately absent from
  *  `details`, since a model that can tell "expired" from "already used" is
  *  tempted to retry one of them and neither is retryable. */
-export function planFailureError(reason: ConsumeFailure, ttlS: number): ToolError;
+export function planFailureError(reason: ConsumeFailure, ttlS: number, differingFields?: readonly string[]): ToolError;
 /** The rate in the text is the configured one, not the default. */
 export function localRateLimitedError(
   refusal: RateLimitRefusal, options?: RateBucketOptions,
@@ -2726,7 +2728,8 @@ export function checkMediaUrl(
 export function checkWriteBucket(ctx: ToolCtx): ToolResult<never> | undefined;
 /** Mint and store the preview's token; returns what the preview must echo. */
 export function mintPlan(
-  ctx: ToolCtx, toolName: string, digest: string, openId: string,
+  ctx: ToolCtx, toolName: string, binding: string | Pick<PlanExpectation, 'digest' | 'fieldDigests'>,
+  openId: string, fileIdentity?: string,
 ): { planId: string; expiresAt: string; hint: Hint };
 /** Steps 5, 6 and 7 of § 2.6.3, in the one order that is safe. Returns a whole
  *  `ToolResult`, not a bare `ToolError`: taking the rate token lives here now,

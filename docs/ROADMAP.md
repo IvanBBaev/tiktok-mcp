@@ -778,7 +778,7 @@ Deps DX-R4, SEC-R2 · Status todo · Est 3 h
   it is 49.6 KB. SEC-R2 adds the server instructions.
 
 #### DX-R7 — Explain disabled packages and plan mismatches
-Deps — · Status todo · Est 2 h
+Deps — · Status done · Est 2 h
 
 - **Scope:** explain disabled packages and plan mismatches in the error
   messages.

@@ -26,6 +26,8 @@ import type { Clock } from '../core/clock.js';
 export interface PlanRecord {
   /** `sha256Hex(canonicalJson(fully resolved payload))` — see `mcp/plan.ts`. */
   digest: string;
+  /** Resolved field fingerprints for diagnostics only. Never used to authorize a write. */
+  fieldDigests?: ReadonlyMap<string, string>;
   /** Configured profile name the preview resolved to. */
   profile: string;
   /** `open_id` of the account the preview resolved to (never masked here). */
@@ -175,7 +177,10 @@ export function storePlan(
   // Clamped: a cap below 1 would otherwise loop forever on an empty store.
   const cap = Math.max(1, Math.floor(limits.planMaxOutstanding));
   while (plans.size >= cap) evictOldest();
-  plans.set(id, { ...rec });
+  plans.set(id, {
+    ...rec,
+    ...(rec.fieldDigests ? { fieldDigests: new Map(rec.fieldDigests) } : {}),
+  });
 }
 
 /**
@@ -197,6 +202,8 @@ export type ConsumeFailure =
 export interface PlanExpectation {
   /** Digest recomputed over the *re-resolved* payload (TOOLS.md § 2.6.3 step 4). */
   digest: string;
+  /** Resolved field fingerprints for diagnostics only. Never used to authorize a write. */
+  fieldDigests?: ReadonlyMap<string, string>;
   profile: string;
   openId: string;
   tool: string;
@@ -204,7 +211,8 @@ export interface PlanExpectation {
   fileIdentity?: string;
 }
 
-export type ConsumeResult = { ok: true } | { ok: false; reason: ConsumeFailure };
+type Refusal = { ok: false; reason: ConsumeFailure; differingFields?: string[] };
+export type ConsumeResult = { ok: true } | Refusal;
 
 /**
  * Constant-time digest comparison. Length is compared first (unavoidably
@@ -230,8 +238,7 @@ function digestEquals(a: string, b: string): boolean {
  * rather than tested. `verifyPlan` drops the record on the way out, so the
  * exported result type stays the two-armed {@link ConsumeResult}.
  */
-type LocatedPlan =
-  { ok: true; record: PlanRecord } | { ok: false; reason: ConsumeFailure };
+type LocatedPlan = { ok: true; record: PlanRecord } | Refusal;
 
 /**
  * Runs every check a consume attempt makes, without mutating the store.
@@ -261,6 +268,15 @@ function locatePlan(
     return { ok: false, reason: 'account_mismatch' };
   }
   if (!digestEquals(record.digest, expect.digest)) {
+    const before = record.fieldDigests;
+    const after = expect.fieldDigests;
+    if (before && after) {
+      const fields = new Set([...before.keys(), ...after.keys()]);
+      const differingFields = [...fields]
+        .filter((key) => before.get(key) !== after.get(key))
+        .sort();
+      return { ok: false, reason: 'payload_mismatch', differingFields };
+    }
     return { ok: false, reason: 'payload_mismatch' };
   }
   // Last, because a changed digest already says more: the arguments differ.

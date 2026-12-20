@@ -56,6 +56,7 @@ import { loadSettings } from '../src/core/settings.js';
 import type { ConsentAnswer, ConsentRequest } from '../src/mcp/consent.js';
 import type { ToolCtx } from '../src/mcp/define.js';
 import {
+  planBinding,
   peekPublishBucket,
   publishRateLimits,
   resetRateBuckets,
@@ -63,6 +64,7 @@ import {
   takePublishToken,
 } from '../src/mcp/plan.js';
 import {
+  verifyPlan,
   outstandingPlans,
   PLAN_ID_PATTERN,
   resetPlanStore,
@@ -77,6 +79,7 @@ import {
   type ToolResult,
 } from '../src/mcp/result.js';
 import {
+  mintPlan,
   checkMediaUrl,
   mediaPreflight,
   mediaPreflightNote,
@@ -1243,6 +1246,8 @@ test('changing an argument after the preview invalidates the plan', async () => 
     });
 
     assert.equal(errorOf(result).code, 'plan_mismatch');
+    assert.deepEqual(errorOf(result).details, { differing_fields: ['title'] });
+    assert.doesNotMatch(JSON.stringify(result), /A clip|A different clip/);
     assert.equal(countPath(stub, INIT_PATH), 0);
   });
 });
@@ -3016,7 +3021,10 @@ test('a file rewritten in place after the preview is plan_mismatch, not a new up
     const error = errorOf(result);
     assert.equal(error.code, 'plan_mismatch');
     assert.ok(error.message.startsWith('The file changed since plan'), error.message);
-    assert.deepEqual(error.details, { reason: 'file_changed' });
+    assert.deepEqual(error.details, {
+      reason: 'file_changed',
+      differing_fields: ['file_path'],
+    });
     assert.equal(countPath(stub, INIT_PATH), 0);
     assert.equal(stub.puts.length, 0);
   });
@@ -3352,6 +3360,11 @@ test('the file is re-verified between the plan guards and the first byte (CC-D3)
     const error = errorOf(result);
     assert.equal(error.code, 'plan_mismatch');
     assert.ok(error.message.includes('changed since plan'));
+    assert.deepEqual(error.details, {
+      reason: 'file_changed',
+      differing_fields: ['file_path'],
+    });
+    assert.ok(!JSON.stringify(error).includes(path));
     assert.equal(stub.puts.length, 0);
 
     // The init already minted a publish_id, so the journal has to say that an
@@ -3622,5 +3635,25 @@ test('§ 2.6.6: the draft tool asks too, with its own action text', async () => 
       'Upload a video to the TikTok inbox as a draft',
     );
     assert.equal(stub.calls.filter((call) => call.path.includes('/init/')).length, 0);
+  });
+});
+
+test('legacy digest-only plans still match and cannot disclose field values', async () => {
+  await withCtx({}, (ctx, _dir, clock) => {
+    const binding = planBinding({
+      post_info: { title: 'draft', description: undefined },
+    });
+    assert.deepEqual([...binding.fieldDigests.keys()], ['title']);
+    const tool = 'tiktok_post_video';
+    const profile = ctx.api.profile;
+    const openId = 'preview-account';
+    const { planId } = mintPlan(ctx, tool, binding.digest, openId);
+    const expected = { ...binding, profile, openId, tool };
+    assert.deepEqual(verifyPlan(planId, expected, clock), { ok: true });
+    assert.deepEqual(verifyPlan(planId, { ...expected, digest: 'different' }, clock), {
+      ok: false,
+      reason: 'payload_mismatch',
+    });
+    return Promise.resolve();
   });
 });

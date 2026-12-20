@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { systemClock, type Clock } from '../src/core/clock.js';
 import { TikTokError } from '../src/core/errors.js';
 import { createLogger, type Logger } from '../src/core/log.js';
+import { postVideoTool } from '../src/tools/publish-write.js';
 import { loadSettings, TOOL_PACKAGES, type Settings } from '../src/core/settings.js';
 import type { ApiContext } from '../src/api/context.js';
 import {
@@ -1183,15 +1184,36 @@ test('an unknown tool name is a protocol error, not an envelope', async () => {
   }
 });
 
+test('core explains disabled video publishing before parsing arguments', async () => {
+  const { client, close } = await connectedClient({
+    packages: packagesOf(postVideoTool),
+    runtime: runtimeOf({ settings: settings({ TT_TOOL_PACKAGES: 'core' }) }),
+  });
+  try {
+    const result = await client.callTool({ name: 'tiktok_post_video', arguments: {} });
+    assert.equal(result.isError, true);
+    const body = result.structuredContent as {
+      ok: boolean;
+      error: { code: string };
+      hints: { type: string; text: string }[];
+    };
+    assert.equal(body.ok, false);
+    assert.equal(body.error.code, 'package_disabled');
+    assert.equal(body.hints[0]?.type, 'user_action');
+    assert.match(body.hints[0]?.text ?? '', /TT_TOOL_PACKAGES.*publish-write/);
+  } finally {
+    await close();
+  }
+});
+
 test('a disabled package is not reachable over the wire', async () => {
   const runtime = runtimeOf({ settings: settings({ TT_PACKAGES_DENY: 'video' }) });
   const { client, close } = await connectedClient({ runtime });
   try {
     assert.deepEqual((await client.listTools()).tools, []);
-    await assert.rejects(
-      client.callTool({ name: 'tiktok_list_videos', arguments: {} }),
-      /Unknown tool/,
-    );
+    const result = await client.callTool({ name: 'tiktok_list_videos', arguments: {} });
+    assert.equal(result.isError, true);
+    assert.match(JSON.stringify(result.structuredContent), /TT_PACKAGES_DENY/);
   } finally {
     await close();
   }

@@ -882,6 +882,9 @@ test('cc-e7 changing the carousel after the preview is plan_mismatch and sends n
     });
 
     assert.equal(errorOf(result).code, 'plan_mismatch');
+    assert.deepEqual(errorOf(result).details, {
+      differing_fields: ['photo_cover_index'],
+    });
     assert.equal(countPath(stub, INIT_PATH), 0);
   });
 });

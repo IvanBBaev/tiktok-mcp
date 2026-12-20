@@ -162,7 +162,11 @@ export async function schedulePlanned(
             refusal =
               consumed.reason === 'file_changed'
                 ? fileChangedError()
-                : planFailureError(consumed.reason, api.settings.planTtlS);
+                : planFailureError(
+                    consumed.reason,
+                    api.settings.planTtlS,
+                    consumed.differingFields,
+                  );
             return;
           }
         }

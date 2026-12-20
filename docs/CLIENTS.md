@@ -24,6 +24,12 @@ here assumes the app credentials are already in place — if not, start with
   usually world-readable and often ends up in a dotfiles repo. Put non-secret
   tuning there (`TT_MEDIA_ROOT`, `TT_TOOL_PACKAGES`, `TT_LOG_LEVEL`) and leave
   the secrets in the env file.
+- **Missing tools.** The default `core` selection excludes `publish-write` and
+  `embed`. Check `disabled_packages` in `tiktok_get_auth_status`. To enable a
+  package intentionally, include it in the server's environment, for example
+  `TT_TOOL_PACKAGES=core,embed`, then restart the client. `TT_PACKAGES_DENY`
+  takes precedence. Read-only mode and `TT_WRITE_MODE=deny` also disable writes.
+  Enabling a package does not grant OAuth scopes.
 - **Authorization happens outside the client.** Tokens never transit an MCP
   tool. Run `npx tiktok-mcp-ai login` in a terminal once; the server picks the
   tokens up from the env file on the next call.

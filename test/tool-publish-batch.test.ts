@@ -228,6 +228,7 @@ test('a changed item list does not apply, and the plan survives for the right on
       plan_id: preview.plan_id,
     });
     assert.equal(errorCode(changed), 'plan_mismatch');
+    assert.deepEqual(changed.error?.details, { differing_fields: ['items'] });
     assert.equal(h.inits.size, 0);
 
     const applied = dataOf(

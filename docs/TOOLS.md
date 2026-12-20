@@ -253,7 +253,10 @@ surface. The presence of `plan_id` alone selects the step:
    expired, already_used, payload_mismatch, account_mismatch, tool_mismatch}
    is surfaced as **exactly two** error codes: `plan_not_found`
    (unknown/expired/already_used) and `plan_mismatch`
-   (payload/account/tool), with the § 3.0 texts.
+   (payload/account/tool), with the § 3.0 texts. On a payload mismatch,
+   `details.differing_fields` lists changed fields without their values.
+   Batches report `items`, file identity changes report `file_path`, and an
+   account or tool mismatch returns an empty list without comparing payloads.
 6. **Duplicate guard** (§ 2.6.5) — the journal check and the in-process
    in-flight check — unless `force: true`. A `possible_duplicate` rejection
    happens **before** consumption, so the same `plan_id` may be re-applied with
@@ -548,7 +551,8 @@ seven. Per-tool sections list only additions.
 | `active_user_cap` | no | "This app is unaudited and already served its maximum of 5 posting users in the last 24 h (reached_active_user_cap). Do not retry today. The permanent fix is the developer passing TikTok's app audit." |
 | `pending_share_cap` | no | "TikTok blocked this draft: the account already has 5 unpublished API drafts from the last 24 h (spam_risk_too_many_pending_share). Ask the user to open TikTok's inbox notifications and publish or discard pending drafts, then try again." |
 | `plan_not_found` | no | "This plan_id is unknown, already used, or expired (plans are single-use and expire <ttl> minutes after the preview). Call the tool again WITHOUT plan_id to generate a fresh preview, show it to the user, and apply with the new plan_id only after the user approves." |
-| `plan_mismatch` | no | "The arguments (or the target account) differ from what this plan_id previewed. A plan applies only the exact previewed payload. Call the tool again WITHOUT plan_id to preview the changed arguments, show the new preview to the user, then apply with the new plan_id." File-changed form (CC-D3, § 2.6.3 step 3), `details: { reason: "file_changed" }`: "The file changed since plan: the file at file_path no longer matches the size, modification time and identity captured when the preview was generated. Generate a fresh preview and apply again." |
+| `package_disabled` | no | The requested package is disabled. A `configure_server` user action names the package and `TT_TOOL_PACKAGES`. Unknown names remain protocol errors. |
+| `plan_mismatch` | no | "The arguments (or the target account) differ from what this plan_id previewed. A plan applies only the exact previewed payload. Call the tool again WITHOUT plan_id to preview the changed arguments, show the new preview to the user, then apply with the new plan_id." File-changed form (CC-D3, § 2.6.3 step 3), `details: { reason: "file_changed", differing_fields: ["file_path"] }`: "The file changed since plan: the file at file_path no longer matches the size, modification time and identity captured when the preview was generated. Generate a fresh preview and apply again." |
 | `possible_duplicate` | no | "A publish attempt with an identical payload (same media, text and settings — the guard matches the whole resolved request, not any single field) on account '<profile>' was journaled at <ts> with outcome '<ok\|unknown>'<, publish_id <id>>. Verify with tiktok_get_publish_status and tiktok_list_publish_journal that no post was created. Only if confirmed, re-preview and apply with force: true." In-flight form (§ 2.6.5), `details: { in_flight: true }`: "A publish attempt with an identical payload on account '<profile>' is being sent right now. Wait for it to finish, then check tiktok_list_publish_journal and tiktok_get_publish_status. Only if no post was created, re-preview and apply with force: true." |
 | `consent_declined` | no | "The user declined this write in the confirmation dialog. Nothing was sent and the plan_id is now void. Do not retry; ask the user what to change, then preview again." (§ 2.6.6) |
 | `consent_cancelled` | no | "The confirmation dialog was closed without an answer. Nothing was sent and the plan_id is still valid until it expires. Ask the user whether to go ahead; only if they say yes, call the tool again with the same arguments and plan_id." (§ 2.6.6) |
@@ -668,11 +672,11 @@ Notes:
   | `account` | string | no | configured profile | (common, § 2.2) |
   | `probe` | boolean | no | default `false` | "true = make one live user-info request to confirm the token works. false (default) = report from local state only, no network." |
 
-- **Output:** `{ app_credentials: "present" | "missing", profiles: [{ name, is_default, open_id_masked,
+- **Output:** `{ app_credentials: "present" | "missing", disabled_packages: string[], profiles: [{ name, is_default, open_id_masked,
   scopes: string[], token_expires_at, refresh_expires_at, packages: { auth:
   "ok", video: "ok" | "missing_scope:video.list", publish: ...,
   "publish-write": ... }, probe?: { ok, checked_at } }] }` — the per-profile ×
-  per-package availability matrix (§ 6, item 4).
+  per-package availability matrix (§ 6, item 4). The top-level `disabled_packages` reports server configuration independently of the OAuth grants.
 - **Errors:** shared catalog only (`probe: true` can surface `auth_expired`).
 - **Hints:** Missing app credentials return a single `user_action` hint
   (`configure_server`) before any login step and skip the network probe.

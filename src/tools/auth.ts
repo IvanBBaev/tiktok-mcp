@@ -22,7 +22,11 @@ import {
 } from '../api/context.js';
 import { getUserInfo } from '../api/user.js';
 import { isTikTokError } from '../core/errors.js';
-import { TOOL_PACKAGES, type ToolPackage } from '../core/settings.js';
+import {
+  resolveEnabledPackages,
+  TOOL_PACKAGES,
+  type ToolPackage,
+} from '../core/settings.js';
 import { defineTool, toolInput } from '../mcp/define.js';
 import { toolErrorFrom } from '../mcp/errors.js';
 import type { Hint, ToolResult } from '../mcp/result.js';
@@ -76,6 +80,7 @@ export interface ProfileStatus {
 }
 
 export interface AuthStatus {
+  disabled_packages: ToolPackage[];
   app_credentials: 'present' | 'missing';
   profiles: ProfileStatus[];
 }
@@ -194,7 +199,12 @@ export const getAuthStatusTool = defineTool<AuthStatusInput, AuthStatus>({
   handler: async (args, ctx): Promise<ToolResult<AuthStatus>> => {
     const { appCredentials, profiles: summaries } = await readAuthSnapshot(ctx.api);
     const rows = summaries.map(toRow);
-    const data = { app_credentials: appCredentials, profiles: rows };
+    const enabled = resolveEnabledPackages(ctx.api.settings);
+    const data = {
+      app_credentials: appCredentials,
+      profiles: rows,
+      disabled_packages: TOOL_PACKAGES.filter((pkg) => !enabled.includes(pkg)),
+    };
     if (appCredentials === 'missing') {
       return {
         ok: true,

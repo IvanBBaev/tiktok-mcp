@@ -623,7 +623,31 @@ export function createServer(opts: ServerOptions): McpServerHandle {
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const spec = specsByName.get(request.params.name);
     if (spec === undefined) {
-      // Not a tool failure but a protocol failure: the name does not exist.
+      // Resolve the package from the full manifest without invoking its handler.
+      const owner = packages.find((pkg) =>
+        pkg.tools.some((tool) => tool.name === request.params.name),
+      );
+      if (owner !== undefined) {
+        return toCallToolResult(
+          {
+            ok: false,
+            error: {
+              code: 'package_disabled',
+              message: `The ${owner.name} package is disabled on this server.`,
+              retryable: false,
+            },
+            hints: [
+              {
+                type: 'user_action',
+                action: 'configure_server',
+                text: `Ask the server owner to review TT_TOOL_PACKAGES for ${owner.name} and restart the server after any approved changes. TT_PACKAGES_DENY and write restrictions take precedence.`,
+              },
+            ],
+          },
+          runtime.settings,
+        );
+      }
+      // A name outside the manifest is a protocol error.
       throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${request.params.name}`);
     }
     const callOpts: CallOptions = { signal: extra.signal };

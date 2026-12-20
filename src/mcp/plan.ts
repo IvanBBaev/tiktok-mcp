@@ -65,6 +65,35 @@ export function payloadDigest(payload: unknown): string {
   return sha256Hex(canonicalJson(payload));
 }
 
+/** The tool constructs both sections from parsed arguments. Never walk into
+ * values (URLs, arrays, free text) or keep the original argument values. */
+export function planBinding(payload: Record<string, unknown> | readonly unknown[]): {
+  digest: string;
+  fieldDigests: ReadonlyMap<string, string>;
+} {
+  const digest = payloadDigest(payload);
+  const fieldDigests = new Map<string, string>();
+  if (isRecord(payload)) {
+    for (const section of [payload['post_info'], payload['source_info']]) {
+      if (!isRecord(section)) continue;
+      for (const [name, value] of Object.entries(section)) {
+        if (value === undefined) continue;
+        const field =
+          name === 'photo_images'
+            ? 'photo_urls'
+            : name === 'resolved_path'
+              ? 'file_path'
+              : name;
+        fieldDigests.set(field, sha256Hex(canonicalJson(value)));
+      }
+    }
+  } else {
+    // Batch item arguments can include arbitrary keys. Only name the public array.
+    fieldDigests.set('items', digest);
+  }
+  return { digest, fieldDigests };
+}
+
 /**
  * `expires_at` for a plan minted at `createdAtMs` — absolute ISO-8601 UTC, the
  * only time format that crosses the wire (CC-H2). It is the first instant the
@@ -362,7 +391,11 @@ function formatMinutes(ttlS: number): string {
  * can distinguish "expired" from "already used" is tempted to treat one of them
  * as retryable, and neither is.
  */
-export function planFailureError(reason: ConsumeFailure, ttlS: number): ToolError {
+export function planFailureError(
+  reason: ConsumeFailure,
+  ttlS: number,
+  differingFields: readonly string[] = [],
+): ToolError {
   if (reason === 'unknown' || reason === 'expired' || reason === 'already_used') {
     return {
       code: 'plan_not_found',
@@ -376,6 +409,7 @@ export function planFailureError(reason: ConsumeFailure, ttlS: number): ToolErro
   }
   return {
     code: 'plan_mismatch',
+    details: { differing_fields: differingFields },
     message:
       `The arguments (or the target account) differ from what this plan_id previewed. A plan ` +
       `applies only the exact previewed payload. Call the tool again WITHOUT plan_id to preview ` +

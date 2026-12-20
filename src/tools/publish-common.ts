@@ -43,7 +43,7 @@ import {
 } from '../api/publish.js';
 import { isTikTokError } from '../core/errors.js';
 import type { ToolCtx } from '../mcp/define.js';
-import { invalidParamsError, publishToolError } from '../mcp/errors.js';
+import { fileChangedError, invalidParamsError, publishToolError } from '../mcp/errors.js';
 import {
   appendIntent,
   appendOutcome,
@@ -344,23 +344,7 @@ export function networkAmbiguousError(publishId?: string): ToolError {
   };
 }
 
-/**
- * `plan_mismatch` for a local file that is no longer the one the preview saw
- * (CC-D3). Same code as every other mismatch — § 2.6.3 keeps plan failures to
- * two — but its own text, because "the arguments differ" would send a caller
- * hunting through arguments that are byte-for-byte what it previewed.
- */
-export function fileChangedError(): ToolError {
-  return {
-    code: 'plan_mismatch',
-    message:
-      'The file changed since plan: the file at file_path no longer matches the size, ' +
-      'modification time and identity captured when the preview was generated. Generate a ' +
-      'fresh preview and apply again.',
-    retryable: false,
-    details: { reason: 'file_changed' },
-  };
-}
+export { fileChangedError };
 
 /**
  * `upload_interrupted` (§ 3.0). The init succeeded, so a `publish_id` exists and
@@ -780,7 +764,7 @@ export function checkWriteBucket(ctx: ToolCtx): ToolResult<never> | undefined {
 export function mintPlan(
   ctx: ToolCtx,
   toolName: string,
-  digest: string,
+  binding: string | Pick<PlanExpectation, 'digest' | 'fieldDigests'>,
   openId: string,
   fileIdentity?: string,
 ): { planId: string; expiresAt: string; hint: Hint } {
@@ -789,7 +773,10 @@ export function mintPlan(
   storePlan(
     planId,
     {
-      digest,
+      digest: typeof binding === 'string' ? binding : binding.digest,
+      ...(typeof binding !== 'string' && binding.fieldDigests
+        ? { fieldDigests: binding.fieldDigests }
+        : {}),
       profile: ctx.api.profile,
       openId,
       tool: toolName,
@@ -841,11 +828,15 @@ export function inFlightDuplicateError(profile: string): ToolError {
 }
 
 /** A plan refusal as the caller sees it — the file's own text for CC-D3. */
-function planRefused(ctx: ToolCtx, reason: ConsumeFailure): ToolResult<never> {
+function planRefused(
+  ctx: ToolCtx,
+  reason: ConsumeFailure,
+  differingFields?: readonly string[],
+): ToolResult<never> {
   const error =
     reason === 'file_changed'
       ? fileChangedError()
-      : planFailureError(reason, ctx.api.settings.planTtlS);
+      : planFailureError(reason, ctx.api.settings.planTtlS, differingFields);
   return { ok: false, error };
 }
 
@@ -882,7 +873,7 @@ export async function confirmWrite(
   }
 
   const verdict = verifyPlan(planId, expectation, api.clock, planLimits(ctx));
-  if (!verdict.ok) return planRefused(ctx, verdict.reason);
+  if (!verdict.ok) return planRefused(ctx, verdict.reason, verdict.differingFields);
 
   let answer: ConsentAnswer;
   try {
@@ -932,7 +923,7 @@ export async function runPlanGuards(
 
   if (planId !== undefined) {
     const verdict = verifyPlan(planId, expectation, api.clock, planLimits(ctx));
-    if (!verdict.ok) return planRefused(ctx, verdict.reason);
+    if (!verdict.ok) return planRefused(ctx, verdict.reason, verdict.differingFields);
   }
 
   const key = inFlightKey(api.profile, expectation.digest);
@@ -974,7 +965,8 @@ export async function runPlanGuards(
 
     if (planId !== undefined) {
       const consumed = consumePlan(planId, expectation, api.clock, planLimits(ctx));
-      if (!consumed.ok) return refused(planRefused(ctx, consumed.reason));
+      if (!consumed.ok)
+        return refused(planRefused(ctx, consumed.reason, consumed.differingFields));
     }
 
     // Cannot refuse — see above — so its verdict is not re-read.

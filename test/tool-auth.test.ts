@@ -137,6 +137,7 @@ test('a fully granted profile reports every package as ok and needs no hint', as
     const [row] = dataOf(result).profiles;
 
     assert.equal(dataOf(result).app_credentials, 'present');
+    assert.deepEqual(dataOf(result).disabled_packages, ['publish-write', 'embed']);
     assert.equal(dataOf(result).profiles.length, 1);
     assert.equal(row?.name, 'DEFAULT');
     assert.equal(row?.is_default, true);

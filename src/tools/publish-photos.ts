@@ -48,7 +48,7 @@ import {
 } from '../mcp/define.js';
 import { invalidParamsError, publishToolError } from '../mcp/errors.js';
 import {
-  payloadDigest,
+  planBinding,
   peekPublishBucket,
   publishRateLimits,
   resolveWriteStep,
@@ -396,7 +396,7 @@ async function previewPhotos(
   const plan = mintPlan(
     ctx,
     TOOL_NAME,
-    payloadDigest(digestedPayload(resolved.postInfo, POST_MODE, args)),
+    planBinding(digestedPayload(resolved.postInfo, POST_MODE, args)),
     openId,
   );
 
@@ -454,9 +454,12 @@ async function executePhotos(
   }
 
   // Step 4.
-  const digest = payloadDigest(digestedPayload(resolved.postInfo, POST_MODE, args));
+  const { digest, fieldDigests } = planBinding(
+    digestedPayload(resolved.postInfo, POST_MODE, args),
+  );
   const expectation: PlanExpectation = {
     digest,
+    fieldDigests,
     profile: api.profile,
     openId,
     tool: TOOL_NAME,
@@ -631,7 +634,7 @@ async function previewPhotosDraft(
   const plan = mintPlan(
     ctx,
     DRAFT_TOOL_NAME,
-    payloadDigest(digestedPayload(postInfo, DRAFT_POST_MODE, args)),
+    planBinding(digestedPayload(postInfo, DRAFT_POST_MODE, args)),
     openId,
   );
 
@@ -674,9 +677,12 @@ async function executePhotosDraft(
   const openId = await resolveOpenId(ctx);
 
   // Step 4.
-  const digest = payloadDigest(digestedPayload(postInfo, DRAFT_POST_MODE, args));
+  const { digest, fieldDigests } = planBinding(
+    digestedPayload(postInfo, DRAFT_POST_MODE, args),
+  );
   const expectation: PlanExpectation = {
     digest,
+    fieldDigests,
     profile: api.profile,
     openId,
     tool: DRAFT_TOOL_NAME,

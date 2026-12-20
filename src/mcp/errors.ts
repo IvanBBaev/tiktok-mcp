@@ -221,6 +221,9 @@ const PUBLISH_CODE_REMAP: ReadonlyMap<string, ToolError> = new Map([
  */
 export function publishToolError(error: unknown): ToolError {
   if (!isTikTokError(error)) return toolErrorFrom(error);
+  // The upload layer's local path must stay off the wire even after init.
+  if (error.code === 'plan_mismatch' && error.kind === 'policy')
+    return fileChangedError();
   const mapped = PUBLISH_CODE_REMAP.get(error.apiCode ?? '');
   if (mapped === undefined) return toolErrorFrom(error);
   const base = fromTikTokError(error);
@@ -251,5 +254,23 @@ export function toolErrorFrom(error: unknown): ToolError {
       'do not retry in a loop.',
     retryable: false,
     details: { reason: redactText(reason) },
+  };
+}
+
+/**
+ * `plan_mismatch` for a local file that is no longer the one the preview saw
+ * (CC-D3). Same code as every other mismatch — § 2.6.3 keeps plan failures to
+ * two — but its own text, because "the arguments differ" would send a caller
+ * hunting through arguments that are byte-for-byte what it previewed.
+ */
+export function fileChangedError(): ToolError {
+  return {
+    code: 'plan_mismatch',
+    message:
+      'The file changed since plan: the file at file_path no longer matches the size, ' +
+      'modification time and identity captured when the preview was generated. Generate a ' +
+      'fresh preview and apply again.',
+    retryable: false,
+    details: { reason: 'file_changed', differing_fields: ['file_path'] },
   };
 }

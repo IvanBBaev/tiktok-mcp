@@ -27,7 +27,7 @@ import {
 import { invalidParamsError } from '../mcp/errors.js';
 import {
   CONTROL_FIELDS,
-  payloadDigest,
+  planBinding,
   peekPublishBucket,
   planFailureError,
   publishRateLimits,
@@ -189,9 +189,7 @@ function resolveItems(
 /** What the batch plan binds: the items as they will be replayed. */
 function batchExpectation(items: readonly ResolvedItem[], ctx: ToolCtx): PlanExpectation {
   return {
-    digest: payloadDigest(
-      items.map((item) => ({ tool: item.tool.name, args: item.args })),
-    ),
+    ...planBinding(items.map((item) => ({ tool: item.tool.name, args: item.args }))),
     profile: ctx.api.profile,
     // The items bind their own open_id; the batch binds only the request.
     openId: '',
@@ -316,7 +314,7 @@ async function previewBatch(
     };
   }
 
-  const plan = mintPlan(ctx, TOOL_NAME, batchExpectation(items, ctx).digest, '');
+  const plan = mintPlan(ctx, TOOL_NAME, batchExpectation(items, ctx), '');
   rememberItemPlans(plan.planId, planIds);
   const note = rateNote(previews, ctx);
   return {
@@ -362,7 +360,14 @@ async function applyBatch(
     if (consumed.ok) itemPlans.delete(planId);
     if (!consumed.ok || remembered === undefined) {
       const reason = consumed.ok ? 'unknown' : consumed.reason;
-      return { ok: false, error: planFailureError(reason, api.settings.planTtlS) };
+      return {
+        ok: false,
+        error: planFailureError(
+          reason,
+          api.settings.planTtlS,
+          consumed.ok ? undefined : consumed.differingFields,
+        ),
+      };
     }
     planIds = remembered;
   }
