@@ -436,7 +436,7 @@ Deps — · Status done 2026-12-22 · Est 3 h
 ### Release-blocking, after another item
 
 #### SEC-R1 — Show the full payload in the consent dialog
-Deps PLT-R1 · Status todo · Est 4 h
+Deps PLT-R1 · Status done 2026-12-22 · Est 4 h
 
 - **Scope:** **Release-blocking.** For every write tool (video, photos, batch,
   schedule), `ConsentItem` carries and renders:
