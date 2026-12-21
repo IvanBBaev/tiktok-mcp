@@ -54,7 +54,11 @@ import { planChunks } from '../src/api/upload.js';
 import { TikTokError } from '../src/core/errors.js';
 import { createLogger, type Logger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
-import type { ConsentAnswer, ConsentRequest } from '../src/mcp/consent.js';
+import {
+  consentMessage,
+  type ConsentAnswer,
+  type ConsentRequest,
+} from '../src/mcp/consent.js';
 import type { ToolCtx } from '../src/mcp/define.js';
 import {
   planBinding,
@@ -3499,15 +3503,51 @@ test('§ 2.6.6: an approved dialog lets the apply post, and shows what it approv
     assert.equal(appliedOf(result).mode, 'applied');
     assert.equal(countPath(stub, INIT_PATH), 1);
     assert.equal(dialog.asked.length, 1);
-    assert.deepEqual(dialog.asked[0]?.items, [
-      {
-        action: 'Publish a video',
-        account: 'DEFAULT',
-        text: 'A clip',
-        privacy: 'SELF_ONLY',
-      },
-    ]);
+    const message = consentMessage(dialog.asked[0]!);
+    for (const field of [
+      "Publish a video on account 'DEFAULT'",
+      'A clip',
+      VIDEO_URL,
+      'privacy SELF_ONLY',
+      'brand_content_toggle=false',
+      'brand_organic_toggle=false',
+      'is_aigc=true',
+      'disable_comment=true',
+      'disable_duet=true',
+      'disable_stitch=true',
+    ]) {
+      assert.ok(message.includes(field), message);
+    }
     assert.equal(dialog.asked[0]?.runAt, undefined);
+  });
+});
+
+test('scheduled video consent shows the approved file size, basename, switches and time', async () => {
+  await withCtx({}, async (ctx, dir) => {
+    const path = await writeMedia(dir, 'clip.mp4', MEDIA_BYTES);
+    const dialog = withDialog(ctx, 'declined');
+    const runAt = new Date(ctx.api.clock.now() + 3600000).toISOString();
+    const flags = { brand_organic_toggle: true, disable_comment: false, is_aigc: false };
+    await withFetch(fakeApi(), async () => {
+      const preview = previewOf(await run(dialog.ctx, fileArgs(path, flags)));
+      await run(
+        dialog.ctx,
+        fileArgs(path, { ...flags, plan_id: preview.plan_id, run_at: runAt }),
+      );
+    });
+    const message = consentMessage(dialog.asked[0]!);
+    for (const field of [
+      'clip.mp4',
+      '4096 bytes',
+      'privacy SELF_ONLY',
+      'brand_organic_toggle=true',
+      'brand_content_toggle=false',
+      'is_aigc=false',
+      'disable_comment=false',
+      'Scheduled for ' + runAt,
+    ])
+      assert.ok(message.includes(field), message);
+    assert.ok(!message.includes(dir));
   });
 });
 
@@ -3631,6 +3671,7 @@ test('§ 2.6.6: the draft tool asks too, with its own action text', async () => 
       return await runDraft(dialog.ctx, draftArgs({ plan_id: preview.plan_id }));
     });
     assert.equal(result.error?.code, 'consent_declined');
+    assert.ok(consentMessage(dialog.asked[0]!).includes(VIDEO_URL));
     assert.equal(
       dialog.asked[0]?.items[0]?.action,
       'Upload a video to the TikTok inbox as a draft',

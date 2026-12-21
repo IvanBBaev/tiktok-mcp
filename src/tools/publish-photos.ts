@@ -54,6 +54,7 @@ import {
   resolveWriteStep,
 } from '../mcp/plan.js';
 import { PLAN_ID_PATTERN, type PlanExpectation } from '../mcp/plan-store.js';
+import { consentDetails } from '../mcp/consent.js';
 import type { Hint, ToolError, ToolResult } from '../mcp/result.js';
 import {
   accountBlock,
@@ -471,6 +472,7 @@ async function executePhotos(
     items: [
       {
         action: 'Publish a photo carousel',
+        details: consentDetails(photoSourceBlock(args), resolved.postInfo),
         account: api.profile,
         text: excerptText(args.title, args.description),
         privacy: args.privacy_level,
@@ -695,6 +697,7 @@ async function executePhotosDraft(
     items: [
       {
         action: 'Upload a photo carousel to the TikTok inbox as a draft',
+        details: consentDetails(photoSourceBlock(args)),
         account: api.profile,
         text: excerptText(args.title, args.description),
       },

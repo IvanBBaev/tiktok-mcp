@@ -376,7 +376,11 @@ other than the one previewed.
   (TOOLS.md § 2.6.6). A plan apply asks the human through an MCP
   `elicitation/create` form before anything is sent. The model does not
   answer it, and the dialog text is a server template filled with the
-  request's own values, never upstream text. A "no" voids the plan, so an
+  resolved media sources and settings. It shows local basenames and byte
+  counts, or URL origins and paths without credentials, queries or fragments.
+  Remote sizes are unknown. Direct posts include privacy, brand disclosures,
+  the AI label and interaction switches. A batch uses each item's preview,
+  including defaults. Scheduled writes show the queue time. A "no" voids the plan, so an
   injected retry cannot reuse it. `plan_id` remains the floor: with a client
   that has no elicitation (or with `TT_ELICITATION=off`), confirmation happens
   in the client conversation. A deceived model can then still execute a

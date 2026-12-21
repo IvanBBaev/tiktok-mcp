@@ -12,6 +12,7 @@ import {
   consentAnswerOf,
   consentCancelledError,
   consentDeclinedError,
+  consentDetails,
   consentMessage,
   consentUnavailableError,
   supportsConsentDialog,
@@ -100,5 +101,31 @@ test('the consent errors are catalog codes, none retryable', () => {
     consentUnavailableError('failed'),
   ]) {
     assert.equal(error.retryable, false);
+  }
+});
+
+test('media display omits URL queries, fragments and local directories on both platforms', () => {
+  const details = consentDetails({
+    type: 'url',
+    urls: [
+      'https://cdn.example.com/photo.jpg?part=private#hidden',
+      'https://cdn.example.com/second.jpg',
+    ],
+    photo_cover_index: 1,
+  });
+  assert.deepEqual(details.sources, [
+    'https://cdn.example.com/photo.jpg',
+    'https://cdn.example.com/second.jpg',
+  ]);
+  for (const path of [
+    '/home/example/movie.mp4',
+    String.raw`C:\Users\example\movie.mp4`,
+  ]) {
+    const file = consentDetails(
+      { type: 'file', resolved_path: path, file_size: 100 },
+      { video_cover_timestamp_ms: 0 },
+    );
+    assert.deepEqual(file.sources, ['movie.mp4']);
+    assert.deepEqual(file.settings, ['video_cover_timestamp_ms=0']);
   }
 });

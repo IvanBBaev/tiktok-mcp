@@ -33,10 +33,15 @@ import {
   publishRateLimits,
   resolveWriteStep,
 } from '../mcp/plan.js';
-import type { ConsentItem } from '../mcp/consent.js';
+import { consentDetails, type ConsentItem } from '../mcp/consent.js';
 import { consumePlan, PLAN_ID_PATTERN, type PlanExpectation } from '../mcp/plan-store.js';
 import type { Hint, ToolError, ToolResult } from '../mcp/result.js';
-import { confirmWrite, mintPlan, planLimits } from './publish-common.js';
+import {
+  confirmWrite,
+  mintPlan,
+  planLimits,
+  type DraftPreview,
+} from './publish-common.js';
 import { postPhotosTool, uploadPhotosDraftTool } from './publish-photos.js';
 import { postVideoTool, uploadVideoDraftTool } from './publish-write.js';
 import { RUN_AT_ARG } from './schedule.js';
@@ -57,11 +62,15 @@ const ITEM_TOOLS: readonly AnyToolSpec[] = [
 const ITEM_TOOL_NAMES = ITEM_TOOLS.map((spec) => spec.name) as [string, ...string[]];
 
 /** Batch plan → its items' plans, in item order. Bounded like the plan store. */
-const itemPlans = new Map<string, readonly string[]>();
+interface BatchPlan {
+  ids: readonly string[];
+  details: readonly ReturnType<typeof consentDetails>[];
+}
+const itemPlans = new Map<string, BatchPlan>();
 const MAX_REMEMBERED_BATCHES = 64;
 
-function rememberItemPlans(batchPlanId: string, planIds: readonly string[]): void {
-  itemPlans.set(batchPlanId, planIds);
+function rememberItemPlans(batchPlanId: string, plan: BatchPlan): void {
+  itemPlans.set(batchPlanId, plan);
   // A batch that is never applied leaves its entry behind; its plans expire in
   // the plan store anyway, so the oldest entry is the one to forget.
   if (itemPlans.size > MAX_REMEMBERED_BATCHES) {
@@ -211,9 +220,10 @@ function stringArg(args: Record<string, unknown>, key: string): string | undefin
 }
 
 /** One dialog line per item: the whole batch is approved, or none of it. */
-function consentItems(items: readonly ResolvedItem[]): ConsentItem[] {
-  return items.map((item) => {
+function consentItems(items: readonly ResolvedItem[], plan: BatchPlan): ConsentItem[] {
+  return items.map((item, index) => {
     return {
+      details: plan.details[index],
       action: ITEM_ACTIONS[item.tool.name] ?? item.tool.name,
       account: canonicalProfileName(String(item.args['account'])),
       text: stringArg(item.args, 'title') ?? stringArg(item.args, 'description'),
@@ -276,6 +286,7 @@ async function previewBatch(
   const call = callerOf(ctx);
   const previews: BatchPreviewItem[] = [];
   const planIds: string[] = [];
+  const details: ReturnType<typeof consentDetails>[] = [];
   for (const [index, item] of items.entries()) {
     ctx.progress?.(index, items.length);
     const result = await call(item.tool, item.args);
@@ -294,7 +305,11 @@ async function previewBatch(
     delete rest['plan_id'];
     delete rest['expires_at'];
     const planId = data['plan_id'];
-    if (data['mode'] === 'plan' && typeof planId === 'string') planIds.push(planId);
+    if (data['mode'] === 'plan' && typeof planId === 'string') {
+      const payload = data['payload'] as DraftPreview['payload'];
+      details.push(consentDetails(payload.source, payload.post_info));
+      planIds.push(planId);
+    }
     previews.push({ ...base, ok: true, data: rest });
   }
   ctx.progress?.(items.length, items.length);
@@ -315,7 +330,7 @@ async function previewBatch(
   }
 
   const plan = mintPlan(ctx, TOOL_NAME, batchExpectation(items, ctx), '');
-  rememberItemPlans(plan.planId, planIds);
+  rememberItemPlans(plan.planId, { ids: planIds, details });
   const note = rateNote(previews, ctx);
   return {
     ok: true,
@@ -340,9 +355,13 @@ async function applyBatch(
 
   let planIds: readonly (string | undefined)[] = items.map(() => undefined);
   if (planId !== undefined) {
+    const remembered = itemPlans.get(planId);
+    if (remembered === undefined) {
+      return { ok: false, error: planFailureError('unknown', api.settings.planTtlS) };
+    }
     // One dialog for the whole batch; the items run with `consented` set.
     const declined = await confirmWrite(ctx, planId, batchExpectation(items, ctx), {
-      items: consentItems(items),
+      items: consentItems(items, remembered),
       runAt: args.run_at,
     });
     if (declined !== undefined) {
@@ -355,21 +374,19 @@ async function applyBatch(
       api.clock,
       planLimits(ctx),
     );
-    const remembered = itemPlans.get(planId);
     // A refused apply (wrong items, say) leaves the plan valid for a retry.
-    if (consumed.ok) itemPlans.delete(planId);
-    if (!consumed.ok || remembered === undefined) {
-      const reason = consumed.ok ? 'unknown' : consumed.reason;
+    if (!consumed.ok) {
       return {
         ok: false,
         error: planFailureError(
-          reason,
+          consumed.reason,
           api.settings.planTtlS,
-          consumed.ok ? undefined : consumed.differingFields,
+          consumed.differingFields,
         ),
       };
     }
-    planIds = remembered;
+    itemPlans.delete(planId);
+    planIds = remembered.ids;
   }
 
   const applied: BatchAppliedItem[] = [];

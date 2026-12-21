@@ -22,6 +22,59 @@ import type {
 import { titleExcerpt } from './journal.js';
 import type { ToolError } from './result.js';
 
+type ConsentSource =
+  | { type: 'file'; resolved_path: string; file_size: number }
+  | { type: 'url'; url: string }
+  | { type: 'url'; urls: readonly string[]; photo_cover_index: number };
+
+interface ConsentDetails {
+  sources: readonly string[];
+  size?: number;
+  settings: readonly string[];
+}
+
+// Only display resolved switches, never arbitrary keys or text from a preview.
+const switches = [
+  'brand_content_toggle',
+  'brand_organic_toggle',
+  'is_aigc',
+  'disable_comment',
+  'disable_duet',
+  'disable_stitch',
+  'auto_add_music',
+] as const;
+
+function safeName(value: string): string {
+  return value.replace(/[\p{Cc}\p{Cf}]/gu, '�');
+}
+
+function remoteName(raw: string): string {
+  const url = new URL(raw);
+  return safeName(url.origin + url.pathname);
+}
+
+/** Keep only display-safe values, including in the bounded batch cache. */
+export function consentDetails(
+  source: ConsentSource,
+  info: Record<string, unknown> = {},
+): ConsentDetails {
+  const settings: string[] = [];
+  for (const name of switches) {
+    const value = info[name];
+    if (typeof value === 'boolean') settings.push(`${name}=${String(value)}`);
+  }
+  const cover = info['video_cover_timestamp_ms'];
+  if (typeof cover === 'number')
+    settings.push(`video_cover_timestamp_ms=${String(cover)}`);
+  if (source.type === 'file') {
+    const name = source.resolved_path.split(/[\\/]/u).at(-1) ?? '';
+    return { sources: [safeName(name)], size: source.file_size, settings };
+  }
+  if ('url' in source) return { sources: [remoteName(source.url)], settings };
+  settings.push(`photo_cover_index=${String(source.photo_cover_index)}`);
+  return { sources: source.urls.map(remoteName), settings };
+}
+
 /** One post the dialog describes. Every field is server-owned or the caller's own argument. */
 export interface ConsentItem {
   /** What happens, from a closed set of server texts ("Publish a video"). */
@@ -32,6 +85,7 @@ export interface ConsentItem {
   text?: string;
   /** The resolved privacy level of a direct post. */
   privacy?: string;
+  details?: ConsentDetails;
 }
 
 /** What the human is asked to approve: one write, or a whole batch. */
@@ -82,6 +136,13 @@ function itemLine(item: ConsentItem): string {
     parts.push(`"${titleExcerpt(item.text)}"`);
   }
   if (item.privacy !== undefined) parts.push(`privacy ${item.privacy}`);
+  if (item.details !== undefined) {
+    const { sources, size, settings } = item.details;
+    const sizeLabel =
+      size === undefined ? 'remote size unknown' : `${String(size)} bytes`;
+    parts.push(`Media (${sizeLabel}): ${sources.join(', ')}`);
+    if (settings.length > 0) parts.push(settings.join(', '));
+  }
   return parts.join(' — ');
 }
 

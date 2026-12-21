@@ -69,6 +69,7 @@ import {
   resolveWriteStep,
 } from '../mcp/plan.js';
 import { PLAN_ID_PATTERN, type PlanExpectation } from '../mcp/plan-store.js';
+import { consentDetails } from '../mcp/consent.js';
 import type { Hint, ToolError, ToolResult } from '../mcp/result.js';
 import {
   accountBlock,
@@ -730,6 +731,7 @@ async function executePost(
     items: [
       {
         action: 'Publish a video',
+        details: consentDetails(source.value.block, resolved.postInfo),
         account: api.profile,
         text: args.title ?? '',
         privacy: args.privacy_level,
@@ -948,6 +950,7 @@ async function executeDraft(
     items: [
       {
         action: 'Upload a video to the TikTok inbox as a draft',
+        details: consentDetails(source.value.block),
         account: api.profile,
         text: '',
       },

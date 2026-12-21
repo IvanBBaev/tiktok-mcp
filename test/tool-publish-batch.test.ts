@@ -11,7 +11,7 @@ import test from 'node:test';
 
 import { createApiContext, type ApiContext } from '../src/api/context.js';
 import { createLogger } from '../src/core/log.js';
-import type { ConsentRequest } from '../src/mcp/consent.js';
+import { consentMessage, type ConsentRequest } from '../src/mcp/consent.js';
 import { loadSettings } from '../src/core/settings.js';
 import { resetRateBuckets } from '../src/mcp/plan.js';
 import { resetPlanStore } from '../src/mcp/plan-store.js';
@@ -108,6 +108,20 @@ async function withHarness<T>(
     const inits = new Map<string, number>();
     const stub = (input: string | URL, init?: RequestInit): Promise<Response> => {
       const path = new URL(String(input)).pathname;
+      if (path.endsWith('/creator_info/query/')) {
+        return Promise.resolve(
+          ttEnvelope({
+            creator_avatar_url: 'https://cdn.example.com/avatar.jpg',
+            creator_username: 'creator',
+            creator_nickname: 'Creator',
+            privacy_level_options: ['SELF_ONLY'],
+            comment_disabled: false,
+            duet_disabled: true,
+            stitch_disabled: false,
+            max_video_post_duration_sec: 300,
+          }),
+        );
+      }
       if (path === INBOX_INIT_PATH) {
         const auth = new Headers(init?.headers).get('authorization') ?? '';
         const token = auth.replace(/^Bearer /, '');
@@ -243,8 +257,20 @@ test('a plan the batch no longer remembers is plan_not_found', async () => {
     const preview = dataOf(await batch(h, { items: TWO_PROFILES }));
     if (preview.mode !== 'plan') return assert.fail('expected a plan');
     resetBatchPlans();
-    const applied = await batch(h, { items: TWO_PROFILES, plan_id: preview.plan_id });
+    let asked = false;
+    const applied = await callTool(
+      publishBatchTool,
+      { items: TWO_PROFILES, plan_id: preview.plan_id },
+      h.runtime,
+      {
+        confirm: () => {
+          asked = true;
+          return Promise.resolve('approved');
+        },
+      },
+    );
     assert.equal(errorCode(applied), 'plan_not_found');
+    assert.equal(asked, false);
   });
 });
 
@@ -450,6 +476,53 @@ test('§ 2.6.6: a declined batch sends nothing and its plan is void', async () =
 
     const replay = await batch(h, { items: TWO_PROFILES, plan_id: preview.plan_id });
     assert.equal(errorCode(replay), 'plan_not_found');
+    assert.equal(h.inits.size, 0);
+  });
+});
+
+test('scheduled batch consent uses resolved settings and hides URL queries for every item', async () => {
+  await withHarness({}, async (h) => {
+    const items = [
+      {
+        tool: 'tiktok_post_video',
+        args: {
+          source: 'url',
+          video_url: VERIFIED_PREFIX + 'direct.mp4?part=private',
+          privacy_level: 'SELF_ONLY',
+          disable_comment: false,
+        },
+      },
+      draftItem('draft.mp4?part=hidden'),
+    ];
+    const preview = dataOf(await batch(h, { items }));
+    if (preview.mode !== 'plan') return assert.fail('expected a plan');
+    const runAt = new Date(h.clock.now() + 3600000).toISOString();
+    let message = '';
+    await callTool(
+      publishBatchTool,
+      { items, plan_id: preview.plan_id, run_at: runAt },
+      h.runtime,
+      {
+        confirm: (request) => {
+          message = consentMessage(request);
+          return Promise.resolve('declined');
+        },
+      },
+    );
+    for (const field of [
+      'direct.mp4',
+      'draft.mp4',
+      'privacy SELF_ONLY',
+      'brand_content_toggle=false',
+      'brand_organic_toggle=false',
+      'is_aigc=true',
+      'disable_comment=false',
+      'disable_duet=true',
+      'disable_stitch=true',
+      'Scheduled for ' + runAt,
+    ])
+      assert.ok(message.includes(field), message);
+    assert.doesNotMatch(message, /part=|private|hidden/);
     assert.equal(h.inits.size, 0);
   });
 });

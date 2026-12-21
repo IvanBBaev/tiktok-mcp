@@ -38,7 +38,7 @@ import test from 'node:test';
 import { createApiContext, type ApiContext } from '../src/api/context.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
-import type { ConsentRequest } from '../src/mcp/consent.js';
+import { consentMessage, type ConsentRequest } from '../src/mcp/consent.js';
 import type { ToolCtx } from '../src/mcp/define.js';
 import {
   publishRateLimits,
@@ -1488,7 +1488,18 @@ test('§ 2.6.6 a declined carousel sends no init, and the dialog shows title and
     assert.equal(countPath(stub, INIT_PATH), 0);
     assert.equal(asked.length, 1);
     assert.equal(asked[0]?.items[0]?.action, 'Publish a photo carousel');
-    assert.equal(asked[0]?.items[0]?.privacy, 'SELF_ONLY');
+    const message = consentMessage(asked[0]);
+    for (const field of [
+      ...PHOTO_URLS,
+      'photo_cover_index=1',
+      'privacy SELF_ONLY',
+      'brand_content_toggle=false',
+      'brand_organic_toggle=false',
+      'is_aigc=true',
+      'disable_comment=true',
+      'auto_add_music=false',
+    ])
+      assert.ok(message.includes(field), message);
     assert.match(asked[0]?.items[0]?.text ?? '', /Trip photos/);
   });
 });
@@ -1516,5 +1527,6 @@ test('§ 2.6.6 a declined carousel draft sends no init, under its own action tex
       'Upload a photo carousel to the TikTok inbox as a draft',
     );
     assert.equal(asked[0]?.items[0]?.privacy, undefined);
+    for (const photo of PHOTO_URLS) assert.ok(consentMessage(asked[0]).includes(photo));
   });
 });
