@@ -28,6 +28,9 @@
  * Layering: `core ← api ← mcp ← tools`.
  */
 
+import { basename } from 'node:path';
+import { z } from 'zod';
+
 import { maskOpenId, readCredentialSnapshot } from '../api/context.js';
 import {
   checkMedia,
@@ -171,6 +174,7 @@ export interface WritePreview {
   action: string;
   /** `post_info` is absent while `privacy_level` is — it cannot be resolved yet. */
   payload: { post_info?: Record<string, unknown>; source: SourceBlock };
+  preview: ReturnType<typeof contentPreview>;
   derived?: readonly DerivedField[];
   creator: CreatorBlock;
   audit_restrictions_active: boolean;
@@ -195,6 +199,7 @@ export interface DraftPreview {
   account: AccountBlock;
   action: string;
   payload: { post_info?: Record<string, unknown>; source: SourceBlock };
+  preview: ReturnType<typeof contentPreview>;
   /** Only for a `source: "file"` preview whose header could be read. */
   media_check?: MediaCheck;
   meta: { rate_bucket: RateBucketSnapshot };
@@ -443,7 +448,7 @@ export function pollHint(publishId: string, pollAfter: string): Hint {
     publish_id: publishId,
     poll_after: pollAfter,
     text:
-      `The post was accepted and is processing. Call tiktok_get_publish_status with ` +
+      `The upload was accepted. Processing can take a few minutes. Call tiktok_get_publish_status with ` +
       `${quotedHintToken('publish_id', publishId)} after ${pollAfter} to confirm it went ` +
       'live. Do not post again.',
   };
@@ -470,7 +475,7 @@ export function stillProcessingAfterApplyHint(
     publish_id: publishId,
     poll_after: pollAfter,
     text:
-      `Still ${known} after ${String(timeoutS)} s — normal for large videos. Call ` +
+      `Still ${known} after ${String(timeoutS)} s. Processing can take a few minutes. Call ` +
       `tiktok_get_publish_status with ${quotedHintToken('publish_id', publishId)} after ` +
       `${pollAfter}; do not re-post.`,
   };
@@ -614,16 +619,81 @@ export function localRefusal(error: ToolError, toolName: string): ToolResult<nev
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-/**
- * TikTok's own consent requirement, restated by the server. The preview has to
- * show it *before* approval, so it is composed here from server-owned templates
- * — nothing upstream is interpolated (§ 5.2).
- */
-export function consentLine(brandContent: boolean, brandOrganic: boolean): string {
-  return brandContent || brandOrganic
-    ? "By approving this post you confirm the user agrees to TikTok's Branded Content Policy and " +
-        'Music Usage Confirmation.'
-    : "By approving this post you confirm the user agrees to TikTok's Music Usage Confirmation.";
+interface Disclosure {
+  commercial_content_disclosure?: boolean;
+  brand_content_toggle?: boolean;
+  brand_organic_toggle?: boolean;
+}
+
+export const DISCLOSURE_ARG = z
+  .boolean()
+  .optional()
+  .describe(
+    'Commercial content disclosure. If enabled, choose brand_organic_toggle (your brand), brand_content_toggle (a third party), or both. Omit to infer from those choices.',
+  );
+
+export function checkDisclosure(args: Disclosure): ToolError | undefined {
+  const selected =
+    args.brand_content_toggle === true || args.brand_organic_toggle === true;
+  if (
+    args.commercial_content_disclosure === undefined ||
+    args.commercial_content_disclosure === selected
+  )
+    return undefined;
+  return invalidParamsError(
+    selected
+      ? 'commercial_content_disclosure cannot be false when a brand option is selected.'
+      : 'Choose brand_organic_toggle for your own business, brand_content_toggle for a third party, or both before posting commercial content.',
+  );
+}
+
+const musicPolicy =
+  'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en';
+const brandPolicy = 'https://www.tiktok.com/legal/page/global/bc-policy/en';
+
+export function consentLine(brandContent: boolean): string {
+  const music = `Music Usage Confirmation (${musicPolicy})`;
+  const policies = brandContent
+    ? `Branded Content Policy (${brandPolicy}) and ${music}`
+    : music;
+  return `By posting, you agree to TikTok's ${policies}.`;
+}
+
+/** Derive display fields from the same source and post info that the plan binds. */
+export function contentPreview(
+  source: SourceBlock,
+  info: Record<string, unknown> = {},
+  check?: MediaCheck,
+) {
+  const label =
+    info['brand_content_toggle'] === true
+      ? 'Paid partnership'
+      : info['brand_organic_toggle'] === true
+        ? 'Promotional content'
+        : undefined;
+  const text = {
+    ...(typeof info['title'] === 'string' && { title: info['title'] }),
+    ...(typeof info['description'] === 'string' && { caption: info['description'] }),
+    ...(typeof info['video_cover_timestamp_ms'] === 'number' && {
+      video_cover_timestamp_ms: info['video_cover_timestamp_ms'],
+    }),
+    ...(label !== undefined && { commercial_label: label }),
+  };
+  if (source.type === 'file')
+    return {
+      ...text,
+      type: source.type,
+      file_name: basename(source.resolved_path),
+      file_size: source.file_size,
+      ...(check?.duration_sec !== undefined && { duration_sec: check.duration_sec }),
+    };
+  if ('url' in source) return { ...text, type: source.type, url: source.url };
+  return {
+    ...text,
+    type: source.type,
+    urls: [...source.urls],
+    photo_cover_index: source.photo_cover_index,
+  };
 }
 
 export function planLimits(ctx: ToolCtx): PlanStoreOptions {

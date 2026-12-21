@@ -463,6 +463,13 @@ test('§ 3.12 a complete preview mints a plan whose post_info carries no duet or
     assert.equal(data.creator.duet_disabled, true);
     assert.ok(data.derived?.some((entry) => entry.field === 'is_aigc'));
     assert.ok(data.consent_line.includes('Music Usage Confirmation'));
+    assert.deepEqual(data.preview, {
+      type: 'url',
+      urls: PHOTO_URLS,
+      photo_cover_index: 1,
+      title: TITLE,
+      caption: DESCRIPTION,
+    });
 
     const [hint] = hintsOf(result);
     assert.equal(hint?.type, 'approval_required');
@@ -1528,5 +1535,22 @@ test('§ 2.6.6 a declined carousel draft sends no init, under its own action tex
     );
     assert.equal(asked[0]?.items[0]?.privacy, undefined);
     for (const photo of PHOTO_URLS) assert.ok(consentMessage(asked[0]).includes(photo));
+  });
+});
+
+test('photo disclosure refuses an empty selection and shows the own-brand label', async () => {
+  await withCtx({}, async (ctx) => {
+    const stub = fakeApi();
+    const args = previewArgs({ commercial_content_disclosure: true });
+    const result = await withFetch(stub, async () => run(ctx, args));
+    assert.equal(errorOf(result).code, 'invalid_params');
+    assert.equal(stub.calls.length, 0);
+    const plan = previewOf(
+      await withFetch(stub, async () =>
+        run(ctx, { ...args, brand_organic_toggle: true }),
+      ),
+    );
+    assert.equal(plan.preview.commercial_label, 'Promotional content');
+    assert.doesNotMatch(plan.consent_line, /Branded Content Policy/);
   });
 });

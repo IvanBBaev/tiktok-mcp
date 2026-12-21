@@ -896,6 +896,7 @@ test('a complete preview mints a single-use plan bound to the payload', async ()
     // § 2.5: the raw open_id never appears, not even in the account block.
     assert.ok(!JSON.stringify(data).includes('test-open-id-DEFAULT'));
     assert.equal(urlSource(data.payload.source).url, VIDEO_URL);
+    assert.deepEqual(data.preview, { type: 'url', url: VIDEO_URL, title: 'A clip' });
     assert.equal(data.payload.post_info?.['privacy_level'], 'SELF_ONLY');
     assert.ok(data.consent_line.includes('Music Usage Confirmation'));
 
@@ -1045,15 +1046,57 @@ test('an unaudited account carries the SELF_ONLY warning on every preview shape'
   });
 });
 
-test('a brand toggle changes the consent line the user has to approve', async () => {
+test('commercial labels and policy links follow the selected brand options', async () => {
   await withCtx({}, async (ctx) => {
-    const result = await withFetch(fakeApi(), async () =>
-      run(
-        ctx,
-        previewArgs({ privacy_level: 'PUBLIC_TO_EVERYONE', brand_organic_toggle: true }),
-      ),
-    );
-    assert.ok(previewOf(result).consent_line.includes('Branded Content Policy'));
+    for (const [thirdParty, own, label] of [
+      [false, true, 'Promotional content'],
+      [true, false, 'Paid partnership'],
+      [true, true, 'Paid partnership'],
+    ] as const) {
+      const result = await withFetch(fakeApi(), async () =>
+        run(
+          ctx,
+          previewArgs({
+            privacy_level: 'PUBLIC_TO_EVERYONE',
+            commercial_content_disclosure: true,
+            brand_content_toggle: thirdParty,
+            brand_organic_toggle: own,
+            video_cover_timestamp_ms: 500,
+          }),
+        ),
+      );
+      const plan = previewOf(result);
+      assert.equal(plan.preview.commercial_label, label);
+      assert.equal(plan.preview.video_cover_timestamp_ms, 500);
+      assert.ok(plan.consent_line.startsWith("By posting, you agree to TikTok's "));
+      assert.ok(
+        plan.consent_line.includes(
+          'Music Usage Confirmation (https://www.tiktok.com/legal/page/global/music-usage-confirmation/en)',
+        ),
+      );
+      assert.equal(plan.consent_line.includes('Branded Content Policy'), thirdParty);
+      assert.equal(
+        plan.consent_line.includes(
+          'https://www.tiktok.com/legal/page/global/bc-policy/en',
+        ),
+        thirdParty,
+      );
+      assert.ok(!('commercial_content_disclosure' in (plan.payload.post_info ?? {})));
+    }
+  });
+});
+
+test('commercial disclosure needs a selection and cannot contradict one', async () => {
+  await withCtx({}, async (ctx) => {
+    const stub = fakeApi();
+    for (const fields of [
+      { commercial_content_disclosure: true },
+      { commercial_content_disclosure: false, brand_organic_toggle: true },
+    ]) {
+      const result = await withFetch(stub, async () => run(ctx, previewArgs(fields)));
+      assert.equal(errorOf(result).code, 'invalid_params');
+    }
+    assert.equal(stub.calls.length, 0);
   });
 });
 
@@ -1184,6 +1227,7 @@ test('apply posts the previewed payload and returns publish_id with a poll hint'
     const [hint] = hintsOf(result);
     assert.equal(hint?.type, 'poll');
     assert.equal(hint?.tool, 'tiktok_get_publish_status');
+    assert.match(hint.text, /Processing can take a few minutes/);
     assert.equal(hint?.publish_id, 'v_pub_url~test.123');
     assert.ok(hint?.poll_after !== undefined);
 
@@ -2820,6 +2864,12 @@ test('a file preview publishes the resolved path and the chunk plan (CC-D2, § 3
     const source = fileSource(preview.payload.source);
     assert.equal(source.resolved_path, displayPath(path));
     assert.equal(source.file_size, MEDIA_BYTES);
+    assert.deepEqual(preview.preview, {
+      type: 'file',
+      file_name: 'clip.mp4',
+      file_size: MEDIA_BYTES,
+      title: 'A clip',
+    });
 
     // The summary is the planner's own arithmetic, not a restatement of it.
     const plan = planChunks(MEDIA_BYTES);
@@ -2859,6 +2909,9 @@ test('a conforming file preview reports its media check and adds no hint', async
     const path = await writeMp4(dir, 'clip.mp4');
     const result = await withFetch(fakeApi(), async () => run(ctx, fileArgs(path)));
 
+    const { preview } = previewOf(result);
+    assert.equal(preview.type, 'file');
+    assert.equal(preview.duration_sec, 10);
     assert.deepEqual(previewOf(result).media_check, {
       container: 'mp4',
       codec: 'avc1',

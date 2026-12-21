@@ -214,8 +214,16 @@ surface. The presence of `plan_id` alone selects the step:
    `payload` to be sent, `derived: [{ field, value, reason }]` for every value
    the server forced or defaulted, the embedded `creator` block and
    `audit_restrictions_active` (direct-post tools only), a `consent_line`
-   ("Music Usage Confirmation", or "Branded Content Policy" when a brand
-   toggle is set), and an `approval_required` hint (§ 5).
+   (Music Usage Confirmation, plus the Branded Content Policy only for
+   third-party promotions), and an `approval_required` hint (§ 5).
+   Display `preview` before approval. It includes the media URL or ordered
+   photo URLs and cover index, or the file basename, size in bytes and duration
+   in seconds when available. It also shows the final title, caption and video
+   cover timestamp where supplied. For commercial posts, `preview.commercial_label`
+   is "Paid partnership" for a third-party promotion (also when both options
+   apply) or "Promotional content" for the creator's own business alone.
+   Explicit disclosure requires a selection. The server rejects conflicting
+   choices before contacting TikTok. See the [content sharing guidelines](https://developers.tiktok.com/docs/en/content-sharing-guidelines).
 6. A preview makes **no publish/init/upload request**. The `creator_info`
    pre-flight is the only network call a preview may perform, and only on
    direct-post tools. A preview always succeeds regardless of the local rate
@@ -1035,6 +1043,7 @@ Notes:
   | `disable_duet` | boolean | no | default `true` | "Duets are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
   | `disable_stitch` | boolean | no | default `true` | "Stitches are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
   | `video_cover_timestamp_ms` | integer | no | 0–600000 ms (server media limit) | "Video frame to use as the cover, in milliseconds from the start. Omit for TikTok's default." |
+  | `commercial_content_disclosure` | boolean | no | inferred from brand options | "Commercial content disclosure. If enabled, choose brand_organic_toggle (your brand), brand_content_toggle (a third party), or both. Omit to infer from those choices." |
   | `brand_content_toggle` | boolean | no | default `false` | "true ONLY when the user states this is paid partnership / branded content for a third party. Incompatible with privacy_level SELF_ONLY — and therefore unavailable while the app is unaudited. Adds the Branded Content consent line to the preview." |
   | `brand_organic_toggle` | boolean | no | default `false` | "true when the post promotes the user's OWN business (organic branded content)." |
   | `is_aigc` | boolean | no | default from `TT_DEFAULT_AIGC_LABEL` (ships as `true`) | "Label the post as AI-generated content on TikTok. Defaults to true because posts made through an AI assistant usually are. Set false only if the user confirms the content is not AI-generated." |
@@ -1067,7 +1076,7 @@ Notes:
   payload: { post_info: { ...exact fields to be sent... }, source }, derived:
   [{ field, value, reason }], creator: { privacy_level_options,
   comment_disabled, duet_disabled, stitch_disabled,
-  max_video_post_duration_sec? }, audit_restrictions_active, consent_line,
+  max_video_post_duration_sec? }, audit_restrictions_active, consent_line, preview,
   meta: { rate_bucket } }` + `approval_required` hint. The `source` block is
   `{ type: "url", url }` or `{ type: "file", resolved_path, file_size,
   chunk_summary: { file_size, chunk_size, chunks } }` — the chunk plan is
@@ -1177,6 +1186,7 @@ Notes:
   | `privacy_level` | enum | for execution | as § 3.10 | (as § 3.10) |
   | `disable_comment` | boolean | no | default `true` | "Comments are off by default. Set false only if the user explicitly enables them. Creator restrictions still apply." |
   | `auto_add_music` | boolean | no | default `false` | "true lets TikTok add recommended music to the carousel. Ask the user; photo posts without music play silent." |
+  | `commercial_content_disclosure` | boolean | no | inferred from brand options | (as § 3.10) |
   | `brand_content_toggle` | boolean | no | default `false` | (as § 3.10) |
   | `brand_organic_toggle` | boolean | no | default `false` | (as § 3.10) |
   | `is_aigc` | boolean | no | default from `TT_DEFAULT_AIGC_LABEL` | (as § 3.10) |

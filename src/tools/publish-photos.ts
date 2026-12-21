@@ -61,7 +61,10 @@ import {
   checkMediaUrl,
   checkWriteBucket,
   choosePrivacyHint,
+  checkDisclosure,
   consentLine,
+  contentPreview,
+  DISCLOSURE_ARG,
   creatorBlock,
   dispatchWrite,
   draftInboxHint,
@@ -261,6 +264,7 @@ const POST_PHOTOS_INPUT = toolInput({
       'true lets TikTok add recommended music to the carousel. Ask the user; photo posts ' +
         'without music play silent.',
     ),
+  commercial_content_disclosure: DISCLOSURE_ARG,
   brand_content_toggle: z
     .boolean()
     .optional()
@@ -356,10 +360,7 @@ async function previewPhotos(
     action: ACTION,
     creator: creatorBlock(creator),
     audit_restrictions_active: restricted,
-    consent_line: consentLine(
-      args.brand_content_toggle === true,
-      args.brand_organic_toggle === true,
-    ),
+    consent_line: consentLine(args.brand_content_toggle === true),
     meta: {
       rate_bucket: peekPublishBucket(
         api.profile,
@@ -379,6 +380,7 @@ async function previewPhotos(
       data: {
         mode: 'plan_incomplete',
         ...shared,
+        preview: contentPreview(photoSourceBlock(args), args),
         payload: { source: photoSourceBlock(args) },
         missing: ['privacy_level'],
       },
@@ -412,6 +414,7 @@ async function previewPhotos(
       plan_id: plan.planId,
       expires_at: plan.expiresAt,
       ...shared,
+      preview: contentPreview(photoSourceBlock(args), resolved.postInfo),
       payload: { post_info: resolved.postInfo, source: photoSourceBlock(args) },
       derived: resolved.derived,
     },
@@ -542,6 +545,9 @@ export const postPhotosTool = defineTool<PostPhotosInput, PostPhotosData>({
     const carouselError = checkCarousel(args, ctx.api.settings.verifiedUrlPrefixes);
     if (carouselError !== undefined) return localRefusal(carouselError, TOOL_NAME);
 
+    const disclosureError = checkDisclosure(args);
+    if (disclosureError !== undefined) return localRefusal(disclosureError, TOOL_NAME);
+
     const decision = resolveWriteStep(args.plan_id, ctx.api.settings.writeMode);
     return decision.step === 'preview'
       ? await previewPhotos(args, ctx)
@@ -650,6 +656,7 @@ async function previewPhotosDraft(
       expires_at: plan.expiresAt,
       account: accountBlock(api.profile, openId),
       action: DRAFT_ACTION,
+      preview: contentPreview(photoSourceBlock(args), postInfo),
       payload: { post_info: postInfo, source: photoSourceBlock(args) },
       meta: {
         rate_bucket: peekPublishBucket(

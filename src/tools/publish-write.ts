@@ -76,7 +76,10 @@ import {
   checkMediaUrl,
   checkWriteBucket,
   choosePrivacyHint,
+  checkDisclosure,
   consentLine,
+  contentPreview,
+  DISCLOSURE_ARG,
   creatorBlock,
   dispatchWrite,
   draftInboxHint,
@@ -463,6 +466,7 @@ const POST_VIDEO_INPUT = toolInput({
       "Video frame to use as the cover, in milliseconds from the start. Omit for TikTok's " +
         'default.',
     ),
+  commercial_content_disclosure: DISCLOSURE_ARG,
   brand_content_toggle: z
     .boolean()
     .optional()
@@ -596,10 +600,7 @@ async function previewPost(
     action: ACTION,
     creator: creatorBlock(creator),
     audit_restrictions_active: restricted,
-    consent_line: consentLine(
-      args.brand_content_toggle === true,
-      args.brand_organic_toggle === true,
-    ),
+    consent_line: consentLine(args.brand_content_toggle === true),
     ...(media.check !== undefined && { media_check: media.check }),
     meta: {
       rate_bucket: peekPublishBucket(
@@ -621,6 +622,7 @@ async function previewPost(
       data: {
         mode: 'plan_incomplete',
         ...shared,
+        preview: contentPreview(source.value.block, args, media.check),
         payload: { source: source.value.block },
         missing: ['privacy_level'],
       },
@@ -656,6 +658,7 @@ async function previewPost(
       plan_id: plan.planId,
       expires_at: plan.expiresAt,
       ...shared,
+      preview: contentPreview(source.value.block, resolved.postInfo, media.check),
       payload: { post_info: resolved.postInfo, source: source.value.block },
       derived: resolved.derived,
     },
@@ -812,6 +815,9 @@ export const postVideoTool = defineTool<PostVideoInput, PostVideoData>({
     if (!checked.ok) return localRefusal(checked.error, TOOL_NAME);
 
     // `deny` never reaches here — the package is not registered at all.
+    const disclosureError = checkDisclosure(args);
+    if (disclosureError !== undefined) return localRefusal(disclosureError, TOOL_NAME);
+
     const decision = resolveWriteStep(args.plan_id, ctx.api.settings.writeMode);
     return decision.step === 'preview'
       ? await previewPost(args, ctx, checked.value)
@@ -901,6 +907,7 @@ async function previewDraft(
       expires_at: plan.expiresAt,
       account: accountBlock(api.profile, openId),
       action: DRAFT_ACTION,
+      preview: contentPreview(source.value.block, undefined, media.check),
       payload: { source: source.value.block },
       ...(media.check !== undefined && { media_check: media.check }),
       meta: {

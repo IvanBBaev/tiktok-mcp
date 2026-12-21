@@ -527,6 +527,10 @@
             "minimum": 0,
             "maximum": 600000
           },
+          "commercial_content_disclosure": {
+            "description": "Commercial content disclosure. If enabled, choose brand_organic_toggle (your brand), brand_content_toggle (a third party), or both. Omit to infer from those choices.",
+            "type": "boolean"
+          },
           "brand_content_toggle": {
             "description": "true ONLY when the user states this is paid partnership / branded content for a third party. Incompatible with privacy_level SELF_ONLY — and therefore unavailable while the app is unaudited. Adds the Branded Content consent line to the preview.",
             "type": "boolean"
@@ -691,6 +695,10 @@
           },
           "auto_add_music": {
             "description": "true lets TikTok add recommended music to the carousel. Ask the user; photo posts without music play silent.",
+            "type": "boolean"
+          },
+          "commercial_content_disclosure": {
+            "description": "Commercial content disclosure. If enabled, choose brand_organic_toggle (your brand), brand_content_toggle (a third party), or both. Omit to infer from those choices.",
             "type": "boolean"
           },
           "brand_content_toggle": {
