@@ -338,7 +338,7 @@
         rows: [
           { left: "action", right: "DIRECT_POST video", rc: "#febc2e" },
           { left: "privacy_level", right: "PUBLIC_TO_EVERYONE", rc: "#5fb1ff" },
-          { left: "plan_id", right: "plan_a1b2…9f", rc: "#00f2ea" },
+          { left: "plan_id", right: "plan_a1b2…9f", rc: "#b8e769" },
           { left: "status", right: "awaiting your confirm", rc: "#febc2e" },
         ],
       },

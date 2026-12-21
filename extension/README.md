@@ -1,4 +1,4 @@
-# TikTok MCP — VS Code extension
+# MCP Server for TikTok (Unofficial) — VS Code extension
 
 Drive a **TikTok** creator account from VS Code **Copilot Chat (agent mode)**.
 This extension registers the [`tiktok-mcp-ai`](https://www.npmjs.com/package/tiktok-mcp-ai)

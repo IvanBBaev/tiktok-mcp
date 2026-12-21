@@ -1,15 +1,15 @@
 /* tiktok-mcp-ai — documentation site styles.
-   "Terminal-grade developer docs": dark graphite, TikTok cyan/pink accent,
-   Space Grotesk / IBM Plex Sans / JetBrains Mono. Hand-authored, no build step. */
+   "Terminal-grade developer docs": dark graphite, lime and apricot accents,
+   system fonts. Hand-authored, no build step. */
 
 :root {
   /* Brand + accent */
-  --accent: #00f2ea;
-  --accent-2: #ff0050;
-  --accent-strong: #5ff6f0;
-  --accent-ink: #04211f;
-  --accent-soft: rgba(0, 242, 234, 0.1);
-  --accent-border: rgba(0, 242, 234, 0.24);
+  --accent: #b8e769;
+  --accent-2: #ffad69;
+  --accent-strong: #d9f99d;
+  --accent-ink: #18200f;
+  --accent-soft: rgba(184, 231, 105, 0.1);
+  --accent-border: rgba(184, 231, 105, 0.24);
 
   /* Surfaces */
   --bg: #0a0d0c;
@@ -51,10 +51,10 @@
   --sidebar-w: 260px;
   --topbar-h: 58px;
 
-  --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
-  --font: "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont,
+  --font-display: system-ui, -apple-system, sans-serif;
+  --font: system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas,
     monospace;
 }
 
@@ -79,7 +79,7 @@ body {
 }
 
 ::selection {
-  background: rgba(0, 242, 234, 0.28);
+  background: rgba(184, 231, 105, 0.28);
   color: #fff;
 }
 
@@ -112,12 +112,12 @@ code {
   background:
     radial-gradient(
       900px 500px at 78% -8%,
-      rgba(0, 242, 234, 0.16),
+      rgba(184, 231, 105, 0.16),
       transparent 60%
     ),
     radial-gradient(
       700px 600px at 5% 10%,
-      rgba(0, 242, 234, 0.07),
+      rgba(184, 231, 105, 0.07),
       transparent 55%
     );
 }
@@ -207,21 +207,22 @@ footer,
   text-decoration: none;
 }
 .brand .logo {
+  flex: none;
   width: 30px;
   height: 30px;
   border-radius: 8px;
   display: grid;
   place-items: center;
-  background: linear-gradient(140deg, #00f2ea, #ff0050);
-  color: #fff;
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  color: var(--accent-ink);
   font-family: var(--mono);
   font-weight: 700;
   font-size: 13px;
-  box-shadow: 0 4px 16px -4px rgba(255, 0, 80, 0.5);
+  box-shadow: 0 4px 16px -4px rgba(255, 173, 105, 0.5);
 }
 .brand small {
   font-weight: 400;
-  color: var(--dim);
+  color: var(--muted);
 }
 .topbar .spacer {
   flex: 1;
@@ -444,8 +445,8 @@ li {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  border: 1px solid rgba(0, 242, 234, 0.2);
-  background: rgba(0, 242, 234, 0.05);
+  border: 1px solid rgba(184, 231, 105, 0.2);
+  background: rgba(184, 231, 105, 0.05);
   padding: 7px 13px;
   border-radius: 99px;
   color: var(--accent-strong);
@@ -525,7 +526,7 @@ li {
   left: 0;
   right: 0;
   height: 60px;
-  background: linear-gradient(rgba(0, 242, 234, 0.06), transparent);
+  background: linear-gradient(rgba(184, 231, 105, 0.06), transparent);
   animation: scan 5.5s linear infinite;
   pointer-events: none;
 }
@@ -635,15 +636,15 @@ li {
   color: var(--heading);
 }
 .btn.primary {
-  background: linear-gradient(140deg, #00f2ea, #ff0050);
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
   border-color: transparent;
-  color: #fff;
+  color: var(--accent-ink);
   font-weight: 600;
-  box-shadow: 0 8px 24px -8px rgba(255, 0, 80, 0.55);
+  box-shadow: 0 8px 24px -8px rgba(255, 173, 105, 0.55);
 }
 .btn.primary:hover {
   filter: brightness(1.05);
-  color: #fff;
+  color: var(--accent-ink);
 }
 
 /* ---- Hero badge chips ---- */
@@ -664,8 +665,8 @@ li {
 }
 .badge.ok {
   color: var(--accent-strong);
-  border-color: rgba(0, 242, 234, 0.22);
-  background: rgba(0, 242, 234, 0.06);
+  border-color: rgba(184, 231, 105, 0.22);
+  background: rgba(184, 231, 105, 0.06);
 }
 
 /* ---- Stats bar ---- */
@@ -731,8 +732,8 @@ li {
   font-size: 13px;
 }
 .tab.active {
-  border-color: rgba(0, 242, 234, 0.35);
-  background: rgba(0, 242, 234, 0.1);
+  border-color: rgba(184, 231, 105, 0.35);
+  background: rgba(184, 231, 105, 0.1);
   color: #bdf3da;
 }
 .tab-panel {
@@ -763,8 +764,8 @@ li {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  background: rgba(0, 242, 234, 0.07);
-  border: 1px solid rgba(0, 242, 234, 0.2);
+  background: rgba(184, 231, 105, 0.07);
+  border: 1px solid rgba(184, 231, 105, 0.2);
   border-radius: 9px;
   padding: 9px 13px;
 }
@@ -815,8 +816,8 @@ li {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: rgba(0, 242, 234, 0.1);
-  border: 1px solid rgba(0, 242, 234, 0.22);
+  background: rgba(184, 231, 105, 0.1);
+  border: 1px solid rgba(184, 231, 105, 0.22);
   font-size: 19px;
   margin-bottom: 14px;
 }
@@ -996,7 +997,7 @@ th code {
 .prompt {
   margin-top: 12px;
   border-left: 3px solid var(--accent);
-  background: rgba(0, 242, 234, 0.05);
+  background: rgba(184, 231, 105, 0.05);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: 10px 14px;
   font-size: 14.5px;
@@ -1043,8 +1044,8 @@ th code {
   width: 24px;
   height: 24px;
   border-radius: 7px;
-  background: rgba(0, 242, 234, 0.12);
-  border: 1px solid rgba(0, 242, 234, 0.25);
+  background: rgba(184, 231, 105, 0.12);
+  border: 1px solid rgba(184, 231, 105, 0.25);
   font-family: var(--mono);
   font-weight: 700;
   font-size: 12px;
@@ -1099,8 +1100,8 @@ th code {
 }
 .qs-cmd-copy.copied {
   color: #bdf3da;
-  border-color: rgba(0, 242, 234, 0.3);
-  background: rgba(0, 242, 234, 0.09);
+  border-color: rgba(184, 231, 105, 0.3);
+  background: rgba(184, 231, 105, 0.09);
 }
 .qs-config {
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1132,8 +1133,8 @@ th code {
   cursor: pointer;
 }
 .qs-tab.active {
-  border-color: rgba(0, 242, 234, 0.3);
-  background: rgba(0, 242, 234, 0.09);
+  border-color: rgba(184, 231, 105, 0.3);
+  background: rgba(184, 231, 105, 0.09);
   color: #bdf3da;
 }
 .qs-config-copy {
@@ -1150,8 +1151,8 @@ th code {
 }
 .qs-config-copy.copied {
   color: #bdf3da;
-  border-color: rgba(0, 242, 234, 0.3);
-  background: rgba(0, 242, 234, 0.12);
+  border-color: rgba(184, 231, 105, 0.3);
+  background: rgba(184, 231, 105, 0.12);
 }
 .qs-config-body {
   padding: 18px 20px;
@@ -1204,7 +1205,7 @@ th code {
 .under-hood code {
   font-size: 12px;
   color: var(--accent);
-  background: rgba(0, 242, 234, 0.07);
+  background: rgba(184, 231, 105, 0.07);
   padding: 1px 6px;
   border-radius: 5px;
 }
@@ -1265,7 +1266,7 @@ th code {
   cursor: pointer;
 }
 .ghost-btn:hover {
-  background: rgba(0, 242, 234, 0.16);
+  background: rgba(184, 231, 105, 0.16);
 }
 .pkg-meta {
   font-family: var(--font);
@@ -1398,7 +1399,7 @@ figure.diagram figcaption {
   stroke-width: 1.5;
 }
 .diagram .box.accent {
-  fill: rgba(0, 242, 234, 0.08);
+  fill: rgba(184, 231, 105, 0.08);
   stroke: var(--accent);
 }
 .diagram .lbl {
@@ -1535,6 +1536,18 @@ h3:hover .anchor {
     grid-template-columns: 1fr;
   }
 }
+@media (min-width: 961px) and (max-width: 1180px) {
+  .topbar {
+    gap: 10px;
+    padding: 0 16px;
+  }
+  .topbar nav.toplinks a {
+    white-space: nowrap;
+  }
+  .ver-pill {
+    display: none;
+  }
+}
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;
@@ -1575,6 +1588,13 @@ h3:hover .anchor {
   }
 }
 @media (max-width: 640px) {
+  .topbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .brand {
+    font: 600 13px/1.3 var(--font);
+  }
   .stat-row {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1621,10 +1641,10 @@ h3:hover .anchor {
 @keyframes glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(0, 242, 234, 0);
+    box-shadow: 0 0 0 0 rgba(184, 231, 105, 0);
   }
   50% {
-    box-shadow: 0 0 28px -6px rgba(0, 242, 234, 0.45);
+    box-shadow: 0 0 28px -6px rgba(184, 231, 105, 0.45);
   }
 }
 @keyframes scan {
@@ -1702,6 +1722,7 @@ h3:hover .anchor {
   max-width: calc(var(--content-w) + 56px);
 }
 .legal-layout .content {
+  overflow-wrap: anywhere;
   margin: 0 auto;
 }
 .legal h2 {

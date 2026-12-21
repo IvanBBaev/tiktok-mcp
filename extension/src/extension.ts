@@ -18,7 +18,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.lm.registerMcpServerDefinitionProvider("tiktok-mcp-ai", {
       onDidChangeMcpServerDefinitions: didChange.event,
       provideMcpServerDefinitions: async () => [
-        new vscode.McpStdioServerDefinition("TikTok", "npx", [
+        new vscode.McpStdioServerDefinition("MCP Server for TikTok (Unofficial)", "npx", [
           "-y",
           "tiktok-mcp-ai",
         ]),
