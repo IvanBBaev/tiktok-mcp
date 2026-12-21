@@ -429,6 +429,8 @@ Deps — · Status todo · Est 3 h
   - Drop the TikTok brand colours.
   - Self-host the fonts instead of loading them from Google Fonts.
   - Add "Unofficial" to the extension's display name.
+- **Also owns:** `site/assets/app.js` (demo accent), `extension/README.md`
+  (display name) and `test/site-identity.test.ts` (regression checks).
 - **Acceptance:** see `legal-compliance.md` § LGL-R5.
 
 ### Release-blocking, after another item
