@@ -422,7 +422,7 @@ Deps — · Status todo · Est 3 h
 - **Acceptance:** see `legal-compliance.md` § LGL-R1.
 
 #### LGL-R5 — Remove TikTok trade dress and third-party fonts from the site and extension
-Deps — · Status todo · Est 3 h
+Deps — · Status done 2026-12-22 · Est 3 h
 
 - **Scope:** **Release-blocking**, because the site goes live with the first
   release.
