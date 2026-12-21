@@ -446,7 +446,7 @@ Deps PLT-R1 · Status done 2026-12-22 · Est 4 h
 - **Acceptance:** see `security.md` § SEC-R1.
 
 #### PLT-R2 — Add a content preview, processing notice and commercial-content labels
-Deps SEC-R1 · Status todo · Est 5 h
+Deps SEC-R1 · Status done 2026-12-22 · Est 5 h
 
 - **Scope:** **Release-blocking.** The plan output gets the UX elements that
   TikTok's audit checks: a content preview, the processing-time notice, and the
