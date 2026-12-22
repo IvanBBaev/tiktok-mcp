@@ -836,6 +836,16 @@ Deps PLT-R3 · Status done 2026-12-22 · Est 1 h
   docs/tool-manifest.json, src/tools/publish-batch.ts,
   test/tool-publish-batch.test.ts and CHANGELOG.md.
 
+#### LGL-R4b — Surface the audit requirement for trusted automation
+Deps PLT-R3 · Status todo · Est 1 h
+
+- **Scope:** state the operator audit requirement at startup and in doctor
+  when apply mode enables writes, and in public apply results. Preserve
+  creator privacy choices and leave live client verification to DX-R10.
+- **Shared:** src/{core/settings,index,cli/doctor,tools/publish-common,tools/publish-batch}.ts,
+  test/{doctor,entry,tool-publish-write,tool-publish-batch}.test.ts,
+  docs/{TOOLS,CONFIGURATION,TROUBLESHOOTING,CONTRACTS,api-report/README}.md and CHANGELOG.md.
+
 #### LGL-R4 — Tighten consent on the unattended and multi-post write paths
 Deps PLT-R3, DX-R3 · Status todo · Est 5 h
 
