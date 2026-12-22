@@ -1133,6 +1133,14 @@ Deps QA-R6a · Status done 2026-12-22 · Est 1 h
   for surviving mutations against the focused OAuth tests.
 - **Shared:** scripts/mutate-operators.ts, test/oauth.test.ts, docs/TESTING.md.
 
+#### QA-R6c — Measure upload comparison and logical operators
+Deps QA-R6b · Status todo · Est 1 h
+
+- **Scope:** run the operator probe on api/upload.ts with both upload test
+  suites and account for survivors.
+- **Shared:** scripts/mutate-operators.ts, test/api-upload.test.ts,
+  test/api-upload-plan.test.ts, docs/TESTING.md.
+
 #### REL-R6 — Add a version-set script and tidy the tarball surface
 Deps REL-R1 · Status todo · Est 2 h
 
