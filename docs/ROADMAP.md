@@ -725,6 +725,15 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 1 h
 - **Owns:** src/cli/login-callback.ts and src/cli/login-browser.ts.
 - **Shared:** src/cli/login.ts, docs/api-report/README.md and pack-manifest.json.
 
+#### ARC-R9d — Separate publish errors, previews and plan guards
+Deps ARC-R1 · Status todo · Est 2 h
+
+- **Scope:** extract error and hint constructors, preview helpers and plan
+  lifecycle from publish-common. Keep dispatch order and public imports.
+- **Owns:** src/tools/publish-{errors,preview,plan}.ts.
+- **Shared:** src/tools/publish-common.ts, test/result.test.ts (hint location),
+  docs/api-report/README.md and pack-manifest.json.
+
 #### ARC-R9 — Split core/http.ts and cli/doctor.ts along their sections
 Deps ARC-R1 · Status todo · Est 5 h
 
