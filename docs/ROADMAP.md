@@ -768,6 +768,11 @@ Deps SEC-R5 · Status todo · Est 2 h
 
 - **Scope:** parse webhook events against TikTok's documented shapes, including
   the `no_longer_publicaly_available` spelling.
+- **Shared:** src/{api/webhook,mcp/webhook,tools/webhooks}.ts,
+  test/{api-webhook,webhook,tool-webhooks}.test.ts,
+  docs/{CONTRACTS,TIKTOK-API,TOOLS,api-report/README}.md and CHANGELOG.md.
+- **Dependency:** uses the verified receiver from SEC-R5 (aa81cba).
+  Event parsing is independent of the pending profile credential schema.
 
 #### PLT-R7 — Mark oEmbed as deprecated upstream and add an Embed Player option
 Deps — · Status done 2026-12-22 · Est 2 h
