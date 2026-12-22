@@ -791,7 +791,7 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 5 h
   docs/api-report/README.md and pack-manifest.json.
 
 #### ARC-R10a — Isolate batch plans per server runtime
-Deps ARC-R5 · Status todo · Est 1 h
+Deps ARC-R5 · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** introduce RuntimeState and move batch item plans into it.
   Verify another runtime cannot use a batch preview or consume its approval.
