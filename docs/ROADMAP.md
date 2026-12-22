@@ -810,6 +810,15 @@ Deps ARC-R10a · Status done 2026-12-22 · Est 1 h
   direct tool fixtures and publish guard tests in test/, docs/ARCHITECTURE.md,
   docs/TOOLS.md and docs/api-report/README.md.
 
+#### ARC-R10c — Isolate publish rate buckets
+Deps ARC-R10b · Status todo · Est 1 h
+
+- **Scope:** share one budget across reads and writes for each profile
+  within a runtime and remove the global bucket reset.
+- **Shared:** src/core/runtime-state.ts, src/mcp/plan.ts,
+  src/tools/publish*.ts, test/{plan,runtime,hint-guard,schedule,tool-publish*}.test.ts,
+  docs/ARCHITECTURE.md and docs/api-report/README.md.
+
 #### ARC-R10 — Own mutable runtime state in a RuntimeState object
 Deps ARC-R5 · Status todo · Est 6 h
 
