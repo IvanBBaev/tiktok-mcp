@@ -483,10 +483,11 @@ export declare function eventPublishId(event: WebhookEvent): string | undefined;
 [`src/cli/doctor.ts`](../../src/cli/doctor.ts)
 
 ```ts
-import { type Clock } from "../core/clock.js";
+import type { ServerRuntime } from "../mcp/server.js";
+import type { Clock } from "../core/clock.js";
 import { type EnvFileSnapshot, type ProfileCredentials } from "../core/config.js";
-import { type LookupFn } from "../core/http.js";
-import { type Logger } from "../core/log.js";
+import type { LookupFn } from "../core/http.js";
+import type { Logger } from "../core/log.js";
 import { type Settings } from "../core/settings.js";
 import { type ToolPackageSpec } from "../tools/index.js";
 import { type CliDeps, type CliIo } from "./index.js";
@@ -516,7 +517,7 @@ export interface DoctorContext {
     readonly credentials?: ProfileCredentials;
     readonly credentialsError?: unknown;
     readonly offline: boolean;
-    readonly lookup?: LookupFn;
+    readonly createContext?: ServerRuntime["createContext"];
 }
 export interface Check {
     readonly id: string;
@@ -708,7 +709,7 @@ export declare function ask(deps: CliDeps, question: string): Promise<string>;
 [`src/cli/run-queue.ts`](../../src/cli/run-queue.ts)
 
 ```ts
-import { type Clock } from "../core/clock.js";
+import type { Clock } from "../core/clock.js";
 import type { AnyToolSpec } from "../mcp/define.js";
 import { type ScheduleOptions } from "../mcp/schedule.js";
 import { type ServerRuntime } from "../mcp/server.js";
@@ -1980,6 +1981,49 @@ export interface RevocationListenerOptions {
     onRevoked?: (profile: string) => Promise<void>;
 }
 export declare function revocationListener(opts: RevocationListenerOptions): (record: WebhookRecord) => Promise<void>;
+```
+
+## src-runtime
+
+[`src/runtime.ts`](../../src/runtime.ts)
+
+```ts
+import { type Clock } from "./core/clock.js";
+import { type EnvFileSnapshot } from "./core/config.js";
+import { type LookupFn } from "./core/http.js";
+import { type Logger } from "./core/log.js";
+import { type Settings } from "./core/settings.js";
+import type { ServerRuntime } from "./mcp/server.js";
+export { isCliInvocation, packageVersion, runCli } from "./cli/index.js";
+interface RuntimeOptions {
+    platform?: NodeJS.Platform;
+    clock?: Clock;
+    logger?: Logger;
+    lookup?: LookupFn;
+}
+interface Startup {
+    envFilePath: string;
+    snapshot: EnvFileSnapshot;
+    env: NodeJS.ProcessEnv;
+    clock: Clock;
+    log: Logger;
+}
+interface Ready extends Startup {
+    settings: Settings;
+    runtime: ServerRuntime;
+    readProfiles: ServerRuntime["profiles"];
+}
+interface Invalid extends Startup {
+    settings: undefined;
+    settingsError: unknown;
+    runtime: undefined;
+}
+export declare function buildServerRuntime(processEnv: NodeJS.ProcessEnv, opts: RuntimeOptions & {
+    diagnostic: true;
+}): Promise<Ready | Invalid>;
+export declare function buildServerRuntime(processEnv: NodeJS.ProcessEnv, opts?: RuntimeOptions & {
+    writeMode?: "plan";
+}): Promise<Ready>;
 ```
 
 ## src-tools-analytics

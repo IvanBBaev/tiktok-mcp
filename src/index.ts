@@ -15,8 +15,8 @@
  *    `bin/tiktok-mcp-ai.cjs` launcher performs the same check in CommonJS for
  *    the runtimes that cannot even parse this file.
  * 2. **CLI before server.** `login` and `doctor` are lazily imported by
- *    `cli/index.ts`, so a plain server start never loads the OAuth client, the
- *    HTTP callback listener or the health probes.
+ *    `cli/index.ts`, so a plain server start never loads the login command,
+ *    its callback listener or the health probes.
  * 3. **stdout belongs to the protocol** (CC-G3). Nothing here writes to stdout;
  *    diagnostics go to stderr through the structured logger, and the env file is
  *    read with `core/config`'s own parser rather than a side-effectful
@@ -43,17 +43,17 @@ function nodeMajor(): number {
  * so the two transports differ only in how a session arrives.
  */
 async function startServer(): Promise<void> {
-  const config = await import('./core/config.js');
-  const { isLoopbackHost, loadSettings } = await import('./core/settings.js');
-  const { createLogger } = await import('./core/log.js');
-  const { systemClock } = await import('./core/clock.js');
-  const { overlayEnvFile, packageVersion } = await import('./cli/index.js');
-
-  const envFilePath = config.resolveEnvFilePath();
-  const snapshot = await config.readEnvFile(envFilePath);
-  const env = overlayEnvFile(process.env, snapshot);
-  const settings = loadSettings(env);
-  const log = createLogger({ level: settings.logLevel, clock: systemClock });
+  const { buildServerRuntime, packageVersion } = await import('./runtime.js');
+  const { isLoopbackHost } = await import('./core/settings.js');
+  const {
+    envFilePath,
+    snapshot,
+    settings,
+    log,
+    clock: systemClock,
+    readProfiles,
+    runtime,
+  } = await buildServerRuntime(process.env);
 
   for (const warning of snapshot.warnings) log.warn(warning, { env_file: envFilePath });
 
@@ -61,54 +61,7 @@ async function startServer(): Promise<void> {
   const { PACKAGES } = await import('./tools/index.js');
   const { PROMPTS } = await import('./tools/prompts.js');
   const { RESOURCES, isPublishStatusOf } = await import('./tools/resources.js');
-  const { createApiContext } = await import('./api/context.js');
-  const { outboundLookup } = await import('./core/http.js');
-  const { lookup: dnsLookup } = await import('node:dns');
-  // Resolve-and-pin (SECURITY.md § DNS resolve-and-pin): every API request and
-  // upload PUT is resolved, vetted and pinned — unless TT_DNS_PIN=0 or Node's
-  // environment proxy is in effect.
-  const lookup = outboundLookup(settings.dnsPin, process.env, dnsLookup);
-
   const version = await packageVersion();
-
-  // Re-read on every listing: a `login` in another terminal changes the answer,
-  // and the tool descriptions are rebuilt from it (TOOLS.md § 6.3). The
-  // credential watch below reads through this same function, so what it
-  // compares is byte-for-byte what `tools/list` would have answered.
-  const readProfiles = async (): Promise<
-    { name: string; scopes: string[]; authorized: boolean }[]
-  > => {
-    const current = await config.readEnvFile(envFilePath);
-    const merged = overlayEnvFile(process.env, current);
-    return config.listProfiles(current, merged).map((name) => {
-      try {
-        const stored = config.readProfile(name, current, merged);
-        return {
-          name,
-          scopes: stored.scopes ?? [],
-          authorized:
-            stored.accessToken !== undefined || stored.refreshToken !== undefined,
-        };
-      } catch {
-        return { name, scopes: [], authorized: false };
-      }
-    });
-  };
-
-  // What the MCP surface reads: a store that cannot be read is a store with no
-  // profiles, so every tool lists as unavailable — the answer the credential
-  // watch announces — instead of `tools/list` failing with the file's path.
-  // The watch keeps reading through `readProfiles` itself, where the failure
-  // is what it logs.
-  const listingProfiles = async (): Promise<
-    { name: string; scopes: string[]; authorized: boolean }[]
-  > => {
-    try {
-      return await readProfiles();
-    } catch {
-      return [];
-    }
-  };
 
   // One SDK `Server` binds exactly one transport, so the http branch builds one
   // per session (CC-G6) and stdio is the degenerate case with a single one. A
@@ -123,29 +76,7 @@ async function startServer(): Promise<void> {
       resources: RESOURCES,
       // Polls a subscribed publish status until it settles (TOOLS.md § 7.4).
       clock: systemClock,
-      runtime: {
-        settings,
-        log,
-        profiles: listingProfiles,
-        // The api layer owns token resolution from here on: `createApiContext`
-        // binds the profile onto the logger and routes every bearer through
-        // `ensureFreshAccessToken` (ARCHITECTURE § 6). It gets the real
-        // process env, not `env`: the overlay froze the env file's startup
-        // tokens into it, and since the env wins over the file (CC-F2) every
-        // re-read under the lock would return them — a refresh token another
-        // process already rotated, or one `login --revoke` already cleared.
-        createContext: (profile: string) =>
-          Promise.resolve(
-            createApiContext({
-              profile,
-              settings,
-              log,
-              clock: systemClock,
-              env: process.env,
-              ...(lookup === undefined ? {} : { lookup }),
-            }),
-          ),
-      },
+      runtime,
     });
     handles.add(handle);
     return handle;
@@ -192,9 +123,9 @@ async function startServer(): Promise<void> {
   // The picture a client can be shown from the moment the transport serves:
   // taken before it does, so a `login` that lands between the first
   // `tools/list` and the credential watch's first poll is announced rather than
-  // seeded as the starting state. `listingProfiles` is what `tools/list`
+  // seeded as the starting state. `runtime.profiles` is what `tools/list`
   // answers from, unreadable file included.
-  const baseline = await listingProfiles();
+  const baseline = await runtime.profiles();
 
   if (settings.transport === 'http') {
     const { startHttpTransport } = await import('./mcp/http.js');
@@ -351,7 +282,7 @@ async function startServer(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const { isCliInvocation, runCli } = await import('./cli/index.js');
+  const { isCliInvocation, runCli } = await import('./runtime.js');
   const argv = process.argv.slice(2);
   if (isCliInvocation(argv)) {
     process.exitCode = await runCli(argv);

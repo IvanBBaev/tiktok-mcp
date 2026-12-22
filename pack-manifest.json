@@ -87,6 +87,8 @@
     "build/src/mcp/subscriptions.js",
     "build/src/mcp/webhook.d.ts",
     "build/src/mcp/webhook.js",
+    "build/src/runtime.d.ts",
+    "build/src/runtime.js",
     "build/src/tools/analytics.d.ts",
     "build/src/tools/analytics.js",
     "build/src/tools/auth.d.ts",

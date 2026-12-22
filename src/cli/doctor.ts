@@ -32,32 +32,30 @@
  *   which stays honest while packages are still filling in.
  */
 
-import { lookup as dnsLookup } from 'node:dns';
+import { buildServerRuntime } from '../runtime.js';
+import type { ServerRuntime } from '../mcp/server.js';
 import { chmod, readdir, stat } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createApiContext, maskOpenId } from '../api/context.js';
+import { maskOpenId } from '../api/context.js';
 import { getUserInfo } from '../api/user.js';
-import { systemClock, type Clock } from '../core/clock.js';
+import type { Clock } from '../core/clock.js';
 import {
   CONFIG_SCHEMA_VERSION,
   listProfiles,
   normalizeProfileName,
-  readEnvFile,
   readProfile,
-  resolveEnvFilePath,
   type EnvFileSnapshot,
   type ProfileCredentials,
 } from '../core/config.js';
 import { DEFAULT_STALE_MS, canonicalPath, envLockDir } from '../core/env-lock.js';
 import { isTikTokError } from '../core/errors.js';
-import { outboundLookup, type LookupFn } from '../core/http.js';
-import { createLogger, type Logger } from '../core/log.js';
+import type { LookupFn } from '../core/http.js';
+import type { Logger } from '../core/log.js';
 import {
   DEFAULT_PROFILE,
   isLoopbackHost,
-  loadSettings,
   resolveEnabledPackages,
   type Settings,
 } from '../core/settings.js';
@@ -75,7 +73,6 @@ import {
   EXIT_FAILURE,
   EXIT_OK,
   EXIT_USAGE,
-  overlayEnvFile,
   type CliDeps,
   type CliIo,
 } from './index.js';
@@ -176,12 +173,8 @@ export interface DoctorContext {
   readonly credentialsError?: unknown;
   /** `--offline`: no check may touch the network. */
   readonly offline: boolean;
-  /**
-   * The DNS seam every outbound request gets (SECURITY.md § DNS
-   * resolve-and-pin). Absent when `TT_DNS_PIN=0`, when Node's environment
-   * proxy owns resolution, or when the settings could not be loaded.
-   */
-  readonly lookup?: LookupFn;
+  /** Available only when configuration validation succeeded. */
+  readonly createContext?: ServerRuntime['createContext'];
 }
 
 /**
@@ -660,7 +653,7 @@ const probeCheck: Check = {
   title: 'api probe',
   run: async (ctx) => {
     if (ctx.offline) return [info('skipped (--offline)')];
-    if (ctx.settings === undefined || ctx.credentials === undefined) {
+    if (ctx.createContext === undefined || ctx.credentials === undefined) {
       return [info('skipped — the local configuration has to be fixed first')];
     }
     const granted = ctx.credentials.scopes ?? [];
@@ -673,17 +666,8 @@ const probeCheck: Check = {
       ];
     }
 
-    const { lookup } = ctx;
-    const api = createApiContext({
-      profile: ctx.profile,
-      settings: ctx.settings,
-      log: ctx.logger,
-      clock: ctx.clock,
-      env: ctx.env,
-      // The context pins the token refresh the probe may trigger as well.
-      ...(lookup === undefined ? {} : { lookup }),
-    });
     try {
+      const api = await ctx.createContext(ctx.profile);
       const user = await getUserInfo(api, ['open_id', 'display_name']);
       const whose =
         user.display_name === undefined
@@ -1252,31 +1236,17 @@ async function createContext(
 ): Promise<DoctorContext> {
   const platform = deps.platform ?? process.platform;
   const processEnv = deps.env ?? process.env;
-  const envFilePath = resolveEnvFilePath(processEnv, platform);
-  const snapshot = await readEnvFile(envFilePath);
-  const env = overlayEnvFile(processEnv, snapshot);
-  const clock = deps.clock ?? systemClock;
-
-  let settings: Settings | undefined;
-  let settingsError: unknown;
-  try {
-    settings = loadSettings(env);
-  } catch (err) {
-    settingsError = err;
-  }
-
-  const logger =
-    deps.logger ?? createLogger({ level: settings?.logLevel ?? 'warn', clock });
+  const startup = await buildServerRuntime(processEnv, {
+    platform,
+    clock: deps.clock,
+    logger: deps.logger,
+    lookup: deps.lookup,
+    diagnostic: true,
+  });
+  const { envFilePath, snapshot, env, clock, settings, log: logger } = startup;
   const profile = normalizeProfileName(
     flags.profile ?? settings?.lockProfile ?? settings?.activeProfile ?? DEFAULT_PROFILE,
   );
-
-  // The same switch the server entry and `run-queue` use, so `TT_DNS_PIN=0` and
-  // the environment-proxy exception behave identically here.
-  const lookup =
-    settings === undefined
-      ? undefined
-      : outboundLookup(settings.dnsPin, env, deps.lookup ?? dnsLookup);
 
   let credentials: ProfileCredentials | undefined;
   let credentialsError: unknown;
@@ -1297,12 +1267,13 @@ async function createContext(
     snapshot,
     env,
     ...(settings === undefined ? {} : { settings }),
-    ...(settingsError === undefined ? {} : { settingsError }),
+    ...('settingsError' in startup
+      ? { settingsError: startup.settingsError }
+      : { createContext: (name: string) => startup.runtime.createContext(name) }),
     profile,
     ...(credentials === undefined ? {} : { credentials }),
     ...(credentialsError === undefined ? {} : { credentialsError }),
     offline: flags.offline,
-    ...(lookup === undefined ? {} : { lookup }),
   };
 }
 

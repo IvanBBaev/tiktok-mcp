@@ -22,18 +22,8 @@
  * question for the journal (`tiktok_list_publish_journal`), not for a retry.
  */
 
-import { lookup as dnsLookup } from 'node:dns';
-import { createApiContext } from '../api/context.js';
-import { systemClock, type Clock } from '../core/clock.js';
-import { outboundLookup } from '../core/http.js';
-import {
-  listProfiles,
-  readEnvFile,
-  readProfile,
-  resolveEnvFilePath,
-} from '../core/config.js';
-import { createLogger, type Logger } from '../core/log.js';
-import { loadSettings, type Settings } from '../core/settings.js';
+import type { Clock } from '../core/clock.js';
+import { buildServerRuntime } from '../runtime.js';
 import type { AnyToolSpec } from '../mcp/define.js';
 import type { ToolError, ToolResult } from '../mcp/result.js';
 import { verifyPlan, type ConsumeFailure } from '../mcp/plan-store.js';
@@ -53,7 +43,6 @@ import {
   EXIT_FAILURE,
   EXIT_OK,
   EXIT_USAGE,
-  overlayEnvFile,
   type CliDeps,
 } from './index.js';
 
@@ -338,57 +327,6 @@ function renderOutcome(outcome: RunOutcome): string {
   return `${head}\n`;
 }
 
-/** The runtime the MCP server would build, from the same env file. */
-async function buildRuntime(
-  processEnv: NodeJS.ProcessEnv,
-  platform: NodeJS.Platform,
-  clock: Clock,
-  logger: Logger | undefined,
-): Promise<{ runtime: ServerRuntime; settings: Settings; envFilePath: string }> {
-  const envFilePath = resolveEnvFilePath(processEnv, platform);
-  const snapshot = await readEnvFile(envFilePath);
-  const settings = loadSettings(overlayEnvFile(processEnv, snapshot));
-  const log = logger ?? createLogger({ level: settings.logLevel, clock });
-  // Every apply is preview-then-plan here, whatever TT_WRITE_MODE says: the
-  // plan is what the runner checks against the approval.
-  const runSettings: Settings = { ...settings, writeMode: 'plan' };
-  // Resolve-and-pin, as the server does (SECURITY.md § DNS resolve-and-pin).
-  const lookup = outboundLookup(settings.dnsPin, processEnv, dnsLookup);
-  const runtime: ServerRuntime = {
-    settings: runSettings,
-    log,
-    profiles: async () => {
-      const current = await readEnvFile(envFilePath);
-      const merged = overlayEnvFile(processEnv, current);
-      return listProfiles(current, merged).map((name) => {
-        try {
-          const stored = readProfile(name, current, merged);
-          return {
-            name,
-            scopes: stored.scopes ?? [],
-            authorized:
-              stored.accessToken !== undefined || stored.refreshToken !== undefined,
-          };
-        } catch {
-          return { name, scopes: [], authorized: false };
-        }
-      });
-    },
-    createContext: (profile: string) =>
-      Promise.resolve(
-        createApiContext({
-          profile,
-          settings: runSettings,
-          log,
-          clock,
-          env: processEnv,
-          ...(lookup === undefined ? {} : { lookup }),
-        }),
-      ),
-  };
-  return { runtime, settings, envFilePath };
-}
-
 export async function runRunQueue(deps: CliDeps = {}): Promise<number> {
   const io = cliIo(deps);
   const argv = deps.argv ?? [];
@@ -406,13 +344,15 @@ export async function runRunQueue(deps: CliDeps = {}): Promise<number> {
     return EXIT_USAGE;
   }
 
-  const clock = deps.clock ?? systemClock;
   try {
-    const { runtime, settings, envFilePath } = await buildRuntime(
+    const { runtime, settings, envFilePath, clock } = await buildServerRuntime(
       deps.env ?? process.env,
-      deps.platform ?? process.platform,
-      clock,
-      deps.logger,
+      {
+        platform: deps.platform,
+        clock: deps.clock,
+        logger: deps.logger,
+        writeMode: 'plan',
+      },
     );
     // Only the two safety switches stop the runner. The package selection is
     // usually set in the MCP client's env, which cron never sees; the entries

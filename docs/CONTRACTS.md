@@ -12,6 +12,17 @@ invariants here when behavior changes. Commit the report with the change.
 it. The [compatibility policy](SECURITY.md#compatibility-and-deprecation-policy)
 defines the externally supported surface.
 
+## runtime.ts
+
+[`src/runtime.ts`](api-report/README.md#src-runtime)
+
+`buildServerRuntime` reads configuration once. Profile listings and token
+refreshes use the live credential file with process overrides. A failed
+listing returns an empty list to MCP clients. The watcher and queue runner
+receive the read error. The queue checks the original write policy before
+using a plan for each entry. Diagnostics can report settings errors without
+constructing a usable runtime.
+
 ## core/errors.ts
 
 [`src/core/errors.ts`](api-report/README.md#src-core-errors)

@@ -11,7 +11,9 @@ prefix from day one.
 
 ## 1. Layered structure (enforced by ESLint)
 
-The entry point is `src/index.ts`. Each directory below lists its source modules.
+The entry point is `src/index.ts`. [runtime.ts](../src/runtime.ts) assembles
+shared configuration and per-profile API contexts for the server, queue runner
+and diagnostic checks. Each directory below lists its source modules.
 
 - `src/cli/` — Dispatch commands, prompt for input and run local operations.
   - [doctor.ts](../src/cli/doctor.ts)
@@ -96,7 +98,7 @@ public oEmbed reads and upload requests pass through the egress checks in
    `runCli`. The command router lazy-loads `login` for OAuth, `doctor` for
    diagnostics and `run-queue` for scheduled writes. Help and version queries
    also return before server startup.
-3. **Server construction.** `startServer` reads the env file, overlays the
+3. **Server construction.** `buildServerRuntime` reads the env file, overlays the
    process environment, validates settings and creates the logger. It builds
    a profile listing and a per-profile `createApiContext` factory. The factory
    retains the live process environment so that a later credential read can
