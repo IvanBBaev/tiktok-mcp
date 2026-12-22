@@ -1119,7 +1119,7 @@ Deps — · Status todo · Est 4 h
   `oauth.ts`, and record the score.
 
 #### QA-R6a — Measure plan-store comparison and logical operators
-Deps — · Status todo · Est 1 h
+Deps — · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** use the equivalent-runner option in the QA report. Measure the
   compiled plan store against its focused tests and account for survivors.
