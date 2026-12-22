@@ -27,7 +27,7 @@ import {
 import { isTikTokError, TikTokError } from '../core/errors.js';
 import { ttRequest, type LookupFn, type RetryClass } from '../core/http.js';
 import type { Logger } from '../core/log.js';
-import { ensureFreshAccessToken, type RefreshDeps } from '../core/oauth.js';
+import { OAuthState, ensureFreshAccessToken, type RefreshDeps } from '../core/oauth.js';
 import type { HostConcurrency, HostSlots } from '../core/runtime-state.js';
 import type { Settings } from '../core/settings.js';
 import { effectiveRetryClass } from './endpoints.js';
@@ -80,6 +80,7 @@ export interface ApiContext {
 // ---------------------------------------------------------------------------
 
 export interface CreateApiContextOptions {
+  oauth?: OAuthState;
   /** A standalone context gets its own queues unless the runtime supplies them. */
   hostSlots?: HostConcurrency['slots'];
   /** Profile the call runs against; already resolved by the mcp layer. */
@@ -91,7 +92,7 @@ export interface CreateApiContextOptions {
   /** Overrides `process.env` for the credential read. Test seam. */
   env?: NodeJS.ProcessEnv;
   /**
-   * Token resolver. Test seam: the real one owns process-wide single-flight
+   * Token resolver. Test seam: the real one owns runtime-local single-flight
    * state and touches the credential file, neither of which an api-layer test
    * has any business exercising.
    */
@@ -110,7 +111,11 @@ export interface CreateApiContextOptions {
  */
 export function createApiContext(opts: CreateApiContextOptions): ApiContext {
   const clock = opts.clock ?? systemClock;
-  const refresh = opts.refresh ?? ensureFreshAccessToken;
+  const oauth = opts.oauth ?? new OAuthState();
+  const refresh =
+    opts.refresh ??
+    ((profile: string, deps: RefreshDeps) =>
+      ensureFreshAccessToken(oauth, profile, deps));
   const log = opts.log.child({ profile: opts.profile });
   const env = opts.env;
 

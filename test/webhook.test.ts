@@ -11,7 +11,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { mock, test } from 'node:test';
 
 import type { Logger } from '../src/core/log.js';
-import type { ForgetOutcome } from '../src/core/oauth.js';
+import { OAuthState, type ForgetOutcome } from '../src/core/oauth.js';
 import { loadSettings } from '../src/core/settings.js';
 import { TikTokError } from '../src/core/errors.js';
 import { registerSecret } from '../src/core/redact.js';
@@ -666,6 +666,7 @@ function listener(outcome: ForgetOutcome | Error) {
   const forgets: [string, string][] = [];
   const announced: string[] = [];
   const onEvent = revocationListener({
+    oauth: new OAuthState(),
     log,
     cancelPending: () => Promise.resolve(0),
     forget: (profile, openId) => {
@@ -745,7 +746,9 @@ test('revocation: by default the env file the process names is cleared', async (
     );
     process.env['TT_ENV_FILE'] = envFile;
     // No `onRevoked`: the credential watch's next poll would announce it.
-    await revocationListener({ log: recordingLogger() })(revoked());
+    await revocationListener({ oauth: new OAuthState(), log: recordingLogger() })(
+      revoked(),
+    );
     const after = await readFile(envFile, 'utf8');
     assert.doesNotMatch(after, /act\.brand/u);
     assert.match(after, /TT_CLIENT_KEY=test-client-key/u);
@@ -801,6 +804,7 @@ test('revocation still announces cleared credentials when schedule cleanup fails
   const log = recordingLogger();
   const announced: string[] = [];
   await revocationListener({
+    oauth: new OAuthState(),
     log,
     forget: () => Promise.resolve('cleared'),
     cancelPending: () => Promise.reject(new Error('unwritable')),

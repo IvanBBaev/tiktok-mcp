@@ -51,7 +51,6 @@ import {
 } from '../src/cli/login.js';
 import type { LookupFn } from '../src/core/http.js';
 import type { Logger } from '../src/core/log.js';
-import { resetTokenCache } from '../src/core/oauth.js';
 import { loadSettings, type Settings } from '../src/core/settings.js';
 import {
   fsSandbox,
@@ -94,8 +93,6 @@ interface Fixture {
 
 async function fixture(): Promise<Fixture> {
   const box = await fsSandbox();
-  // A login writes tokens; a leftover cache would leak into the next test.
-  resetTokenCache();
   return {
     dir: box.dir,
     envFile: path.join(box.dir, '.env'),

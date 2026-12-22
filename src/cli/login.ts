@@ -49,9 +49,9 @@ import { withEnvLock } from '../core/env-lock.js';
 import { isTikTokError, TikTokError } from '../core/errors.js';
 import type { Logger } from '../core/log.js';
 import {
+  type OAuthState,
   buildAuthUrl,
   exchangeCode,
-  resetTokenCache,
   revokeToken,
   type RevokeOutcome,
   type TokenSet,
@@ -487,6 +487,7 @@ function summary(
 
 /** Everything both `login` and `login --revoke` resolve before they diverge. */
 interface LoginContext {
+  readonly oauth: OAuthState;
   readonly envFilePath: string;
   readonly env: NodeJS.ProcessEnv;
   readonly settings: Settings;
@@ -522,6 +523,7 @@ async function resolveContext(
     settings,
     clock,
     log: logger,
+    runtime,
     lookup,
   } = await buildServerRuntime(deps.env ?? process.env, {
     clock: deps.clock,
@@ -548,7 +550,17 @@ async function resolveContext(
       existing = { clientKey: app.clientKey, clientSecret: app.clientSecret };
     }
   }
-  return { envFilePath, env, settings, profile, clock, logger, existing, lookup };
+  return {
+    envFilePath,
+    env,
+    settings,
+    profile,
+    clock,
+    logger,
+    existing,
+    lookup,
+    oauth: runtime.state.oauth,
+  };
 }
 
 /** `login --revoke` (AUTH.md § 4): tokens go, the journal stays unless asked. */
@@ -558,7 +570,7 @@ async function runRevoke(
   deps: CliDeps,
   io: CliIo,
 ): Promise<number> {
-  const outcome = await revokeToken(ctx.profile, {
+  const outcome = await revokeToken(ctx.oauth, ctx.profile, {
     clock: ctx.clock,
     logger: ctx.logger,
     env: ctx.env,
@@ -806,8 +818,7 @@ async function persist(
         'login again.',
     });
   }
-  // A cached token set for this profile is now stale by construction.
-  resetTokenCache();
+  ctx.oauth.forget(ctx.profile);
 }
 
 /**

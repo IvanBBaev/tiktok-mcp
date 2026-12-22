@@ -10,10 +10,10 @@
  *    with `invalid_request`. The encoding exists in exactly one expression —
  *    `pkceChallenge` — so a flip is a one-line change if TikTok ever aligns
  *    with the RFC. AUTH.md § 2.1 pins the test vector.
- * 2. **Refresh is single-flight per profile, in-process and across processes**
+ * 2. **Refresh is single-flight per profile, within a runtime**
  *    (CC-A2). TikTok rotates the refresh token on every use and the rotation
  *    grace window is unknown (probe P-3), so two concurrent refreshes with the
- *    same token must be assumed to brick one of them. In-process callers
+ *    same token must be assumed to brick one of them. Callers in one runtime
  *    coalesce onto one promise; the winner takes `withEnvLock` for the *whole*
  *    critical section — re-read, network call, adopt, persist — per
  *    ARCHITECTURE § 7.3.
@@ -54,6 +54,8 @@ import { withEnvLock } from './env-lock.js';
 import { isTikTokError, TikTokError } from './errors.js';
 import { oauthRequest } from './http.js';
 import { createLogger, type Logger } from './log.js';
+import type { OAuthState } from './oauth/state.js';
+export { OAuthState } from './oauth/state.js';
 import { registerSecret } from './redact.js';
 import { loadSettings, type Settings } from './settings.js';
 
@@ -121,49 +123,6 @@ export type RevokeDeps = CallSeams & {
 // ---------------------------------------------------------------------------
 // in-memory credential state
 // ---------------------------------------------------------------------------
-
-/**
- * The adopted token set per profile. Replaced wholesale, never field by field,
- * so a reader can never observe a new access token paired with an old refresh
- * token (AUTH.md § 6).
- */
-const adopted = new Map<string, TokenSet>();
-
-/** In-flight refresh per profile — the in-process half of CC-A2. */
-const inFlight = new Map<string, Promise<string>>();
-
-/**
- * Every refresh token this process has **spent**, per profile.
- *
- * TikTok rotates on every use, so a spent token is dead. That matters because
- * credential precedence is presence-based and the *process environment wins*
- * over the env file (CC-F2) — an MCP client config that pins `TT_REFRESH_TOKEN`
- * inline keeps handing back the original token no matter how many times this
- * process rotates it, and re-reading would spend a dead token on every refresh.
- * Remembering the spent values lets the re-read prefer a token it has not
- * burned yet, without pretending to know which of two unknown tokens is newer.
- * It is every spent value, not only the last one: after two rotations the
- * pinned token is no longer the most recent spend, yet it is still dead. One
- * entry per refresh, so the set grows by one token a day at most.
- */
-const spentTokens = new Map<string, Set<string>>();
-
-/** Record `token` as spent for `profile`. */
-function markSpent(profile: string, token: string): void {
-  const set = spentTokens.get(profile);
-  if (set === undefined) spentTokens.set(profile, new Set([token]));
-  else set.add(token);
-}
-
-/**
- * Drop every cached token set. Exported for tests and for `cli/login`, which
- * rewrites credentials underneath a running process.
- */
-export function resetTokenCache(): void {
-  adopted.clear();
-  inFlight.clear();
-  spentTokens.clear();
-}
 
 /** A credential record read from disk, as a `TokenSet` when it is complete. */
 function toCachedSet(creds: ProfileCredentials): TokenSet | undefined {
@@ -237,6 +196,7 @@ function isInvalidGrant(error: unknown): boolean {
 
 /** Everything one refresh attempt needs, resolved once per call. */
 interface RefreshState {
+  readonly oauth: OAuthState;
   readonly profile: string;
   readonly envFilePath: string;
   readonly settings: Settings;
@@ -333,8 +293,11 @@ function pickRefreshToken(
   fromDisk: ProfileCredentials,
 ): string | undefined {
   if (fromDisk.refreshToken === undefined) return undefined;
-  const spent = spentTokens.get(state.profile);
-  const candidates = [fromDisk.refreshToken, adopted.get(state.profile)?.refreshToken];
+  const spent = state.oauth.spent(state.profile);
+  const candidates = [
+    fromDisk.refreshToken,
+    state.oauth.current(state.profile)?.refreshToken,
+  ];
   return (
     candidates.find((token) => token !== undefined && spent?.has(token) !== true) ??
     candidates.find((token) => token !== undefined)
@@ -354,7 +317,7 @@ function pickRefreshToken(
 function isUsableFromDisk(state: RefreshState, onDisk: TokenSet, nowMs: number): boolean {
   if (!isFresh(onDisk, nowMs, state.settings.tokenRefreshSkewS)) return false;
   if (state.deps.force !== true) return true;
-  return onDisk.accessToken !== adopted.get(state.profile)?.accessToken;
+  return onDisk.accessToken !== state.oauth.current(state.profile)?.accessToken;
 }
 
 /**
@@ -370,7 +333,7 @@ async function refreshUnderLock(state: RefreshState): Promise<string> {
   const onDisk = toCachedSet(fromDisk);
 
   if (onDisk !== undefined && isUsableFromDisk(state, onDisk, nowMs)) {
-    adopted.set(state.profile, onDisk);
+    state.oauth.adopt(state.profile, onDisk);
     state.logger.debug('adopted a token another process had already refreshed', {
       profile: state.profile,
     });
@@ -380,7 +343,7 @@ async function refreshUnderLock(state: RefreshState): Promise<string> {
   const refreshToken = pickRefreshToken(state, fromDisk);
   if (refreshToken === undefined) {
     // The login is gone from disk; stop serving its cached access token too.
-    adopted.delete(state.profile);
+    state.oauth.dropAdopted(state.profile);
     throw new TikTokError({
       kind: 'auth',
       code: 'auth_expired',
@@ -393,7 +356,7 @@ async function refreshUnderLock(state: RefreshState): Promise<string> {
 
   let set: TokenSet;
   try {
-    markSpent(state.profile, refreshToken);
+    state.oauth.markSpent(state.profile, refreshToken);
     set = await callRefresh(state, fromDisk, refreshToken);
   } catch (error) {
     if (!isInvalidGrant(error)) throw error;
@@ -405,7 +368,7 @@ async function refreshUnderLock(state: RefreshState): Promise<string> {
     const retryToken = retryCreds.refreshToken;
     if (
       retryToken === undefined ||
-      spentTokens.get(state.profile)?.has(retryToken) === true
+      state.oauth.spent(state.profile)?.has(retryToken) === true
     ) {
       throw authExpired(state.profile, error);
     }
@@ -414,7 +377,7 @@ async function refreshUnderLock(state: RefreshState): Promise<string> {
       { profile: state.profile },
     );
     try {
-      markSpent(state.profile, retryToken);
+      state.oauth.markSpent(state.profile, retryToken);
       set = await callRefresh(state, retryCreds, retryToken);
     } catch (retryError) {
       if (isInvalidGrant(retryError)) throw authExpired(state.profile, retryError);
@@ -424,7 +387,7 @@ async function refreshUnderLock(state: RefreshState): Promise<string> {
 
   // Adopt, then persist, then return: the caller cannot use the new access
   // token before the rotated refresh token has been written (CC-A1).
-  adopted.set(state.profile, set);
+  state.oauth.adopt(state.profile, set);
   await persist(state, set);
   state.logger.info('refreshed the TikTok access token', {
     profile: state.profile,
@@ -453,7 +416,7 @@ async function adoptAfterLockTimeout(
     onDisk = undefined;
   }
   if (onDisk !== undefined && isUsableFromDisk(state, onDisk, state.clock.now())) {
-    adopted.set(state.profile, onDisk);
+    state.oauth.adopt(state.profile, onDisk);
     state.logger.warn(
       'the credential file was locked, but it already held a token another process ' +
         'had refreshed; continuing with it',
@@ -495,17 +458,17 @@ function reconcileWithDisk(
   state: RefreshState,
   fromDisk: ProfileCredentials,
 ): TokenSet | undefined {
-  const cached = adopted.get(state.profile);
+  const cached = state.oauth.current(state.profile);
   const diskRefresh = fromDisk.refreshToken;
   if (
     diskRefresh !== undefined &&
-    spentTokens.get(state.profile)?.has(diskRefresh) === true
+    state.oauth.spent(state.profile)?.has(diskRefresh) === true
   ) {
     return cached;
   }
   const onDisk = toCachedSet(fromDisk);
   if (onDisk === undefined) {
-    adopted.delete(state.profile);
+    state.oauth.dropAdopted(state.profile);
     return undefined;
   }
   if (cached !== undefined && cached.accessToken !== onDisk.accessToken) {
@@ -513,7 +476,7 @@ function reconcileWithDisk(
       profile: state.profile,
     });
   }
-  adopted.set(state.profile, onDisk);
+  state.oauth.adopt(state.profile, onDisk);
   return onDisk;
 }
 
@@ -528,7 +491,7 @@ function reconcileWithDisk(
  * adopted to compare against.
  */
 async function runRefresh(state: RefreshState): Promise<string> {
-  if (state.deps.force !== true || !adopted.has(state.profile)) {
+  if (state.deps.force !== true || state.oauth.current(state.profile) === undefined) {
     const current = reconcileWithDisk(state, await readFromDisk(state));
     if (
       current !== undefined &&
@@ -566,6 +529,7 @@ async function runRefresh(state: RefreshState): Promise<string> {
  *   for the whole wait and left nothing usable behind.
  */
 export async function ensureFreshAccessToken(
+  oauth: OAuthState,
   profile: string,
   deps: RefreshDeps = {},
 ): Promise<string> {
@@ -575,15 +539,8 @@ export async function ensureFreshAccessToken(
   const clock = deps.clock ?? systemClock;
   const logger = deps.logger ?? createLogger({ level: settings.logLevel, clock });
 
-  // Everything up to `inFlight.set` stays synchronous: an `await` before the
-  // map is written would let two concurrent callers both miss it and refresh
-  // twice, which is exactly the rotation race single-flight exists to prevent.
-  // Even a fresh adopted token goes through the attempt: it is only served once
-  // the file has been re-read and still agrees (`reconcileWithDisk`).
-  const pending = inFlight.get(name);
-  if (pending !== undefined) return await pending;
-
   const state: RefreshState = {
+    oauth,
     profile: name,
     envFilePath: resolveEnvFilePath(env),
     settings,
@@ -592,13 +549,8 @@ export async function ensureFreshAccessToken(
     env,
     deps,
   };
-  const attempt: Promise<string> = runRefresh(state).finally(() => {
-    // `resetTokenCache` may have dropped this entry and a newer refresh taken
-    // the slot; clearing that one would let a third caller rotate in parallel.
-    if (inFlight.get(name) === attempt) inFlight.delete(name);
-  });
-  inFlight.set(name, attempt);
-  return await attempt;
+  // Reconcile even fresh tokens with disk once per burst of callers.
+  return await oauth.singleFlight(name, () => runRefresh(state));
 }
 
 // ---------------------------------------------------------------------------
@@ -634,6 +586,7 @@ const CLEARED: Partial<ProfileCredentials> = Object.freeze({
  * dead at TikTok even though its copy is still on disk.
  */
 export async function revokeToken(
+  oauth: OAuthState,
   profile: string,
   deps: RevokeDeps = {},
 ): Promise<RevokeOutcome> {
@@ -645,7 +598,7 @@ export async function revokeToken(
   const envFilePath = resolveEnvFilePath(env);
 
   const creds = readProfile(name, await readEnvFile(envFilePath), env);
-  const accessToken = creds.accessToken ?? adopted.get(name)?.accessToken;
+  const accessToken = creds.accessToken ?? oauth.current(name)?.accessToken;
 
   const revokeUpstream = async (
     token: string,
@@ -684,10 +637,7 @@ export async function revokeToken(
     upstream = await revokeUpstream(accessToken, creds.clientKey, creds.clientSecret);
   }
 
-  adopted.delete(name);
-  // The spent-token memo is only meaningful next to an adopted set; leaving it
-  // behind would make a later login's first refresh look like a replay.
-  spentTokens.delete(name);
+  oauth.forget(name);
   const cleared = await withEnvLock(
     envFilePath,
     async () => {
@@ -746,6 +696,7 @@ export type ForgetOutcome = 'cleared' | 'absent' | 'other-account' | 'unwritable
  * The publish journal is untouched, as on every revoke.
  */
 export async function forgetRevokedProfile(
+  oauth: OAuthState,
   profile: string,
   openId: string,
   deps: RevokeDeps = {},
@@ -766,8 +717,7 @@ export async function forgetRevokedProfile(
       }
       // Dropped even when the file holds nothing: an adopted set would keep
       // serving the dead token until it expired.
-      adopted.delete(name);
-      spentTokens.delete(name);
+      oauth.forget(name);
       if (current.accessToken === undefined && current.refreshToken === undefined) {
         return 'absent';
       }

@@ -32,12 +32,12 @@ import { isTikTokError } from '../src/core/errors.js';
 import type { LookupFn } from '../src/core/http.js';
 import type { Logger } from '../src/core/log.js';
 import {
+  OAuthState,
   buildAuthUrl,
   ensureFreshAccessToken,
   exchangeCode,
   forgetRevokedProfile,
   pkceChallenge,
-  resetTokenCache,
   revokeToken,
 } from '../src/core/oauth.js';
 import { redactText } from '../src/core/redact.js';
@@ -103,6 +103,7 @@ function warnings(records: readonly Recorded[]): string {
 }
 
 interface Fixture {
+  oauth: OAuthState;
   readonly dir: string;
   readonly envFile: string;
   readonly clock: MockClock;
@@ -137,10 +138,6 @@ function storedTokens(over: Record<string, string> = {}): Record<string, string>
 }
 
 async function fixture(settingsOver: Partial<Settings> = {}): Promise<Fixture> {
-  // Module state is global by design (one process, one credential cache), so a
-  // test that inherited another test's adopted token would be testing nothing.
-  resetTokenCache();
-
   const box = await fsSandbox();
   const envFile = path.join(box.dir, '.env');
   const { logger, records } = recordingLogger();
@@ -159,6 +156,7 @@ async function fixture(settingsOver: Partial<Settings> = {}): Promise<Fixture> {
   await write(storedTokens());
 
   return {
+    oauth: new OAuthState(),
     dir: box.dir,
     envFile,
     clock: mockClock(),
@@ -547,7 +545,7 @@ test('cc-a4: a token outside the skew window is used as is, with no request at a
     // An empty script: any request would throw ScriptFetchExhaustedError.
     const stub = scriptFetch([]);
     const token = await withFetch(stub, () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -567,7 +565,7 @@ test('cc-a4: a token inside the skew window is refreshed proactively', async () 
     await fx.write(storedTokens({ TT_TOKEN_EXPIRES_AT: INSIDE_SKEW_EXPIRES_AT }));
     const stub = scriptFetch([tokenResponse()]);
     const token = await withFetch(stub, () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -597,7 +595,7 @@ test('cc-h2: an unparseable expiry on disk is rejected before any freshness deci
     const stub = scriptFetch([]);
     await assert.rejects(
       withFetch(stub, () =>
-        ensureFreshAccessToken('DEFAULT', {
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
           env: fx.env,
           settings: fx.settings,
           clock: fx.clock,
@@ -617,7 +615,7 @@ test('cc-a1: the rotated refresh token is on disk before the new access token is
   try {
     await fx.write(storedTokens({ TT_TOKEN_EXPIRES_AT: INSIDE_SKEW_EXPIRES_AT }));
     const token = await withFetch(scriptFetch([tokenResponse()]), () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -652,8 +650,8 @@ test('the refreshed token is cached: a second call issues no request', async () 
       logger: fx.logger,
     };
     await withFetch(stub, async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.new');
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.new');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.new');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.new');
     });
     assert.equal(stub.calls.length, 1);
   } finally {
@@ -670,7 +668,7 @@ test('cc-a14: force refreshes a token that is still perfectly fresh', async () =
   try {
     const stub = scriptFetch([tokenResponse()]);
     const token = await withFetch(stub, () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -699,7 +697,7 @@ test('a non-default profile refreshes its own TT_PROFILE_<NAME>_* keys', async (
     });
     const stub = scriptFetch([tokenResponse()]);
     const token = await withFetch(stub, () =>
-      ensureFreshAccessToken('work', {
+      ensureFreshAccessToken(fx.oauth, 'work', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -741,8 +739,8 @@ test('cc-a2: two concurrent callers produce exactly one refresh request', async 
     };
 
     await withFetch(stub, async () => {
-      const first = ensureFreshAccessToken('DEFAULT', deps);
-      const second = ensureFreshAccessToken('DEFAULT', deps);
+      const first = ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps);
+      const second = ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps);
       await waitUntil(() => calls.length > 0, 'the first refresh request');
       // A second refresh, if the second caller started one, would be issued in
       // these turns — the first request is pinned open, so nothing else can be
@@ -762,7 +760,7 @@ test('cc-a2: two concurrent callers produce exactly one refresh request', async 
   }
 });
 
-test('a refresh that settles after resetTokenCache does not evict the newer in-flight refresh', async () => {
+test('two runtimes sharing a credential file serialize independent refresh flights', async () => {
   const fx = await fixture();
   try {
     await fx.write(storedTokens({ TT_TOKEN_EXPIRES_AT: INSIDE_SKEW_EXPIRES_AT }));
@@ -793,14 +791,13 @@ test('a refresh that settles after resetTokenCache does not evict the newer in-f
 
     await withFetch(stub, async () => {
       // R1 takes the env lock and holds its request open.
-      const first = ensureFreshAccessToken('DEFAULT', deps);
+      const first = ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps);
       await waitUntil(() => calls.length === 1, 'the first refresh request');
 
-      // The cache is dropped mid-flight and R2 takes the single-flight slot;
-      // it waits on the lock R1 still holds.
-      resetTokenCache();
+      // R2 has an independent flight but still waits for the file lock held by R1.
+      const other = new OAuthState();
       let secondDone = false;
-      const second = ensureFreshAccessToken('DEFAULT', deps).finally(() => {
+      const second = ensureFreshAccessToken(other, 'DEFAULT', deps).finally(() => {
         secondDone = true;
       });
       await flush(20);
@@ -816,7 +813,7 @@ test('a refresh that settles after resetTokenCache does not evict the newer in-f
       assert.equal(await first, 'act.r1');
 
       let thirdDone = false;
-      const third = ensureFreshAccessToken('DEFAULT', deps).finally(() => {
+      const third = ensureFreshAccessToken(other, 'DEFAULT', deps).finally(() => {
         thirdDone = true;
       });
 
@@ -851,8 +848,8 @@ test('a failed refresh is not cached: the next caller may try again', async () =
       logger: fx.logger,
     };
     await withFetch(stub, async () => {
-      await assert.rejects(ensureFreshAccessToken('DEFAULT', deps));
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.new');
+      await assert.rejects(ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps));
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.new');
     });
     assert.equal(stub.calls.length, 2);
   } finally {
@@ -901,7 +898,7 @@ test('cc-a5: invalid_grant re-reads once and retries with the token a sibling ro
     );
 
     const token = await withFetch(stub, () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -930,7 +927,7 @@ test('cc-a6: invalid_grant with nothing newer on disk is terminal and names the 
 
     await assert.rejects(
       withFetch(stub, () =>
-        ensureFreshAccessToken('DEFAULT', {
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
           env: fx.env,
           settings: fx.settings,
           clock: fx.clock,
@@ -968,7 +965,7 @@ test('cc-a6: a rotated token that is also rejected ends terminally, not in a loo
 
     await assert.rejects(
       withFetch(stub, () =>
-        ensureFreshAccessToken('DEFAULT', {
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
           env: fx.env,
           settings: fx.settings,
           clock: fx.clock,
@@ -993,7 +990,7 @@ test('a profile with no refresh token fails terminally without a request', async
     const stub = scriptFetch([]);
     await assert.rejects(
       withFetch(stub, () =>
-        ensureFreshAccessToken('DEFAULT', {
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
           env: fx.env,
           settings: fx.settings,
           clock: fx.clock,
@@ -1034,8 +1031,8 @@ test('a refresh token pinned in the process environment is not spent twice', asy
     };
 
     await withFetch(stub, async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.first');
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.second');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.first');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.second');
     });
 
     assert.equal(stub.calls.length, 2);
@@ -1072,10 +1069,10 @@ test('a pinned refresh token stays spent however many rotations follow it', asyn
     };
 
     await withFetch(stub, async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.first');
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.second');
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.third');
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.fourth');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.first');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.second');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.third');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.fourth');
     });
 
     assert.deepEqual(
@@ -1109,13 +1106,16 @@ test('cc-a6: the invalid_grant re-read refuses any token spent earlier, not only
     };
 
     await withFetch(stub, async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.first');
-      await assert.rejects(ensureFreshAccessToken('DEFAULT', deps), (err: unknown) => {
-        assert.ok(isTikTokError(err));
-        assert.equal(err.code, 'auth_expired');
-        assert.equal(err.retryable, false);
-        return true;
-      });
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.first');
+      await assert.rejects(
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps),
+        (err: unknown) => {
+          assert.ok(isTikTokError(err));
+          assert.equal(err.code, 'auth_expired');
+          assert.equal(err.retryable, false);
+          return true;
+        },
+      );
     });
 
     // Two requests, never a third carrying the pin again.
@@ -1152,9 +1152,9 @@ test('cc-h3: a failed write keeps the new token in memory instead of discarding 
     };
 
     await withFetch(stub, async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.new');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.new');
       // The session continues on the in-memory token: no second request.
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.new');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.new');
     });
 
     assert.equal(stub.calls.length, 1);
@@ -1187,7 +1187,7 @@ test('cc-h3: a write that fails with a non-Error still degrades to a warning', a
     const stub = scriptFetch([tokenResponse()]);
 
     const token = await withFetch(stub, () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock,
@@ -1217,7 +1217,7 @@ test('a config written by a newer build is refused, and the session still gets i
       TT_CONFIG_SCHEMA: '99',
     });
     const token = await withFetch(scriptFetch([tokenResponse()]), () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1242,7 +1242,7 @@ test('a lock held by another process surfaces env_file_busy as retryable', async
     const stub = scriptFetch([]);
     await assert.rejects(
       withFetch(stub, () =>
-        ensureFreshAccessToken('DEFAULT', {
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
           env: fx.env,
           settings: fx.settings,
           clock: fx.clock,
@@ -1274,14 +1274,14 @@ test('cc-a14: a busy lock over a file a sibling has already refreshed is adopted
     const stub = scriptFetch([]);
     await withFetch(stub, async () => {
       // Adopt the stored token, then let a sibling replace it and take the lock.
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.stored');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.stored');
       await fx.write(storedTokens({ TT_ACCESS_TOKEN: 'act.from-sibling' }));
       await mkdir(`${fx.envFile}.lock`);
 
       // `force` is the 401 replay (ARCHITECTURE § 6) arriving while the sibling
       // still holds the lock: its token is right there, and costs nothing.
       assert.equal(
-        await ensureFreshAccessToken('DEFAULT', { ...deps, force: true }),
+        await ensureFreshAccessToken(fx.oauth, 'DEFAULT', { ...deps, force: true }),
         'act.from-sibling',
       );
     });
@@ -1306,7 +1306,7 @@ test('cc-a14: a forced refresh blocked by the lock surfaces env_file_busy rather
     const stub = scriptFetch([]);
     await assert.rejects(
       withFetch(stub, () =>
-        ensureFreshAccessToken('DEFAULT', {
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
           env: fx.env,
           settings: fx.settings,
           clock: fx.clock,
@@ -1343,7 +1343,7 @@ test('a token another process wrote while we waited is adopted without a request
 
     await withFetch(stub, async () => {
       // First call adopts the stale set and refreshes it.
-      await ensureFreshAccessToken('DEFAULT', deps);
+      await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps);
       // A sibling now writes a different, fresher set.
       await fx.write(
         storedTokens({
@@ -1352,7 +1352,7 @@ test('a token another process wrote while we waited is adopted without a request
         }),
       );
       assert.equal(
-        await ensureFreshAccessToken('DEFAULT', { ...deps, force: true }),
+        await ensureFreshAccessToken(fx.oauth, 'DEFAULT', { ...deps, force: true }),
         'act.from-sibling',
       );
     });
@@ -1374,7 +1374,7 @@ test('a token a sibling wrote while the lock was held elsewhere is adopted witho
     const stub = scriptFetch([]);
 
     await withFetch(stub, async () => {
-      const token = ensureFreshAccessToken('DEFAULT', {
+      const token = ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1421,7 +1421,7 @@ test('the ordinary half of single flight adopts a sibling’s token without a re
 
     await withFetch(stub, async () => {
       // A cold start adopts the stored set as it stands: it is still fresh.
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.stored');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.stored');
 
       // Time moves into the skew window of that set, so the next call is due
       // for a proactive refresh — and a sibling rotates the file first.
@@ -1437,7 +1437,10 @@ test('the ordinary half of single flight adopts a sibling’s token without a re
       // No `force` here: this is the proactive half, where freshness on disk
       // alone settles it (ARCHITECTURE § 7.3 step 1). The forced half is the
       // 401 replay, which additionally demands a *different* token.
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.from-sibling');
+      assert.equal(
+        await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps),
+        'act.from-sibling',
+      );
     });
 
     assert.equal(stub.calls.length, 0, 'a fresh token on disk must cost no request');
@@ -1466,7 +1469,7 @@ test('a loopback oauth base url is honoured', async () => {
     await fx.write(storedTokens({ TT_TOKEN_EXPIRES_AT: INSIDE_SKEW_EXPIRES_AT }));
     const stub = scriptFetch([tokenResponse()]);
     await withFetch(stub, () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1487,7 +1490,7 @@ test('a non-loopback oauth base url is ignored, never followed', async () => {
     await fx.write(storedTokens({ TT_TOKEN_EXPIRES_AT: INSIDE_SKEW_EXPIRES_AT }));
     const stub = scriptFetch([tokenResponse()]);
     await withFetch(stub, () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1510,7 +1513,7 @@ test('revoke posts the access token and clears the local sextet', async () => {
     await fx.write({ ...storedTokens(), UNRELATED_KEY: 'left-alone' });
     const stub = scriptFetch([new Response('{}', { status: 200 })]);
     const outcome = await withFetch(stub, () =>
-      revokeToken('DEFAULT', {
+      revokeToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1583,7 +1586,7 @@ test('revoke also revokes a token a refresh rotated in before the lock', async (
       storedTokens({ TT_ACCESS_TOKEN: 'act.rotated', TT_REFRESH_TOKEN: 'rft.rotated' }),
     );
     const outcome = await withFetch(stub, () =>
-      revokeToken('DEFAULT', {
+      revokeToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1622,7 +1625,7 @@ test('with a rotated token the reported upstream result is the second revoke', a
       storedTokens({ TT_ACCESS_TOKEN: 'act.rotated' }),
     );
     const outcome = await withFetch(stub, () =>
-      revokeToken('DEFAULT', {
+      revokeToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1647,7 +1650,7 @@ test('revoke clears the local credentials even when tiktok rejects the call', as
   try {
     const stub = scriptFetch([oauthErrorResponse('invalid_request', 400)]);
     const outcome = await withFetch(stub, () =>
-      revokeToken('DEFAULT', {
+      revokeToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1672,7 +1675,7 @@ test('a revoke the caller cancels still clears, whatever the abort reason is', a
     // verbatim, so the reason reaching the warning is not necessarily an Error.
     const stub = scriptFetch([new Response('{}', { status: 200 })]);
     await withFetch(stub, () =>
-      revokeToken('DEFAULT', {
+      revokeToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1700,7 +1703,7 @@ test('revoke with nothing stored sends no request and still clears', async () =>
     await fx.write({ TT_OPEN_ID: 'open-id-orphan' });
     const stub = scriptFetch([]);
     const outcome = await withFetch(stub, () =>
-      revokeToken('DEFAULT', {
+      revokeToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1725,9 +1728,11 @@ test('a revoked profile is re-read from the file rather than served from memory'
       clock: fx.clock,
       logger: fx.logger,
     };
-    await withFetch(scriptFetch([]), () => ensureFreshAccessToken('DEFAULT', deps));
+    await withFetch(scriptFetch([]), () =>
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps),
+    );
     await withFetch(scriptFetch([new Response('{}', { status: 200 })]), () =>
-      revokeToken('DEFAULT', deps),
+      revokeToken(fx.oauth, 'DEFAULT', deps),
     );
 
     // The cleared file reads back as a profile with no tokens at all.
@@ -1737,7 +1742,7 @@ test('a revoked profile is re-read from the file rather than served from memory'
 
     const stub = scriptFetch([]);
     await assert.rejects(
-      withFetch(stub, () => ensureFreshAccessToken('DEFAULT', deps)),
+      withFetch(stub, () => ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps)),
       (err: unknown) => isTikTokError(err) && err.code === 'auth_expired',
     );
     assert.equal(stub.calls.length, 0);
@@ -1770,13 +1775,15 @@ test('a forced refresh after another process revoked the login fails instead of 
       logger: fx.logger,
     };
     await withFetch(scriptFetch([tokenResponse()]), async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.new');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.new');
     });
 
     await fx.write(REVOKED_ELSEWHERE);
     const stub = scriptFetch([tokenResponse({ access_token: 'act.resurrected' })]);
     await assert.rejects(
-      withFetch(stub, () => ensureFreshAccessToken('DEFAULT', { ...deps, force: true })),
+      withFetch(stub, () =>
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', { ...deps, force: true }),
+      ),
       (err: unknown) => {
         assert.ok(isTikTokError(err));
         assert.equal(err.code, 'auth_expired');
@@ -1791,7 +1798,7 @@ test('a forced refresh after another process revoked the login fails instead of 
     // serves it, even though it is still inside its lifetime.
     const after = scriptFetch([]);
     await assert.rejects(
-      withFetch(after, () => ensureFreshAccessToken('DEFAULT', deps)),
+      withFetch(after, () => ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps)),
       (err: unknown) => isTikTokError(err) && err.code === 'auth_expired',
     );
     assert.equal(after.calls.length, 0);
@@ -1813,13 +1820,13 @@ test('a fresh adopted token is not served after another process revoked the logi
       logger: fx.logger,
     };
     await withFetch(scriptFetch([]), async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.stored');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.stored');
     });
 
     await fx.write(REVOKED_ELSEWHERE);
     const stub = scriptFetch([]);
     await assert.rejects(
-      withFetch(stub, () => ensureFreshAccessToken('DEFAULT', deps)),
+      withFetch(stub, () => ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps)),
       (err: unknown) => isTikTokError(err) && err.code === 'auth_expired',
     );
     assert.equal(stub.calls.length, 0);
@@ -1842,7 +1849,7 @@ test('a fresh adopted token gives way to a login another process ran for another
     };
     const stub = scriptFetch([]);
     await withFetch(stub, async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.stored');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.stored');
       await fx.write(
         storedTokens({
           TT_ACCESS_TOKEN: 'act.account-b',
@@ -1850,7 +1857,10 @@ test('a fresh adopted token gives way to a login another process ran for another
           TT_OPEN_ID: 'open-id-b',
         }),
       );
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.account-b');
+      assert.equal(
+        await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps),
+        'act.account-b',
+      );
     });
     assert.equal(stub.calls.length, 0, 'the new login needs no refresh');
   } finally {
@@ -1872,13 +1882,13 @@ test('an adopted token that expires after another process revoked the login is n
     };
     // A lifetime inside the skew window: the adopted set is due at once.
     await withFetch(scriptFetch([tokenResponse({ expires_in: 60 })]), async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.new');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.new');
     });
 
     await fx.write(REVOKED_ELSEWHERE);
     const stub = scriptFetch([tokenResponse({ access_token: 'act.resurrected' })]);
     await assert.rejects(
-      withFetch(stub, () => ensureFreshAccessToken('DEFAULT', deps)),
+      withFetch(stub, () => ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps)),
       (err: unknown) => isTikTokError(err) && err.code === 'auth_expired',
     );
     assert.equal(stub.calls.length, 0);
@@ -1902,7 +1912,7 @@ test('revoke registers the stored access token as a secret before sending it', a
       return Promise.resolve(new Response('{}', { status: 200 }));
     };
     await withFetch(stub, () =>
-      revokeToken('DEFAULT', {
+      revokeToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -1929,11 +1939,13 @@ test('revoke registers an in-memory access token the file no longer names', asyn
       clock: fx.clock,
       logger: fx.logger,
     };
-    await withFetch(scriptFetch([]), () => ensureFreshAccessToken('DEFAULT', deps));
+    await withFetch(scriptFetch([]), () =>
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps),
+    );
     await fx.write({ TT_REFRESH_TOKEN: 'rft.stored' });
 
     const stub = scriptFetch([new Response('{}', { status: 200 })]);
-    await withFetch(stub, () => revokeToken('DEFAULT', deps));
+    await withFetch(stub, () => revokeToken(fx.oauth, 'DEFAULT', deps));
     assert.equal(form(only(stub.calls)).get('token'), token);
     assert.equal(redactText(`held ${token}`), 'held [REDACTED]');
   } finally {
@@ -2057,7 +2069,7 @@ test('with no dependency bag the refresh reads the process environment', async (
       },
       async () => {
         await withFetch(stub, async () => {
-          assert.equal(await ensureFreshAccessToken('DEFAULT'), 'act.new');
+          assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT'), 'act.new');
         });
       },
     );
@@ -2080,7 +2092,7 @@ test('with no dependency bag the revoke reads the process environment too', asyn
         TT_LOG_LEVEL: 'error',
       },
       async () => {
-        await withFetch(stub, () => revokeToken('DEFAULT'));
+        await withFetch(stub, () => revokeToken(fx.oauth, 'DEFAULT'));
       },
     );
     assert.equal(only(stub.calls).url, REVOKE_URL);
@@ -2102,11 +2114,13 @@ test('revoke posts the in-memory token when the file no longer names one', async
       clock: fx.clock,
       logger: fx.logger,
     };
-    await withFetch(scriptFetch([]), () => ensureFreshAccessToken('DEFAULT', deps));
+    await withFetch(scriptFetch([]), () =>
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps),
+    );
     await fx.write({ TT_REFRESH_TOKEN: 'rft.stored' });
 
     const stub = scriptFetch([new Response('{}', { status: 200 })]);
-    await withFetch(stub, () => revokeToken('DEFAULT', deps));
+    await withFetch(stub, () => revokeToken(fx.oauth, 'DEFAULT', deps));
     assert.equal(form(only(stub.calls)).get('token'), 'act.stored');
   } finally {
     await fx.cleanup();
@@ -2118,7 +2132,7 @@ test('a revoke whose local clear fails reports it and says which key to remove b
   try {
     const stub = scriptFetch([new Response('{}', { status: 200 })]);
     const outcome = await withFetch(stub, () =>
-      revokeToken('DEFAULT', {
+      revokeToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -2156,7 +2170,7 @@ test('an oauth base url that is not a url at all is ignored, never fatal', async
     await fx.write(storedTokens({ TT_TOKEN_EXPIRES_AT: INSIDE_SKEW_EXPIRES_AT }));
     const stub = scriptFetch([tokenResponse()]);
     await withFetch(stub, () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -2182,7 +2196,7 @@ test('a credential file with no open id or scopes still yields a usable token', 
     });
     const stub = scriptFetch([]);
     const token = await withFetch(stub, () =>
-      ensureFreshAccessToken('DEFAULT', {
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
         env: fx.env,
         settings: fx.settings,
         clock: fx.clock,
@@ -2207,7 +2221,7 @@ test('a busy lock over a file that cannot be re-read surfaces the busy error', a
     };
     const stub = scriptFetch([]);
     await withFetch(stub, async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.stored');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.stored');
 
       // The last-chance re-read is best-effort: if the file itself has become
       // unreadable, the caller gets the retryable busy error rather than the
@@ -2217,7 +2231,7 @@ test('a busy lock over a file that cannot be re-read surfaces the busy error', a
       await mkdir(`${fx.envFile}.lock`);
 
       await assert.rejects(
-        ensureFreshAccessToken('DEFAULT', { ...deps, force: true }),
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', { ...deps, force: true }),
         (err: unknown) => {
           assert.ok(isTikTokError(err));
           assert.equal(err.code, 'env_file_busy');
@@ -2250,7 +2264,7 @@ test('a retry that fails for another reason surfaces that reason, not auth_expir
 
     await assert.rejects(
       withFetch(stub, () =>
-        ensureFreshAccessToken('DEFAULT', {
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
           env: fx.env,
           settings: fx.settings,
           clock: fx.clock,
@@ -2296,13 +2310,13 @@ test('forget clears the sextet locally, sends nothing and drops the adopted toke
     // An empty script: an upstream call would throw ScriptFetchExhaustedError.
     const stub = scriptFetch([]);
     await withFetch(stub, async () => {
-      assert.equal(await ensureFreshAccessToken('DEFAULT', deps), 'act.stored');
+      assert.equal(await ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps), 'act.stored');
       assert.equal(
-        await forgetRevokedProfile('DEFAULT', 'open-id-stored', deps),
+        await forgetRevokedProfile(fx.oauth, 'DEFAULT', 'open-id-stored', deps),
         'cleared',
       );
       // The adopted copy went with the file: nothing serves the dead token.
-      await assert.rejects(ensureFreshAccessToken('DEFAULT', deps));
+      await assert.rejects(ensureFreshAccessToken(fx.oauth, 'DEFAULT', deps));
     });
     assert.equal(stub.calls.length, 0);
     const stored = await fx.read();
@@ -2316,7 +2330,7 @@ test('forget clears the sextet locally, sends nothing and drops the adopted toke
 test('forget leaves a profile now logged into another account alone', async () => {
   const fx = await fixture();
   try {
-    const outcome = await forgetRevokedProfile('DEFAULT', 'open-id-other', {
+    const outcome = await forgetRevokedProfile(fx.oauth, 'DEFAULT', 'open-id-other', {
       env: fx.env,
       logger: fx.logger,
     });
@@ -2332,12 +2346,12 @@ test('forget on a profile with no tokens left is absent, not an error', async ()
   try {
     await fx.write({ UNRELATED_KEY: 'x' });
     assert.equal(
-      await forgetRevokedProfile('DEFAULT', 'open-id-stored', { env: fx.env }),
+      await forgetRevokedProfile(fx.oauth, 'DEFAULT', 'open-id-stored', { env: fx.env }),
       'absent',
     );
     await fx.write({ TT_REFRESH_TOKEN: 'rft.only' });
     assert.equal(
-      await forgetRevokedProfile('DEFAULT', 'open-id-stored', { env: fx.env }),
+      await forgetRevokedProfile(fx.oauth, 'DEFAULT', 'open-id-stored', { env: fx.env }),
       'cleared',
     );
   } finally {
@@ -2348,7 +2362,7 @@ test('forget on a profile with no tokens left is absent, not an error', async ()
 test('forget whose rewrite fails reports unwritable and the token stays on disk', async () => {
   const fx = await fixture();
   try {
-    const outcome = await forgetRevokedProfile('DEFAULT', 'open-id-stored', {
+    const outcome = await forgetRevokedProfile(fx.oauth, 'DEFAULT', 'open-id-stored', {
       env: fx.env,
       settings: fx.settings,
       clock: fx.clock,

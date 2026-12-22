@@ -1,3 +1,4 @@
+import { OAuthState } from './oauth/state.js';
 import type { FoldedEntry } from './journal-types.js';
 
 /** Resolved preview fields shown in the consent dialog. */
@@ -67,6 +68,7 @@ export interface HostConcurrency {
 
 /** Shared across calls and sessions belonging to one server runtime. */
 export class RuntimeState {
+  readonly oauth = new OAuthState();
   /** Active dispatch count by profile and payload digest, including forced sends. */
   readonly inFlight = new Map<string, number>();
   /** Shared by creator reads and publishes for each profile. */

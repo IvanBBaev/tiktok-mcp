@@ -12,7 +12,7 @@ import { type Clock } from "../core/clock.js";
 import { TikTokError } from "../core/errors.js";
 import { type LookupFn, type RetryClass } from "../core/http.js";
 import type { Logger } from "../core/log.js";
-import { type RefreshDeps } from "../core/oauth.js";
+import { OAuthState, type RefreshDeps } from "../core/oauth.js";
 import type { HostConcurrency } from "../core/runtime-state.js";
 import type { Settings } from "../core/settings.js";
 export interface AccessTokenOptions {
@@ -28,6 +28,7 @@ export interface ApiContext {
     lookup?: LookupFn;
 }
 export interface CreateApiContextOptions {
+    oauth?: OAuthState;
     hostSlots?: HostConcurrency["slots"];
     profile: string;
     settings: Settings;
@@ -1362,6 +1363,8 @@ export declare function boundPortOf(address: AddressInfo | string | null, fallba
 [`src/core/oauth.ts`](../../src/core/oauth.ts)
 
 ```ts
+import type { OAuthState } from "./oauth/state.js";
+export { OAuthState } from "./oauth/state.js";
 import { type CallSeams } from "./oauth/authorization.js";
 export { type TokenSet, type BuildAuthUrlOptions, type ExchangeCodeOptions, pkceChallenge, buildAuthUrl, exchangeCode, } from "./oauth/authorization.js";
 export interface RefreshDeps extends CallSeams {
@@ -1379,11 +1382,10 @@ export type RevokeDeps = CallSeams & {
     env?: NodeJS.ProcessEnv;
     rename?: (from: string, to: string) => Promise<void>;
 };
-export declare function resetTokenCache(): void;
-export declare function ensureFreshAccessToken(profile: string, deps?: RefreshDeps): Promise<string>;
-export declare function revokeToken(profile: string, deps?: RevokeDeps): Promise<RevokeOutcome>;
+export declare function ensureFreshAccessToken(oauth: OAuthState, profile: string, deps?: RefreshDeps): Promise<string>;
+export declare function revokeToken(oauth: OAuthState, profile: string, deps?: RevokeDeps): Promise<RevokeOutcome>;
 export type ForgetOutcome = "cleared" | "absent" | "other-account" | "unwritable";
-export declare function forgetRevokedProfile(profile: string, openId: string, deps?: RevokeDeps): Promise<ForgetOutcome>;
+export declare function forgetRevokedProfile(oauth: OAuthState, profile: string, openId: string, deps?: RevokeDeps): Promise<ForgetOutcome>;
 ```
 
 ## src-core-oauth-authorization
@@ -1448,6 +1450,24 @@ export declare function requestOptions(seams: CallSeams, origin: string, path: s
 export declare function exchangeCode(opts: ExchangeCodeOptions): Promise<TokenSet>;
 ```
 
+## src-core-oauth-state
+
+[`src/core/oauth/state.ts`](../../src/core/oauth/state.ts)
+
+```ts
+import type { TokenSet } from "./authorization.js";
+export declare class OAuthState {
+    #private;
+    current(profile: string): TokenSet | undefined;
+    adopt(profile: string, set: TokenSet): void;
+    dropAdopted(profile: string): void;
+    forget(profile: string): void;
+    spent(profile: string): ReadonlySet<string> | undefined;
+    markSpent(profile: string, token: string): void;
+    singleFlight(profile: string, start: () => Promise<string>): Promise<string>;
+}
+```
+
 ## src-core-redact
 
 [`src/core/redact.ts`](../../src/core/redact.ts)
@@ -1464,6 +1484,7 @@ export declare function redactRecord(record: Record<string, unknown>): Record<st
 [`src/core/runtime-state.ts`](../../src/core/runtime-state.ts)
 
 ```ts
+import { OAuthState } from "./oauth/state.js";
 import type { FoldedEntry } from "./journal-types.js";
 export interface ConsentDetails {
     sources: readonly string[];
@@ -1497,6 +1518,7 @@ export interface HostConcurrency {
     readonly slots: Map<string, HostSlots>;
 }
 export declare class RuntimeState {
+    readonly oauth: OAuthState;
     readonly inFlight: Map<string, number>;
     readonly buckets: Map<string, BucketState>;
     readonly plans: Map<string, PlanRecord>;
@@ -2386,7 +2408,7 @@ export declare function createSubscriptionHub(opts: SubscriptionHubOptions): Sub
 ```ts
 import { type Clock } from "../core/clock.js";
 import type { Logger } from "../core/log.js";
-import { type ForgetOutcome } from "../core/oauth.js";
+import { type OAuthState, type ForgetOutcome } from "../core/oauth.js";
 import type { Settings } from "../core/settings.js";
 export declare const WEBHOOK_LOG_VERSION = 1;
 export declare const WEBHOOK_LOG_MAX_BYTES = 1048576;
@@ -2439,6 +2461,7 @@ export interface WebhookRoute {
 export declare function webhookRouteFor(settings: Settings, log: Logger, clock: Clock, onEvent?: (record: WebhookRecord) => void | Promise<void>): WebhookRoute | undefined;
 export declare const AUTHORIZATION_REMOVED = "authorization.removed";
 export interface RevocationListenerOptions {
+    readonly oauth: OAuthState;
     log: Logger;
     forget?: (profile: string, openId: string) => Promise<ForgetOutcome>;
     cancelPending?: (profile: string, openId: string) => Promise<number>;

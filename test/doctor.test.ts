@@ -52,7 +52,6 @@ import { cliIo, EXIT_FAILURE, EXIT_OK, EXIT_USAGE } from '../src/cli/index.js';
 import { DEFAULT_STALE_MS, envLockDir } from '../src/core/env-lock.js';
 import type { LookupFn } from '../src/core/http.js';
 import { createLogger } from '../src/core/log.js';
-import { resetTokenCache } from '../src/core/oauth.js';
 import { registerSecret } from '../src/core/redact.js';
 import { loadSettings } from '../src/core/settings.js';
 import { appendIntent, appendOutcome, type OutcomeResult } from '../src/mcp/journal.js';
@@ -90,8 +89,6 @@ interface Fixture {
 
 async function fixture(): Promise<Fixture> {
   const box = await fsSandbox();
-  // A token cached by an earlier test would answer for this profile too.
-  resetTokenCache();
   return {
     dir: box.dir,
     envFile: join(box.dir, '.env'),

@@ -178,7 +178,8 @@ verbatim. Backoff is `min(500 · 2^(n-1), 8000)` plus up to 25 % jitter from
 
 [`src/core/oauth.ts`](api-report/README.md#src-core-oauth)
 
-Two pieces of per-process state sit behind these functions. The **adopted set** is
+The runtime owns the refresh promises, adopted tokens and spent-token
+history. The webhook listener clears the same cache used by API calls. The **adopted set** is
 the credential cache single-flight hands out. The **spent-token memo** records
 every refresh token each profile has sent to TikTok: CC-F2 makes a
 `TT_REFRESH_TOKEN` pinned in the MCP client's config win over the file forever, so

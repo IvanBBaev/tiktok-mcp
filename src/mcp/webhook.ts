@@ -52,7 +52,11 @@ import {
 } from '../core/config.js';
 import { TikTokError } from '../core/errors.js';
 import type { Logger } from '../core/log.js';
-import { forgetRevokedProfile, type ForgetOutcome } from '../core/oauth.js';
+import {
+  type OAuthState,
+  forgetRevokedProfile,
+  type ForgetOutcome,
+} from '../core/oauth.js';
 import { redactText } from '../core/redact.js';
 import type { Settings } from '../core/settings.js';
 import { cancelRevokedPublishes } from './schedule.js';
@@ -495,6 +499,7 @@ export function webhookRouteFor(
 export const AUTHORIZATION_REMOVED = 'authorization.removed';
 
 export interface RevocationListenerOptions {
+  readonly oauth: OAuthState;
   log: Logger;
   /** The local clear; {@link forgetRevokedProfile} unless a test swaps it. */
   forget?: (profile: string, openId: string) => Promise<ForgetOutcome>;
@@ -521,7 +526,7 @@ export function revocationListener(
   const forget =
     opts.forget ??
     ((profile: string, openId: string) =>
-      forgetRevokedProfile(profile, openId, { logger: log }));
+      forgetRevokedProfile(opts.oauth, profile, openId, { logger: log }));
   const cancel =
     opts.cancelPending ??
     ((profile: string, openId: string) =>

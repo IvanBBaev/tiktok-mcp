@@ -986,6 +986,7 @@ test('authorization.removed cancels pending work only for the matching open ID',
       cancelRevokedPublishes(h.clock, profile, h.schedule, id);
     for (const outcome of ['other-account', 'cleared'] as const) {
       await revocationListener({
+        oauth: h.runtime.state.oauth,
         log: NOOP_LOGGER,
         forget: () => Promise.resolve(outcome),
         cancelPending,

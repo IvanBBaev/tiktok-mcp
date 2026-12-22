@@ -100,6 +100,7 @@ export async function buildServerRuntime(
       Promise.resolve(
         createApiContext({
           hostSlots: state.hostSlots,
+          oauth: state.oauth,
           profile,
           settings: effective,
           log,

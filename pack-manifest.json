@@ -89,6 +89,8 @@
     "build/src/core/oauth.js",
     "build/src/core/oauth/authorization.d.ts",
     "build/src/core/oauth/authorization.js",
+    "build/src/core/oauth/state.d.ts",
+    "build/src/core/oauth/state.js",
     "build/src/core/redact.d.ts",
     "build/src/core/redact.js",
     "build/src/core/runtime-state.d.ts",

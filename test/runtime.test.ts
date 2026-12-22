@@ -12,6 +12,39 @@ import { silentLogger } from '../src/core/log.js';
 import { buildServerRuntime } from '../src/runtime.js';
 import { baselineEnv, fsSandbox, mockClock } from './helpers.js';
 
+test('concurrent calls for the same profile keep credentials and refresh history runtime-local', async (t) => {
+  const box = await fsSandbox();
+  t.after(() => box.cleanup());
+  const clock = mockClock();
+  const env = baselineEnv();
+  const build = (name: string) =>
+    buildServerRuntime(
+      {
+        ...env,
+        TT_ENV_FILE: join(box.dir, name),
+        TT_ACCESS_TOKEN: env['TT_ACCESS_TOKEN'] + name,
+        TT_OPEN_ID: env['TT_OPEN_ID'] + name,
+      },
+      { clock, logger: silentLogger },
+    );
+  const { runtime: first } = await build('first');
+  const { runtime: second } = await build('second');
+  const a = await first.createContext('DEFAULT');
+  const b = await second.createContext('DEFAULT');
+  const [left, right] = await Promise.all([a.getAccessToken(), b.getAccessToken()]);
+  assert.equal(left, env['TT_ACCESS_TOKEN'] + 'first');
+  assert.equal(right, env['TT_ACCESS_TOKEN'] + 'second');
+  const cache = first.state.oauth;
+  assert.equal(cache.current('DEFAULT')?.accessToken, left);
+  assert.equal(second.state.oauth.current('DEFAULT')?.accessToken, right);
+  cache.markSpent('DEFAULT', 'spent');
+  assert.equal(second.state.oauth.spent('DEFAULT'), undefined);
+  assert.equal(JSON.stringify(cache), '{}');
+  cache.forget('DEFAULT');
+  assert.equal(cache.current('DEFAULT'), undefined);
+  assert.equal(second.state.oauth.current('DEFAULT')?.accessToken, right);
+});
+
 test('API contexts share the configured host cap across profiles of one runtime', async (t) => {
   const box = await fsSandbox();
   t.after(() => box.cleanup());

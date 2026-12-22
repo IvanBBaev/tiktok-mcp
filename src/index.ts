@@ -141,6 +141,7 @@ async function startServer(): Promise<void> {
     // `authorization.removed` clears the profile's tokens; the credential
     // watch then tells every session, polled now rather than on its next tick.
     const onRevocation = revocationListener({
+      oauth: runtime.state.oauth,
       log,
       onRevoked: () => pollCredentials(),
     });

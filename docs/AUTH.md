@@ -172,9 +172,9 @@ the refresh token on every refresh, and the rotation grace window is unknown
 — two concurrent refreshes with the same refresh token must be assumed to
 brick one of them. Hence:
 
-- **In-process: single-flight per profile.** Concurrent tool calls coalesce
-  onto one in-flight refresh; two refreshes for the same profile never race
-  inside one process.
+- **Single-flight per profile and runtime.** Concurrent calls in the same
+  runtime share a refresh. Independent runtimes use separate caches and
+  coordinate through the file lock when they use the same credential file.
 - **Cross-process: the env-file lock.** A mkdir-based lock directory
   (`<envfile>.lock` beside the resolved env file; atomic on every platform
   and network FS) serializes refreshes across processes. Liveness is

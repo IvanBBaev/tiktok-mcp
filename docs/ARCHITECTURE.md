@@ -529,7 +529,7 @@ The lock **scope covers the full refresh critical section** — not just the fil
 mutation — because TikTok rotates refresh tokens on use and the rotation grace
 window is unknown (probe P-3): two concurrent refreshes with the same refresh
 token must be assumed to brick one of them. All steps run inside the per-profile
-in-process single-flight mutex, then `withEnvLock`:
+runtime-local single-flight mutex, then `withEnvLock`:
 
 1. **Re-read** the env file. If its refresh token differs from the in-memory
    one, another process rotated: adopt the file's tokens (atomic snapshot swap).
