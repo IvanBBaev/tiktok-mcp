@@ -386,7 +386,7 @@ Deps — · Status todo · Est 1 h
   - `npm run check` is green.
 
 #### SEC-R8a — Refresh the development and extension toolchains
-Deps — · Status todo · Est 1 h
+Deps — · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** apply compatible development-only updates from the ESLint,
   test/format and extension groups. Preserve the runtime dependency tree.
