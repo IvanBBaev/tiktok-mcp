@@ -724,7 +724,7 @@ Deps — · Status done 2026-12-22 · Est 3 h
 - **Shared:** README.md, docs/SECURITY.md and docs/CONFIGURATION.md.
 
 #### SEC-R5 — Webhook receiver hardening
-Deps — · Status todo · Est 3 h
+Deps — · Status blocked: CC-F4 global app storage (receiver completed 2026-12-22, per-profile configuration pending) · Est 3 h
 
 - **Scope:**
   - Verify the signature before reading the env file.
