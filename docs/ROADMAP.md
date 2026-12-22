@@ -735,7 +735,7 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 2 h
   docs/api-report/README.md and pack-manifest.json.
 
 #### ARC-R9e — Separate OAuth authorization from session management
-Deps ARC-R9b · Status todo · Est 1 h
+Deps ARC-R9b · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** preserve the public OAuth entry point, move authorization and
   code exchange into a focused module and keep refresh and revocation
