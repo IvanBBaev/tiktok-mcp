@@ -740,7 +740,7 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 2 h
   docs/{SECURITY,api-report/README}.md and CHANGELOG.md.
 
 #### SEC-R7 — Small input and transport hardening
-Deps — · Status todo · Est 2 h
+Deps — · Status done 2026-12-22 · Est 2 h
 
 - **Scope:**
   - URL prefix checks
