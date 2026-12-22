@@ -1117,6 +1117,10 @@ Deps — · Status todo · Est 4 h
 
 - **Scope:** run Stryker once on `http.ts`, `upload.ts`, `plan-store.ts` and
   `oauth.ts`, and record the score.
+- **Runner:** use the equivalent operator probe allowed by the QA report.
+  Include the DNS module to complete coverage of the split HTTP implementation.
+- **Shared:** scripts/mutate-operators.ts, test/http.test.ts,
+  test/dns-pin.test.ts, docs/TESTING.md.
 
 #### QA-R6a — Measure plan-store comparison and logical operators
 Deps — · Status done 2026-12-22 · Est 1 h
