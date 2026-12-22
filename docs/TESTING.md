@@ -899,6 +899,7 @@ both the gate and its self-tests in `test/manifest.test.ts`):
 | `src/core/http.ts` | 98 | 98 | 100 |
 | `src/core/http/**` | 98 | 98 | 100 |
 | `src/core/config.ts` | 98 | 98 | 100 |
+| `src/core/config/**` | 98 | 98 | 100 |
 | `src/core/settings.ts` | 98 | 98 | 100 |
 | `src/mcp/journal.ts` | 98 | 98 | 100 |
 | `src/api/**` | 98 | 98 | 98 |

@@ -62,6 +62,12 @@
       "functions": 100
     },
     {
+      "path": "src/core/config/**",
+      "lines": 98,
+      "branches": 98,
+      "functions": 100
+    },
+    {
       "path": "src/core/settings.ts",
       "lines": 98,
       "branches": 98,

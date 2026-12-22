@@ -871,8 +871,16 @@ export declare const systemClock: Clock;
 [`src/core/config.ts`](../../src/core/config.ts)
 
 ```ts
-import type { Clock } from "./clock.js";
-import { type Logger } from "./log.js";
+export { CONFIG_SCHEMA_VERSION, type ProfileCredentials, envKeyFor, type EnvLine, type ExistingEnvFile, type MissingEnvFile, type EnvFileSnapshot, displayPath, resolveEnvFilePath, readEnvFile, overlayEnvFile, canonicalProfileName, normalizeProfileName, listProfiles, readProfile, } from "./config/document.js";
+export { type PersistOptions, persistProfilePatch } from "./config/write.js";
+```
+
+## src-core-config-document
+
+[`src/core/config/document.ts`](../../src/core/config/document.ts)
+
+```ts
+import { TikTokError } from "../errors.js";
 export declare const CONFIG_SCHEMA_VERSION = 1;
 export interface ProfileCredentials {
     clientKey: string;
@@ -884,7 +892,7 @@ export interface ProfileCredentials {
     openId?: string;
     scopes?: string[];
 }
-declare const TOKEN_KEY_SUFFIX: {
+export declare const TOKEN_KEY_SUFFIX: {
     readonly accessToken: "ACCESS_TOKEN";
     readonly accessExpiresAt: "TOKEN_EXPIRES_AT";
     readonly refreshToken: "REFRESH_TOKEN";
@@ -892,12 +900,13 @@ declare const TOKEN_KEY_SUFFIX: {
     readonly openId: "OPEN_ID";
     readonly scopes: "SCOPES";
 };
-type TokenField = keyof typeof TOKEN_KEY_SUFFIX;
-declare const APP_KEY_NAME: {
+export type TokenField = keyof typeof TOKEN_KEY_SUFFIX;
+export declare const APP_KEY_NAME: {
     readonly clientKey: "TT_CLIENT_KEY";
     readonly clientSecret: "TT_CLIENT_SECRET";
 };
-type AppField = keyof typeof APP_KEY_NAME;
+export type AppField = keyof typeof APP_KEY_NAME;
+export declare const PROFILE_KEY: RegExp;
 export declare function envKeyFor(profile: string, field: TokenField | AppField): string;
 export interface EnvLine {
     readonly text: string;
@@ -924,12 +933,30 @@ export interface MissingEnvFile extends EnvFileSnapshotBase {
 export type EnvFileSnapshot = ExistingEnvFile | MissingEnvFile;
 export declare function displayPath(value: string): string;
 export declare function resolveEnvFilePath(env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform): string;
+export declare function configError(opts: {
+    code: string;
+    message: string;
+    remediation?: string;
+    cause?: unknown;
+}): TikTokError;
+export declare function errnoFor(err: unknown): string;
 export declare function readEnvFile(path: string): Promise<EnvFileSnapshot>;
 export declare function overlayEnvFile(env: NodeJS.ProcessEnv, snapshot: EnvFileSnapshot, platform?: NodeJS.Platform): NodeJS.ProcessEnv;
 export declare function canonicalProfileName(name: string): string;
 export declare function normalizeProfileName(name: string): string;
 export declare function listProfiles(snapshot: EnvFileSnapshot, env?: NodeJS.ProcessEnv): readonly string[];
 export declare function readProfile(name: string, snapshot: EnvFileSnapshot, env?: NodeJS.ProcessEnv): ProfileCredentials;
+export {};
+```
+
+## src-core-config-write
+
+[`src/core/config/write.ts`](../../src/core/config/write.ts)
+
+```ts
+import { type Clock } from "../clock.js";
+import { type Logger } from "../log.js";
+import { type ProfileCredentials } from "./document.js";
 export interface PersistOptions {
     clock?: Clock;
     logger?: Logger;
@@ -939,7 +966,6 @@ export interface PersistOptions {
 export declare function persistProfilePatch(path: string, profile: string, patch: Partial<ProfileCredentials>, opts?: PersistOptions): Promise<{
     persisted: boolean;
 }>;
-export {};
 ```
 
 ## src-core-env-lock
