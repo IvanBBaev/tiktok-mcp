@@ -123,6 +123,9 @@ plumbing stay in the commit history where they belong.
   `TT_HTTP_TOKEN`. Rotate shorter tokens in both server and client before
   upgrading. The server bounds request receipt times, verified media paths
   match on segment boundaries, and doctor warns when a proxy disables DNS pinning.
+- Webhook delivery now caches app identities across requests, checks the
+  signing app, suppresses recent replays after restart and limits repeated
+  signature failures. Existing event logs get private permissions on POSIX.
 
 ### Changed
 

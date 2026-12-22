@@ -513,7 +513,12 @@ that answers without the bearer token, so it is held to a narrower contract:
   compared constant-time. A timestamp outside `TT_WEBHOOK_TOLERANCE_S` (default
   300 s, either way) is refused, so a captured delivery cannot be replayed
   later; within the window a replay is recognised by its body digest and
-  recorded once. An event naming another app's `client_key` is refused.
+  recorded once while its digest is among the last 1024 retained entries.
+  Before the first authenticated append, the receiver restores recent digests
+  from both log generations. Concurrent redeliveries share one append.
+  The signing app must match the event's `client_key`. Only profiles of that
+  app are eligible for a match. The env-file format currently supplies a
+  single global app pair for all profiles.
 - **Exact path only.** Only the configured path is bearer-exempt (a query
   string is ignored); its neighbours and `/mcp` still require the token. The
   path cannot be `/mcp`.
@@ -521,7 +526,9 @@ that answers without the bearer token, so it is held to a narrower contract:
   64 KiB (a declared `content-length` over the cap is refused before a byte is
   read), and every answer is a bare status with an empty body — a caller
   without the secret learns nothing beyond "refused". Refusal reasons go to
-  stderr, redacted.
+  stderr, redacted. Eight signature failures from one socket peer in a
+  one-second window trigger `429` for the rest of the window. The receiver
+  tracks up to 1024 peers. Clients behind one proxy share its allowance.
 - **The Host/Origin gate still applies**, so DNS rebinding is refused here as
   everywhere. A tunnel or reverse proxy in front of a loopback bind must
   rewrite `Host`, or the bind must go past loopback (`TT_HTTP_INSECURE=1` plus
@@ -530,9 +537,10 @@ that answers without the bearer token, so it is held to a narrower contract:
 - **What is stored.** Verified events are appended to `webhooks.ndjson`
   (`0600`, directory `0700`) beside the env file, rotated past 1 MiB. Records
   hold the event name, times, `open_id`, the matching profile, `publish_id` and
-  the event content — never a token or the signature. The secret is re-read
-  from the env file on each delivery, so a rotated secret applies without a
-  restart.
+  the event content — never a token or the signature. The receiver caches credentials
+  and checks file metadata for rotation. A changed file triggers a reload
+  and a fresh verification before accepting any event. Existing logs are
+  tightened to `0600` on append or rotation on POSIX.
 - **The only thing an event changes is a removal.** `authorization.removed`
   clears the named profile's tokens (AUTH.md § 4.2); no event can add,
   widen or post anything. A forged one cannot pass the signature, and a

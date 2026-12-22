@@ -1961,7 +1961,8 @@ export interface WebhookIdentity {
 }
 export declare function readWebhookIdentity(envFile: string, env?: NodeJS.ProcessEnv): Promise<WebhookIdentity | undefined>;
 export interface WebhookReceiverOptions {
-    identity: () => Promise<WebhookIdentity | undefined>;
+    identity: () => Promise<WebhookIdentity | WebhookIdentity[] | undefined>;
+    refresh?: () => Promise<WebhookIdentity[]>;
     logPath: string;
     clock: Clock;
     log: Logger;

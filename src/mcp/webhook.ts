@@ -109,11 +109,20 @@ export async function appendWebhookRecord(
   await mkdir(dirname(path), { recursive: true, mode: DIR_MODE });
   const size = await fileSize(path);
   if (size !== undefined && size >= maxBytes) {
+    if (process.platform !== 'win32') {
+      const previous = await open(path, 'a');
+      try {
+        await previous.chmod(FILE_MODE);
+      } finally {
+        await previous.close();
+      }
+    }
     await rename(path, `${path}${ROTATED_SUFFIX}`);
   }
   const line = `${JSON.stringify(record)}\n`;
   const handle = await open(path, 'a', FILE_MODE);
   try {
+    if (process.platform !== 'win32') await handle.chmod(FILE_MODE);
     const { bytesWritten } = await handle.write(line);
     const expected = Buffer.byteLength(line);
     if (bytesWritten !== expected) {
@@ -211,7 +220,7 @@ export interface WebhookIdentity {
 }
 
 /**
- * The app credentials and the `open_id` map as the env file holds them now.
+ * The first configured app and its own profile map, for single-app callers.
  * `undefined` when no app credentials are configured. A profile that cannot be
  * read (a broken expiry, say) only drops out of the map: it must not stop
  * events for every other profile.
@@ -220,9 +229,19 @@ export async function readWebhookIdentity(
   envFile: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<WebhookIdentity | undefined> {
+  return (await readApps(envFile, env))[0];
+}
+
+async function readApps(
+  envFile: string,
+  env: NodeJS.ProcessEnv,
+): Promise<WebhookIdentity[]> {
   const snapshot = await readEnvFile(envFile);
-  let identity: WebhookIdentity | undefined;
-  const profiles = new Map<string, string>();
+  const apps: Array<{
+    clientKey: string;
+    clientSecret: string;
+    profiles: Map<string, string>;
+  }> = [];
   for (const name of listProfiles(snapshot, env)) {
     let credentials;
     try {
@@ -230,22 +249,60 @@ export async function readWebhookIdentity(
     } catch {
       continue;
     }
-    identity ??= {
-      clientKey: credentials.clientKey,
-      clientSecret: credentials.clientSecret,
-      profiles,
-    };
-    const openId = credentials.openId;
-    if (openId !== undefined && !profiles.has(openId)) profiles.set(openId, name);
+    const { clientKey, clientSecret, openId } = credentials;
+    let app = apps.find(
+      (item) => item.clientKey === clientKey && item.clientSecret === clientSecret,
+    );
+    if (app === undefined) {
+      app = { clientKey, clientSecret, profiles: new Map() };
+      apps.push(app);
+    }
+    if (openId !== undefined && !app.profiles.has(openId)) app.profiles.set(openId, name);
   }
-  return identity;
+  return apps;
+}
+
+async function fileVersion(path: string): Promise<string> {
+  try {
+    const info = await stat(path, { bigint: true });
+    return [info.dev, info.ino, info.size, info.mtimeNs, info.ctimeNs].join(':');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'absent';
+    throw error;
+  }
+}
+
+/** Prime before the first POST and coalesce concurrent rotation checks. */
+function appCache(path: string) {
+  let current: WebhookIdentity[] = [];
+  let version: string | undefined;
+  let loading: Promise<WebhookIdentity[]> | undefined;
+  async function reload() {
+    const next = await fileVersion(path);
+    if (next !== version) {
+      current = await readApps(path, process.env);
+      version = next;
+    }
+    return current;
+  }
+  function refresh() {
+    loading ??= reload().finally(() => {
+      loading = undefined;
+    });
+    return loading;
+  }
+  // Errors are retried and reported by the receiver on delivery.
+  void refresh().catch(() => undefined);
+  return { identity: () => Promise.resolve(current), refresh };
 }
 
 // receiving -------------------------------------------------------------
 
 export interface WebhookReceiverOptions {
-  /** Read on every request, so a rotated secret applies without a restart. */
-  identity: () => Promise<WebhookIdentity | undefined>;
+  /** Cached app identities, with a single identity accepted for existing callers. */
+  identity: () => Promise<WebhookIdentity | WebhookIdentity[] | undefined>;
+  /** Reload changed credentials after checking the cached signatures. */
+  refresh?: () => Promise<WebhookIdentity[]>;
   logPath: string;
   clock: Clock;
   log: Logger;
@@ -280,10 +337,35 @@ export function createWebhookReceiver(opts: WebhookReceiverOptions): WebhookRece
     }
   };
 
+  let seeded = false;
+  let writes = Promise.resolve();
   return async ({ signature, rawBody }) => {
-    let identity: WebhookIdentity | undefined;
+    let reason = 'mismatch';
+    const verify = (apps: WebhookIdentity[]) =>
+      apps.filter((app) => {
+        const check = verifyWebhookSignature({
+          header: signature,
+          rawBody,
+          clientSecret: app.clientSecret,
+          nowMs: opts.clock.now(),
+          toleranceS: opts.toleranceS,
+        });
+        if (!check.ok) reason = check.reason;
+        return check.ok;
+      });
+    let apps: WebhookIdentity[];
+    let matches: WebhookIdentity[];
     try {
-      identity = await opts.identity();
+      const cached = await opts.identity();
+      apps = cached === undefined ? [] : Array.isArray(cached) ? cached : [cached];
+      matches = verify(apps);
+      if (opts.refresh !== undefined) {
+        const updated = await opts.refresh();
+        if (updated !== apps) {
+          apps = updated;
+          matches = verify(apps);
+        }
+      }
     } catch (cause) {
       log.error('webhook refused: the env file could not be read', {
         status: 503,
@@ -291,22 +373,12 @@ export function createWebhookReceiver(opts: WebhookReceiverOptions): WebhookRece
       });
       return 503;
     }
-    if (identity === undefined) {
+    if (apps.length === 0) {
       log.warn('webhook refused: no app credentials are configured', { status: 503 });
       return 503;
     }
-    const check = verifyWebhookSignature({
-      header: signature,
-      rawBody,
-      clientSecret: identity.clientSecret,
-      nowMs: opts.clock.now(),
-      toleranceS: opts.toleranceS,
-    });
-    if (!check.ok) {
-      log.warn('webhook refused: signature rejected', {
-        status: 401,
-        reason: check.reason,
-      });
+    if (matches.length === 0) {
+      log.warn('webhook refused: signature rejected', { status: 401, reason });
       return 401;
     }
     const event = parseWebhookEvent(rawBody);
@@ -314,15 +386,12 @@ export function createWebhookReceiver(opts: WebhookReceiverOptions): WebhookRece
       log.warn('webhook refused: the body is not a TikTok event', { status: 400 });
       return 400;
     }
-    if (event.client_key !== identity.clientKey) {
+    const identity = matches.find((app) => event.client_key === app.clientKey);
+    if (identity === undefined) {
       log.warn('webhook refused: the event names another app', { status: 400 });
       return 400;
     }
     const digest = eventDigest(rawBody);
-    if (recent.has(digest)) {
-      log.debug('webhook redelivery ignored', { event: event.event });
-      return 200;
-    }
     const profile = identity.profiles.get(event.user_openid);
     const publishId = eventPublishId(event);
     const record: WebhookRecord = {
@@ -336,8 +405,29 @@ export function createWebhookReceiver(opts: WebhookReceiverOptions): WebhookRece
       ...(publishId === undefined ? {} : { publish_id: publishId }),
       content: event.content,
     };
-    try {
+    // Only authenticated events enter the serialized check/append section.
+    // Retry a failed seed or append rather than counting it as delivered.
+    const write = writes.then(async () => {
+      if (!seeded) {
+        const previous = await readWebhookLog(opts.logPath);
+        for (const entry of previous.records.slice(-RECENT_DIGESTS))
+          remember(entry.digest);
+        seeded = true;
+      }
+      if (recent.has(digest)) return false;
       await appendWebhookRecord(opts.logPath, record, opts.maxBytes);
+      remember(digest);
+      return true;
+    });
+    writes = write.then(
+      () => undefined,
+      () => undefined,
+    );
+    try {
+      if (!(await write)) {
+        log.debug('webhook redelivery ignored', { event: event.event });
+        return 200;
+      }
     } catch (cause) {
       log.error('webhook event could not be recorded; TikTok will redeliver it', {
         status: 500,
@@ -346,7 +436,6 @@ export function createWebhookReceiver(opts: WebhookReceiverOptions): WebhookRece
       });
       return 500;
     }
-    remember(digest);
     log.info('webhook event recorded', {
       event: event.event,
       ...(profile === undefined ? {} : { profile }),
@@ -378,7 +467,7 @@ export function webhookRouteFor(
   return {
     path: settings.webhookPath,
     receive: createWebhookReceiver({
-      identity: () => readWebhookIdentity(envFile),
+      ...appCache(envFile),
       logPath: resolveWebhookLogPath(envFile),
       clock,
       log,

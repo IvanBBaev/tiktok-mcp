@@ -855,6 +855,8 @@ export async function startHttpTransport(
     await openSession(req, res, body);
   }
 
+  // Trust only the socket peer. Bound memory even under address churn.
+  const refused = new Map<string, { count: number; until: number }>();
   /**
    * One delivery on the webhook path. POST only; refused while draining, so
    * TikTok redelivers it to the next process instead of racing the shutdown.
@@ -872,12 +874,28 @@ export async function startHttpTransport(
       sendStatus(res, 503);
       return;
     }
+    const peer = req.socket?.remoteAddress;
+    const previous = peer === undefined ? undefined : refused.get(peer);
+    if (previous !== undefined && previous.count >= 8 && previous.until > clock.now()) {
+      sendStatus(res, 429, { 'retry-after': '1', connection: 'close' });
+      return;
+    }
     const rawBody = await readBoundedBody(req, res, MAX_WEBHOOK_BODY_BYTES);
     if (rawBody === undefined) return;
     const status = await webhook.receive({
       signature: headerValue(req, SIGNATURE_HEADER),
       rawBody,
     });
+    if (peer !== undefined && status === 401) {
+      const now = clock.now();
+      const last = refused.get(peer);
+      if (last !== undefined && last.until > now) last.count++;
+      else {
+        refused.delete(peer);
+        if (refused.size >= 1024) refused.delete(refused.keys().next().value as string);
+        refused.set(peer, { count: 1, until: now + 1000 });
+      }
+    }
     sendStatus(res, status);
   }
 

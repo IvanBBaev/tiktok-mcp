@@ -3023,6 +3023,26 @@ test('webhook: a POST on the path skips the bearer and answers the receiver stat
   }
 });
 
+test('webhook: repeated signature failures back off by socket address for one second', async () => {
+  const hook = recordingWebhook(401);
+  const b = await bind({ webhook: hook.route });
+  try {
+    const send = (peer: string) =>
+      raw(b.port, {
+        path: WEBHOOK_PATH,
+        headers: { 'x-forwarded-for': peer },
+        body: '{}',
+      });
+    for (let i = 0; i < 8; i++) assert.equal((await send('192.0.2.1')).status, 401);
+    assert.equal((await send('192.0.2.2')).status, 429);
+    assert.equal(hook.deliveries.length, 8);
+    await b.clock.advance(1000);
+    assert.equal((await send('192.0.2.2')).status, 401);
+  } finally {
+    await b.close();
+  }
+});
+
 test('webhook: no signature header reaches the receiver as undefined', async () => {
   const hook = recordingWebhook(401);
   const b = await bind({ webhook: hook.route });

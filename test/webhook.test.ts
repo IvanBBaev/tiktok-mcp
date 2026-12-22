@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import fsp, { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { syncBuiltinESMExports } from 'node:module';
+import { mock, test } from 'node:test';
 
 import type { Logger } from '../src/core/log.js';
 import type { ForgetOutcome } from '../src/core/oauth.js';
@@ -335,6 +336,68 @@ async function receiver(over: Partial<WebhookReceiverOptions> = {}): Promise<{
   return { receive, log, path, events, cleanup };
 }
 
+test('receiver: app identity and open ID must both belong to the signing app', async () => {
+  const other = {
+    clientKey: 'other',
+    clientSecret: 'fixture-other',
+    profiles: new Map([['open-brand', 'SECOND']]),
+  };
+  const { receive, events, cleanup } = await receiver({
+    identity: () => Promise.resolve([IDENTITY, other]),
+  });
+  try {
+    const body = eventBody({ client_key: 'other' });
+    assert.equal(await receive(signed(body)), 400);
+    assert.equal(await receive(signed(body, other.clientSecret)), 200);
+    assert.equal(events[0]?.profile, 'SECOND');
+    assert.equal(await receive(signed(eventBody())), 200);
+    assert.equal(events[1]?.profile, 'BRAND');
+  } finally {
+    await cleanup();
+  }
+});
+
+test('receiver: concurrent duplicates and a restart do not repeat callbacks', async () => {
+  const first = await receiver({ maxBytes: 1 });
+  const next = await receiver({ logPath: first.path });
+  try {
+    const original = signed(eventBody());
+    assert.deepEqual(
+      await Promise.all([first.receive(original), first.receive(original)]),
+      [200, 200],
+    );
+    assert.equal(first.events.length, 1);
+    const later = signed(eventBody({ create_time: 2 }));
+    assert.equal(await first.receive(later), 200);
+    assert.equal(await next.receive(original), 200);
+    assert.equal(await next.receive(later), 200);
+    assert.equal(next.events.length, 0);
+    assert.equal((await readFile(first.path, 'utf8')).trim().split('\n').length, 1);
+  } finally {
+    await first.cleanup();
+    await next.cleanup();
+  }
+});
+
+test(
+  'append tightens an existing log before writing',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const { path, cleanup } = await sandbox();
+    try {
+      await writeFile(path, '');
+      await chmod(path, 0o644);
+      await appendWebhookRecord(path, record());
+      assert.equal((await stat(path)).mode & 0o777, 0o600);
+      await chmod(path, 0o644);
+      await appendWebhookRecord(path, record(), 1);
+      assert.equal((await stat(path + '.1')).mode & 0o777, 0o600);
+    } finally {
+      await cleanup();
+    }
+  },
+);
+
 test('receiver: a genuine event is recorded, logged and handed to onEvent — 200', async () => {
   const { receive, log, path, events, cleanup } = await receiver();
   try {
@@ -500,7 +563,41 @@ test('webhookRouteFor: undefined without TT_WEBHOOK_PATH', () => {
   assert.equal(webhookRouteFor(settings, recordingLogger(), mockClock()), undefined);
 });
 
-test('webhookRouteFor: serves the path and reads the env file per request', async () => {
+test('webhookRouteFor: repeated invalid signatures never reopen unchanged credentials', async () => {
+  const { dir, cleanup } = await sandbox();
+  const envFile = join(dir, '.tiktok-mcp.env');
+  const realOpen = fsp.open;
+  let reads = 0;
+  const spy = mock.method(fsp, 'open', (...args: Parameters<typeof fsp.open>) => {
+    if (args[0] === envFile && args[1] === 'r') reads++;
+    return realOpen(...args);
+  });
+  syncBuiltinESMExports();
+  try {
+    await writeFile(
+      envFile,
+      'TT_CLIENT_KEY=test-client-key\nTT_CLIENT_SECRET=' + SECRET + '\n',
+      { mode: 0o600 },
+    );
+    const route = webhookRouteFor(
+      { ...loadSettings({}), envFile, webhookPath: '/hook' },
+      recordingLogger(),
+      mockClock(),
+    );
+    assert.ok(route);
+    const invalid = signed(eventBody(), 'different');
+    for (let i = 0; i < 5; i++) assert.equal(await route.receive(invalid), 401);
+    assert.equal(reads, 1);
+    assert.equal(await route.receive(signed(eventBody())), 200);
+    assert.equal(reads, 1);
+  } finally {
+    spy.mock.restore();
+    syncBuiltinESMExports();
+    await cleanup();
+  }
+});
+
+test('webhookRouteFor: serves the path and invalidates cached secrets on rotation', async () => {
   const { dir, cleanup } = await sandbox();
   try {
     const envFile = join(dir, '.tiktok-mcp.env');
@@ -526,8 +623,21 @@ test('webhookRouteFor: serves the path and reads the env file per request', asyn
     assert.equal(events.length, 1);
     assert.equal((await readWebhookLog(join(dir, 'webhooks.ndjson'))).records.length, 1);
 
+    const rotated = 'fixture-rotated';
+    await writeFile(
+      envFile,
+      'TT_CLIENT_KEY=test-client-key\nTT_CLIENT_SECRET=' + rotated + '\n',
+    );
+    assert.equal(await route.receive(signed(eventBody())), 401);
+    assert.equal(
+      await route.receive(signed(eventBody({ create_time: 2 }), rotated)),
+      200,
+    );
     const withoutHook = webhookRouteFor(settings, recordingLogger(), mockClock());
-    assert.equal(await withoutHook?.receive(signed(eventBody({ create_time: 1 }))), 200);
+    assert.equal(
+      await withoutHook?.receive(signed(eventBody({ create_time: 1 }), rotated)),
+      200,
+    );
   } finally {
     await cleanup();
   }
