@@ -1126,6 +1126,13 @@ Deps — · Status done 2026-12-22 · Est 1 h
 - **Owns:** scripts/mutate-operators.ts (manual, outside the check gate).
 - **Shared:** test/plan-store.test.ts, docs/TESTING.md, docs/api-report/README.md.
 
+#### QA-R6b — Measure OAuth comparison and logical operators
+Deps QA-R6a · Status todo · Est 1 h
+
+- **Scope:** extend the manual operator probe to core/oauth.ts and account
+  for surviving mutations against the focused OAuth tests.
+- **Shared:** scripts/mutate-operators.ts, test/oauth.test.ts, docs/TESTING.md.
+
 #### REL-R6 — Add a version-set script and tidy the tarball surface
 Deps REL-R1 · Status todo · Est 2 h
 
