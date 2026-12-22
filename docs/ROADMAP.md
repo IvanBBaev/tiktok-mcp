@@ -820,7 +820,7 @@ Deps ARC-R10b · Status done 2026-12-22 · Est 1 h
   docs/ARCHITECTURE.md and docs/api-report/README.md.
 
 #### ARC-R10d — Bind preview approvals to one server runtime
-Deps ARC-R10c · Status todo · Est 1 h
+Deps ARC-R10c · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** move the plan store into RuntimeState, including scheduled
   preview verification and batch dispatch. Remove the global test reset.
