@@ -790,6 +790,16 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 5 h
 - **Shared:** src/tools/publish-write.ts, src/mcp/server.ts,
   docs/api-report/README.md and pack-manifest.json.
 
+#### ARC-R10a — Isolate batch plans per server runtime
+Deps ARC-R5 · Status todo · Est 1 h
+
+- **Scope:** introduce RuntimeState and move batch item plans into it.
+  Verify another runtime cannot use a batch preview or consume its approval.
+- **Owns:** src/core/runtime-state.ts.
+- **Shared:** src/runtime.ts, src/mcp/{server,define,consent}.ts,
+  src/tools/publish-batch.ts, runtime fixtures in test/ and test/harness/workers/,
+  test/{runtime,tool-publish-batch}.test.ts, docs/api-report/README.md and pack-manifest.json.
+
 #### ARC-R10 — Own mutable runtime state in a RuntimeState object
 Deps ARC-R5 · Status todo · Est 6 h
 
