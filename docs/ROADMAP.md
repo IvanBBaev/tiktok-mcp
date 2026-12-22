@@ -755,7 +755,7 @@ Deps ARC-R9e · Status done 2026-12-22 · Est 1 h
   docs/{TESTING,api-report/README}.md and pack-manifest.json.
 
 #### ARC-R9g — Separate HTTP request policy from session handling
-Deps ARC-R9b · Status todo · Est 1 h
+Deps ARC-R9b · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** extract origin, host and bearer checks from the MCP HTTP
   transport without changing the order of checks or public imports.
