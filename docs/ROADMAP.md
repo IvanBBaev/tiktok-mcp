@@ -726,7 +726,7 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 1 h
 - **Shared:** src/cli/login.ts, docs/api-report/README.md and pack-manifest.json.
 
 #### ARC-R9d — Separate publish errors, previews and plan guards
-Deps ARC-R1 · Status todo · Est 2 h
+Deps ARC-R1 · Status done 2026-12-22 · Est 2 h
 
 - **Scope:** extract error and hint constructors, preview helpers and plan
   lifecycle from publish-common. Keep dispatch order and public imports.
