@@ -473,7 +473,7 @@ Deps PLT-R2, LGL-R1 · Status todo · Est 6 h
   `legal-compliance.md`.
 
 #### ARC-R2 — Resync ARCHITECTURE.md with the built system
-Deps ARC-R1 · Status todo · Est 3 h
+Deps ARC-R1 · Status done 2026-12-22 · Est 3 h
 
 - **Scope:** **Release-blocking.** Bring these up to date:
   - the module tree and the bootstrap;
