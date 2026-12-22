@@ -744,6 +744,16 @@ Deps ARC-R9b · Status done 2026-12-22 · Est 1 h
 - **Shared:** src/core/oauth.ts, eslint.config.js, test/import-boundaries.test.ts,
   scripts/coverage-floors.json, docs/{TESTING,api-report/README}.md and pack-manifest.json.
 
+#### ARC-R9f — Separate env document reads and atomic writes
+Deps ARC-R9e · Status todo · Est 1 h
+
+- **Scope:** keep the existing config entry point and split env-file
+  parsing and profile reads from persistence. Preserve the existing
+  coverage thresholds for the new modules.
+- **Owns:** src/core/config/{document,write}.ts.
+- **Shared:** src/core/config.ts, scripts/coverage-floors.json,
+  docs/{TESTING,api-report/README}.md and pack-manifest.json.
+
 #### ARC-R9 — Split core/http.ts and cli/doctor.ts along their sections
 Deps ARC-R1 · Status todo · Est 5 h
 
