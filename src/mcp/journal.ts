@@ -42,13 +42,14 @@ import { withEnvLock } from '../core/env-lock.js';
 import { TikTokError } from '../core/errors.js';
 import { silentLogger, type Logger } from '../core/log.js';
 import { redactText } from '../core/redact.js';
+import type { RuntimeState } from '../core/runtime-state.js';
+import type { JournalAttempt, FoldedOutcome } from '../core/journal-types.js';
+export type { JournalAttempt, FoldedOutcome } from '../core/journal-types.js';
 import type { Settings } from '../core/settings.js';
 
 import {
   type IntentRecord,
   type OutcomeRecord,
-  type IntentSource,
-  type OutcomeResult,
   type JournalRecord,
   headerLine,
   intentLine,
@@ -103,30 +104,6 @@ const UNKNOWN_CREATED_BY = 'tiktok-mcp-ai@0.0.0-unknown';
 
 /** Crockford base32 — the ULID alphabet: no I, L, O or U. */
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-
-/** Read-side vocabulary: the persisted four plus the derived `"unknown"`. */
-export type FoldedOutcome = OutcomeResult | 'unknown';
-
-/** One intent folded together with its outcome, if the outcome exists. */
-export interface JournalAttempt {
-  attempt_id: string;
-  ts: string;
-  tool: string;
-  profile: string;
-  open_id: string;
-  plan_id: string;
-  payload_digest: string;
-  title_excerpt: string;
-  source: IntentSource;
-  mode: string;
-  outcome: FoldedOutcome;
-  /** When the outcome landed; absent for a derived `"unknown"`. */
-  outcome_ts?: string;
-  publish_id?: string;
-  error_code?: string;
-  fail_reason?: string;
-  chunk?: number;
-}
 
 /**
  * Additive optional argument on the frozen CONTRACTS.md signatures, the same
@@ -361,23 +338,16 @@ async function journalSignature(path: string): Promise<string> {
   return `${older}|${active}`;
 }
 
-/** One journal's folded attempts and the signature they were read under. */
-interface FoldedEntry {
-  readonly signature: string;
-  readonly attempts: readonly JournalAttempt[];
-}
-
-const folded = new Map<string, FoldedEntry>();
-
 /**
  * {@link foldAttempts} over {@link readMerged}, reused while neither
  * generation changed. Completion asks on every keystroke, and re-reading and
  * re-folding up to twice `journalMaxBytes` for each would make the prompt lag
  * behind the typing. Two `stat` calls replace the read when nothing changed.
  *
- * The attempts are shared between callers: read-only, never to be mutated.
+ * The attempts are shared within this runtime: read-only, never to be mutated.
  */
 export async function foldedAttemptsCached(
+  { folded }: RuntimeState,
   opts: JournalOptions = {},
 ): Promise<readonly JournalAttempt[]> {
   const path = resolveJournalPath(opts);

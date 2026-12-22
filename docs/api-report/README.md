@@ -1273,6 +1273,46 @@ export declare const OEMBED_MAX_BYTES: number;
 export {};
 ```
 
+## src-core-journal-types
+
+[`src/core/journal-types.ts`](../../src/core/journal-types.ts)
+
+```ts
+export type IntentSource = "FILE_UPLOAD" | "PULL_FROM_URL";
+declare const OUTCOME_RESULTS: readonly [
+    "ok",
+    "error",
+    "upload_failed",
+    "send_ambiguous"
+];
+export type OutcomeResult = (typeof OUTCOME_RESULTS)[number];
+export declare function isOutcomeResult(value: string): value is OutcomeResult;
+export type FoldedOutcome = OutcomeResult | "unknown";
+export interface JournalAttempt {
+    attempt_id: string;
+    ts: string;
+    tool: string;
+    profile: string;
+    open_id: string;
+    plan_id: string;
+    payload_digest: string;
+    title_excerpt: string;
+    source: IntentSource;
+    mode: string;
+    outcome: FoldedOutcome;
+    outcome_ts?: string;
+    publish_id?: string;
+    error_code?: string;
+    fail_reason?: string;
+    chunk?: number;
+}
+export interface FoldedEntry {
+    readonly signature: string;
+    readonly attempts: readonly JournalAttempt[];
+}
+export {};
+```
+
 ## src-core-json
 
 [`src/core/json.ts`](../../src/core/json.ts)
@@ -1419,6 +1459,7 @@ export declare function redactRecord(record: Record<string, unknown>): Record<st
 [`src/core/runtime-state.ts`](../../src/core/runtime-state.ts)
 
 ```ts
+import type { FoldedEntry } from "./journal-types.js";
 export interface ConsentDetails {
     sources: readonly string[];
     size?: number;
@@ -1446,6 +1487,7 @@ export declare class RuntimeState {
     readonly inFlight: Map<string, number>;
     readonly buckets: Map<string, BucketState>;
     readonly plans: Map<string, PlanRecord>;
+    readonly folded: Map<string, FoldedEntry>;
     readonly itemPlans: Map<string, BatchPlan>;
 }
 ```
@@ -1566,6 +1608,7 @@ export {};
 
 ```ts
 import type { Logger } from "../core/log.js";
+import type { RuntimeState } from "../core/runtime-state.js";
 import type { Settings } from "../core/settings.js";
 export declare const COMPLETION_MAX = 100;
 export type CompletionSource = {
@@ -1577,6 +1620,7 @@ export type CompletionSource = {
     readonly kind: "publish_ids";
 };
 export interface CompletionRuntime {
+    readonly state: RuntimeState;
     readonly settings: Settings;
     readonly log: Logger;
     profiles(): Promise<readonly {
@@ -1773,30 +1817,14 @@ export declare function startHttpTransport(opts: HttpTransportOptions): Promise<
 ```ts
 import type { Clock } from "../core/clock.js";
 import { type Logger } from "../core/log.js";
+import type { RuntimeState } from "../core/runtime-state.js";
+import type { JournalAttempt } from "../core/journal-types.js";
+export type { JournalAttempt, FoldedOutcome } from "../core/journal-types.js";
 import type { Settings } from "../core/settings.js";
-import { type IntentRecord, type OutcomeRecord, type IntentSource, type OutcomeResult, type JournalRecord } from "./journal/records.js";
+import { type IntentRecord, type OutcomeRecord, type JournalRecord } from "./journal/records.js";
 export { type IntentRecord, type OutcomeRecord, type HeaderRecord, type IntentSource, type OutcomeResult, type JournalRecord, JOURNAL_VERSION, TITLE_EXCERPT_MAX, titleExcerpt, } from "./journal/records.js";
 export declare const DEFAULT_JOURNAL_MAX_BYTES = 5242880;
 export declare const DUPLICATE_WINDOW_MS = 600000;
-export type FoldedOutcome = OutcomeResult | "unknown";
-export interface JournalAttempt {
-    attempt_id: string;
-    ts: string;
-    tool: string;
-    profile: string;
-    open_id: string;
-    plan_id: string;
-    payload_digest: string;
-    title_excerpt: string;
-    source: IntentSource;
-    mode: string;
-    outcome: FoldedOutcome;
-    outcome_ts?: string;
-    publish_id?: string;
-    error_code?: string;
-    fail_reason?: string;
-    chunk?: number;
-}
 export interface JournalOptions {
     path?: string;
     maxBytes?: number;
@@ -1816,7 +1844,7 @@ export declare function readMerged(opts?: JournalOptions & {
     records: JournalRecord[];
     skippedLines: number;
 }>;
-export declare function foldedAttemptsCached(opts?: JournalOptions): Promise<readonly JournalAttempt[]>;
+export declare function foldedAttemptsCached({ folded }: RuntimeState, opts?: JournalOptions): Promise<readonly JournalAttempt[]>;
 export declare function foldAttempts(records: readonly JournalRecord[]): JournalAttempt[];
 export declare function appendIntent(rec: IntentRecord, opts?: JournalOptions): Promise<{
     ok: boolean;
@@ -1837,10 +1865,10 @@ export declare function checkDuplicate(payloadDigest: string, profile: string, c
 [`src/mcp/journal/records.ts`](../../src/mcp/journal/records.ts)
 
 ```ts
+import { type IntentSource, type OutcomeResult } from "../../core/journal-types.js";
 export declare const JOURNAL_VERSION = 1;
 export declare const TITLE_EXCERPT_MAX = 48;
-export type IntentSource = "FILE_UPLOAD" | "PULL_FROM_URL";
-export type OutcomeResult = "ok" | "error" | "upload_failed" | "send_ambiguous";
+export type { IntentSource, OutcomeResult } from "../../core/journal-types.js";
 export interface IntentRecord {
     v: 1;
     type: "intent";
@@ -1881,7 +1909,6 @@ interface ParsedLines {
     skipped: number;
 }
 export declare function parseLines(text: string): ParsedLines;
-export {};
 ```
 
 ## src-mcp-lifecycle

@@ -19,6 +19,7 @@
  *    tell "nothing happened" from "I could not read what happened".
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import fsp, {
@@ -985,14 +986,33 @@ test('durability: a directory that cannot be synced logs at debug and never fail
 
 // folded-attempts cache -------------------------------------------------
 
+test('folded cache: two runtimes read independent snapshots of the same journal', async () => {
+  const { path, cleanup } = await sandbox();
+  try {
+    await appendIntent(intent({ attempt_id: 'A' }), { path });
+    const first = new RuntimeState();
+    const second = new RuntimeState();
+    const a = await foldedAttemptsCached(first, { path });
+    const b = await foldedAttemptsCached(second, { path });
+    assert.deepEqual(a, b);
+    assert.notEqual(a, b);
+    assert.notEqual(a[0], b[0]);
+    assert.equal(await foldedAttemptsCached(first, { path }), a);
+    assert.equal(await foldedAttemptsCached(second, { path }), b);
+  } finally {
+    await cleanup();
+  }
+});
+
 test('folded cache: an unchanged journal is answered without being read again', async () => {
+  const state = new RuntimeState();
   const { dir, path, cleanup } = await sandbox();
   await appendIntent(intent({ attempt_id: 'A' }), { path });
   // Two attempts, so an in-place `.reverse()` would actually have to write.
   await appendIntent(intent({ attempt_id: 'B' }), { path });
   const spy = spyDirectoryOpens(dir, path);
   try {
-    const first = await foldedAttemptsCached({ path });
+    const first = await foldedAttemptsCached(state, { path });
     assert.deepEqual(
       first.map((attempt) => [attempt.attempt_id, attempt.outcome]),
       [
@@ -1003,7 +1023,7 @@ test('folded cache: an unchanged journal is answered without being read again', 
     const readsAfterFirst = spy.fileOpens();
     assert.ok(readsAfterFirst > 0, 'the first call reads the journal');
 
-    const second = await foldedAttemptsCached({ path });
+    const second = await foldedAttemptsCached(state, { path });
     assert.equal(second, first, 'the very same folded array is reused');
     // Shared between callers, so frozen: one caller's in-place `.reverse()`
     // must not reorder every other caller's view.
@@ -1013,7 +1033,7 @@ test('folded cache: an unchanged journal is answered without being read again', 
       (first as JournalAttempt[]).push(first[0] as JournalAttempt);
     }, TypeError);
     assert.deepEqual(
-      (await foldedAttemptsCached({ path })).map((attempt) => attempt.attempt_id),
+      (await foldedAttemptsCached(state, { path })).map((attempt) => attempt.attempt_id),
       ['A', 'B'],
     );
     assert.equal(spy.fileOpens(), readsAfterFirst, 'no generation is opened again');
@@ -1024,14 +1044,15 @@ test('folded cache: an unchanged journal is answered without being read again', 
 });
 
 test('folded cache: an append invalidates the cached attempts', async () => {
+  const state = new RuntimeState();
   const { path, cleanup } = await sandbox();
   try {
     await appendIntent(intent({ attempt_id: 'A' }), { path });
-    const before = await foldedAttemptsCached({ path });
+    const before = await foldedAttemptsCached(state, { path });
     assert.equal(before[0]?.outcome, 'unknown');
 
     await appendOutcome(outcome({ attempt_id: 'A', result: 'ok' }), { path });
-    const after = await foldedAttemptsCached({ path });
+    const after = await foldedAttemptsCached(state, { path });
     assert.notEqual(after, before);
     assert.equal(after[0]?.outcome, 'ok');
   } finally {
@@ -1040,10 +1061,11 @@ test('folded cache: an append invalidates the cached attempts', async () => {
 });
 
 test('folded cache: a rotation invalidates the cached attempts', async () => {
+  const state = new RuntimeState();
   const { path, cleanup } = await sandbox();
   try {
     await appendIntent(intent({ attempt_id: 'A' }), { path });
-    const before = await foldedAttemptsCached({ path });
+    const before = await foldedAttemptsCached(state, { path });
     assert.deepEqual(
       before.map((attempt) => attempt.attempt_id),
       ['A'],
@@ -1051,7 +1073,7 @@ test('folded cache: a rotation invalidates the cached attempts', async () => {
 
     await appendIntent(intent({ attempt_id: 'B' }), { path, maxBytes: 10 });
     assert.ok(existsSync(`${path}.1`), 'rotated');
-    const after = await foldedAttemptsCached({ path });
+    const after = await foldedAttemptsCached(state, { path });
     assert.deepEqual(
       after.map((attempt) => attempt.attempt_id),
       ['A', 'B'],
@@ -1062,17 +1084,22 @@ test('folded cache: a rotation invalidates the cached attempts', async () => {
 });
 
 test('folded cache: absent generations are cached as empty, and their creation is seen', async () => {
+  const state = new RuntimeState();
   const { dir, path, cleanup } = await sandbox();
   const spy = spyDirectoryOpens(dir, path);
   try {
-    const empty = await foldedAttemptsCached({ path });
+    const empty = await foldedAttemptsCached(state, { path });
     assert.deepEqual(empty, []);
     const reads = spy.fileOpens();
-    assert.equal(await foldedAttemptsCached({ path }), empty, 'cached while absent');
+    assert.equal(
+      await foldedAttemptsCached(state, { path }),
+      empty,
+      'cached while absent',
+    );
     assert.equal(spy.fileOpens(), reads);
 
     await appendIntent(intent({ attempt_id: 'A' }), { path });
-    const created = await foldedAttemptsCached({ path });
+    const created = await foldedAttemptsCached(state, { path });
     assert.deepEqual(
       created.map((attempt) => attempt.attempt_id),
       ['A'],
@@ -1084,18 +1111,19 @@ test('folded cache: absent generations are cached as empty, and their creation i
 });
 
 test('folded cache: resolves the same path as the other readers, cached per path', async () => {
+  const state = new RuntimeState();
   const one = await sandbox();
   const two = await sandbox();
   try {
     await appendIntent(intent({ attempt_id: 'ONE' }), { path: one.path });
     await appendIntent(intent({ attempt_id: 'TWO' }), { path: two.path });
     const [a, b] = await Promise.all([
-      foldedAttemptsCached({ path: one.path }),
-      foldedAttemptsCached({ path: two.path }),
+      foldedAttemptsCached(state, { path: one.path }),
+      foldedAttemptsCached(state, { path: two.path }),
     ]);
     assert.equal(a[0]?.attempt_id, 'ONE');
     assert.equal(b[0]?.attempt_id, 'TWO');
-    assert.equal(await foldedAttemptsCached({ path: one.path }), a);
+    assert.equal(await foldedAttemptsCached(state, { path: one.path }), a);
   } finally {
     await one.cleanup();
     await two.cleanup();

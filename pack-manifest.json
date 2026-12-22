@@ -77,6 +77,8 @@
     "build/src/core/http/retry.js",
     "build/src/core/http/transport.d.ts",
     "build/src/core/http/transport.js",
+    "build/src/core/journal-types.d.ts",
+    "build/src/core/journal-types.js",
     "build/src/core/json.d.ts",
     "build/src/core/json.js",
     "build/src/core/log.d.ts",

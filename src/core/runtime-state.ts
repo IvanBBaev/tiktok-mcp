@@ -1,3 +1,5 @@
+import type { FoldedEntry } from './journal-types.js';
+
 /** Resolved preview fields shown in the consent dialog. */
 export interface ConsentDetails {
   sources: readonly string[];
@@ -56,5 +58,7 @@ export class RuntimeState {
   readonly buckets = new Map<string, BucketState>();
   /** Insertion order breaks ties when evicting plans of the same age. */
   readonly plans = new Map<string, PlanRecord>();
+  /** Completion cache keyed by resolved journal path. */
+  readonly folded = new Map<string, FoldedEntry>();
   readonly itemPlans = new Map<string, BatchPlan>();
 }

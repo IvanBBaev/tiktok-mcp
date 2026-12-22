@@ -1,3 +1,8 @@
+import {
+  isOutcomeResult,
+  type IntentSource,
+  type OutcomeResult,
+} from '../../core/journal-types.js';
 import { redactText } from '../../core/redact.js';
 
 /** The public record-shape version. Additive-only once the read tool ships. */
@@ -8,11 +13,7 @@ export const TITLE_EXCERPT_MAX = 48;
 
 // records ---------------------------------------------------------------
 
-/** Where the media came from — mirrors the publish tool's `source` argument. */
-export type IntentSource = 'FILE_UPLOAD' | 'PULL_FROM_URL';
-
-/** Persisted outcomes. `"unknown"` is deliberately absent — it is derived. */
-export type OutcomeResult = 'ok' | 'error' | 'upload_failed' | 'send_ambiguous';
+export type { IntentSource, OutcomeResult } from '../../core/journal-types.js';
 
 export interface IntentRecord {
   v: 1;
@@ -169,27 +170,20 @@ function asIntent(source: Record<string, unknown>): IntentRecord | undefined {
   };
 }
 
-const OUTCOME_RESULTS: ReadonlySet<string> = new Set([
-  'ok',
-  'error',
-  'upload_failed',
-  'send_ambiguous',
-]);
-
 function asOutcome(source: Record<string, unknown>): OutcomeRecord | undefined {
   const attemptId = stringField(source, 'attempt_id');
   const ts = stringField(source, 'ts');
   const result = stringField(source, 'result');
   if (attemptId === undefined || ts === undefined || result === undefined)
     return undefined;
-  if (!OUTCOME_RESULTS.has(result)) return undefined;
+  if (!isOutcomeResult(result)) return undefined;
 
   const out: OutcomeRecord = {
     v: JOURNAL_VERSION,
     type: 'outcome',
     attempt_id: attemptId,
     ts,
-    result: result as OutcomeResult,
+    result,
   };
   const publishId = stringField(source, 'publish_id');
   if (publishId !== undefined) out.publish_id = publishId;

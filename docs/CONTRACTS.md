@@ -468,6 +468,9 @@ still agree with each other.
 
 [`src/mcp/journal.ts`](api-report/README.md#src-mcp-journal)
 
+Completion requests share folded attempts only within one runtime and
+journal path. A change to either journal generation invalidates that entry.
+
 Record the intent durably before dispatch. Preserve uncertain outcomes for reconciliation instead of interpreting them as safe retries.
 
 ## mcp/schedule.ts

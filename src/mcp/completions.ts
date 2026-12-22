@@ -37,6 +37,7 @@
 
 import { canonicalProfileName } from '../core/config.js';
 import type { Logger } from '../core/log.js';
+import type { RuntimeState } from '../core/runtime-state.js';
 import type { Settings } from '../core/settings.js';
 import { foldedAttemptsCached, journalOptionsFor } from './journal.js';
 
@@ -66,6 +67,7 @@ export type CompletionSource =
  * import the server that imports it.
  */
 export interface CompletionRuntime {
+  readonly state: RuntimeState;
   readonly settings: Settings;
   readonly log: Logger;
   profiles(): Promise<readonly { readonly name: string }[]>;
@@ -159,6 +161,7 @@ async function publishIds(
   account: string | undefined,
 ): Promise<readonly string[]> {
   const attempts = await foldedAttemptsCached(
+    runtime.state,
     journalOptionsFor(runtime.settings, runtime.log),
   );
   const locked = runtime.settings.lockProfile;

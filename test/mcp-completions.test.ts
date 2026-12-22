@@ -18,6 +18,7 @@
  * - `completionSourceProblem` names an empty or a repeating vocabulary.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -53,6 +54,7 @@ function runtimeOf(
 ): CompletionRuntime {
   const names = opts.profiles ?? ['DEFAULT', 'WORK', 'DEMO'];
   return {
+    state: new RuntimeState(),
     settings: opts.settings ?? settings(),
     log: silentLogger,
     profiles: () => Promise.resolve(names.map((name) => ({ name }))),
