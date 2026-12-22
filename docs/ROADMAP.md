@@ -989,7 +989,7 @@ Deps REL-R3 · Status blocked: owner (client accounts and machines) · Est 2 h
   matrix.
 
 #### QA-R4a — Synchronize the no-browser test with login output
-Deps — · Status todo · Est 0.5 h
+Deps — · Status done 2026-12-22 · Est 0.5 h
 
 - **Scope:** replace event-loop polling with a callback on URL output and
   keep the fetch stub scoped to the login test.
