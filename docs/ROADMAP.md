@@ -807,7 +807,7 @@ Deps LGL-R1 · Status done 2026-12-22 · Est 1 h
   and CHANGELOG.md.
 
 #### LGL-R2b — Inventory local data files in doctor
-Deps LGL-R1 · Status todo · Est 1 h
+Deps LGL-R1 · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** report file names and byte counts for the active env file,
   schema backups, schedule and both generations of journal and webhook data.
