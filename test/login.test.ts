@@ -293,21 +293,6 @@ function settingsOf(env: NodeJS.ProcessEnv): Settings {
 }
 
 /**
- * Let the event loop turn until the consent URL has been printed.
- *
- * Not a sleep: `setImmediate` yields a macrotask so the awaited file reads in
- * `resolveContext` can land. A test that needs *time* to pass uses
- * `clock.advance` (determinism rule 1) — nothing here does.
- */
-async function untilAuthorized(h: Harness): Promise<string> {
-  for (let turn = 0; turn < 500; turn += 1) {
-    if (/https:\/\/\S+/.test(h.err())) return h.state();
-    await new Promise<void>((resolve) => setImmediate(resolve));
-  }
-  assert.fail('the authorize URL was never printed');
-}
-
-/**
  * Run a login that is completed by the browser seam: as soon as the CLI opens
  * the consent URL, the callback the browser would have made is delivered.
  */
@@ -686,11 +671,25 @@ test('--no-browser prints the URL and opens nothing', async () => {
     const h = harness(f, { argv: ['--no-browser'], listen: listener.listen });
     const stub = scriptFetch([tokenResponse(), ttEnvelope({ user: {} })]);
 
-    const running = withFetch(stub, async () => await runLogin(h.deps));
-    const state = await untilAuthorized(h);
-    listener.handler()({ method: 'GET', url: `/callback/?code=c&state=${state}` });
-
-    assert.equal(await running, EXIT_OK);
+    // The listener is armed before the URL is printed. Respond to that event
+    // directly so slow file reads cannot leave a stub installed for the next test.
+    const code = await withFetch(
+      stub,
+      async () =>
+        await runLogin({
+          ...h.deps,
+          stderr: (chunk) => {
+            h.deps.stderr?.(chunk);
+            if (chunk.includes('https://')) {
+              listener.handler()({
+                method: 'GET',
+                url: `/callback/?code=c&state=${h.state()}`,
+              });
+            }
+          },
+        }),
+    );
+    assert.equal(code, EXIT_OK);
     assert.equal(h.opened.length, 0);
     assert.match(h.err(), /Open this URL to authorize/);
   } finally {
