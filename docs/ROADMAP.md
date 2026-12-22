@@ -668,6 +668,10 @@ Deps — · Status todo · Est 3 h
 
 - **Scope:** wire the server, `run-queue` and `doctor` from one composition
   module.
+- **Owns:** `src/runtime.ts` and `test/runtime.test.ts`.
+- **Shared:** `src/index.ts`, `src/cli/{doctor,run-queue,index}.ts`,
+  `docs/{ARCHITECTURE,CONTRACTS}.md`, `docs/api-report/README.md` and
+  `pack-manifest.json`.
 
 #### ARC-R6 — Enforce the tools/ and cli/ boundaries in ESLint
 Deps — · Status todo · Est 2 h
