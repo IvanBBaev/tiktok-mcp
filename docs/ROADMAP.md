@@ -784,6 +784,11 @@ Deps ARC-R9b · Status done 2026-12-22 · Est 1 h
 Deps ARC-R1 · Status todo · Est 5 h
 
 - **Scope:** split both files along their existing sections.
+  ARC-R9a through ARC-R9i cover the earlier splits. Finish the 900-line
+  limit by isolating the shared video source and the stdio transport.
+- **Owns:** src/tools/video-source.ts and src/mcp/stdio.ts.
+- **Shared:** src/tools/publish-write.ts, src/mcp/server.ts,
+  docs/api-report/README.md and pack-manifest.json.
 
 #### ARC-R10 — Own mutable runtime state in a RuntimeState object
 Deps ARC-R5 · Status todo · Est 6 h
