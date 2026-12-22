@@ -25,6 +25,7 @@ import {
   parseVideoUrl,
   VIDEO_URL_MAX_CHARS,
 } from '../src/api/embed.js';
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { isTikTokError } from '../src/core/errors.js';
 import { assertAllowedUrl, ttRequest } from '../src/core/http.js';
 import { createLogger } from '../src/core/log.js';
@@ -88,7 +89,7 @@ function apiCtx(env: Record<string, string> = {}): ApiContext {
 }
 
 function toolCtx(): ToolCtx {
-  return { api: apiCtx(), log: NOOP_LOGGER };
+  return { state: new RuntimeState(), api: apiCtx(), log: NOOP_LOGGER };
 }
 
 function assertCode(error: unknown, code: string): true {

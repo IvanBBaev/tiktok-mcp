@@ -34,6 +34,7 @@
  * `mockClock` backoff that nothing advances, and the test would simply hang.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import {
@@ -443,7 +444,11 @@ async function withCtx<T>(
       clock,
       refresh,
     });
-    return await fn({ api, log: NOOP_LOGGER }, sandbox.dir, clock);
+    return await fn(
+      { state: new RuntimeState(), api, log: NOOP_LOGGER },
+      sandbox.dir,
+      clock,
+    );
   } finally {
     resetPlanStore();
     resetRateBuckets();
@@ -1825,6 +1830,30 @@ test('a dispatch that fails still releases its payload for the next apply', asyn
 
       const again = await run(ctx, previewArgs({ plan_id: second.plan_id }));
       assert.equal(appliedOf(again).publish_id, 'v_pub_url~test.123');
+    },
+  );
+});
+
+test('a publish hold is shared across calls in one runtime and isolated from another', async () => {
+  await withGatedInit(
+    (n) => initResponse(`v_pub_url~call.${String(n)}`),
+    async (ctx, _stub, sent, release) => {
+      const other = { ...ctx, state: new RuntimeState() };
+      const first = previewOf(await run(ctx, previewArgs()));
+      const second = previewOf(await run(other, previewArgs()));
+      const third = previewOf(await run(ctx, previewArgs()));
+      const pending = run(ctx, previewArgs({ plan_id: first.plan_id }));
+      await sent;
+      try {
+        const independent = await run(other, previewArgs({ plan_id: second.plan_id }));
+        assert.equal(appliedOf(independent).publish_id, 'v_pub_url~call.1');
+        assert.equal(other.state.inFlight.size, 0);
+        assertInFlight(await run({ ...ctx }, previewArgs({ plan_id: third.plan_id })));
+      } finally {
+        release();
+        await pending;
+      }
+      assert.equal(ctx.state.inFlight.size, 0);
     },
   );
 });

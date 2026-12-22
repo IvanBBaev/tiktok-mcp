@@ -28,6 +28,7 @@
  * park on a `mockClock` backoff that nothing advances.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -293,7 +294,11 @@ async function withCtx<T>(
       clock,
       refresh: () => Promise.resolve('test-access-token-DEFAULT'),
     });
-    return await fn({ api, log: NOOP_LOGGER }, { dir: sandbox.dir, media }, clock);
+    return await fn(
+      { state: new RuntimeState(), api, log: NOOP_LOGGER },
+      { dir: sandbox.dir, media },
+      clock,
+    );
   } finally {
     resetPlanStore();
     resetRateBuckets();

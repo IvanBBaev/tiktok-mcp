@@ -220,7 +220,7 @@ export async function dispatchWrite(
   try {
     return await dispatchRegistered(ctx, opts);
   } finally {
-    releaseInFlight(inFlightKey(ctx.api.profile, opts.digest));
+    releaseInFlight(ctx, inFlightKey(ctx.api.profile, opts.digest));
   }
 }
 

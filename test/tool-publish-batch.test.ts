@@ -451,6 +451,7 @@ test('the handler needs ctx.call', async () => {
     const api = await h.runtime.createContext('DEFAULT');
     await assert.rejects(
       publishBatchTool.handler(publishBatchTool.input.parse({ items: TWO_PROFILES }), {
+        state: h.runtime.state,
         api,
         log: NOOP_LOGGER,
       }),

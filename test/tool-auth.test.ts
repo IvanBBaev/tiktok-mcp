@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { createApiContext, type ApiContext } from '../src/api/context.js';
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
@@ -72,7 +73,7 @@ function apiCtx(envFilePath: string, profile = 'DEFAULT'): ApiContext {
 }
 
 function toolCtx(api: ApiContext): ToolCtx {
-  return { api, log: NOOP_LOGGER };
+  return { state: new RuntimeState(), api, log: NOOP_LOGGER };
 }
 
 /** Run the handler against a sandboxed credential file and clean up after it. */

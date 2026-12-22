@@ -14,6 +14,7 @@ import test from 'node:test';
 
 import { createApiContext, type ApiContext } from '../src/api/context.js';
 import type { Video } from '../src/api/video.js';
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { TikTokError } from '../src/core/errors.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
@@ -56,7 +57,7 @@ function apiCtx(overrides: Record<string, string> = {}): ApiContext {
 }
 
 function toolCtx(overrides: Record<string, string> = {}): ToolCtx {
-  return { api: apiCtx(overrides), log: NOOP_LOGGER };
+  return { state: new RuntimeState(), api: apiCtx(overrides), log: NOOP_LOGGER };
 }
 
 /** Epoch seconds of an ISO-8601 instant. */

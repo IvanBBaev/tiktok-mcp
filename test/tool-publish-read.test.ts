@@ -36,6 +36,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { createApiContext, type ApiContext } from '../src/api/context.js';
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
@@ -197,7 +198,7 @@ function harness(env: Record<string, string> = {}): Harness {
     clock,
     refresh: () => Promise.resolve('test-access-token-DEFAULT'),
   });
-  return { ctx: { api, log: NOOP_LOGGER }, clock };
+  return { ctx: { state: new RuntimeState(), api, log: NOOP_LOGGER }, clock };
 }
 
 async function withCtx<T>(

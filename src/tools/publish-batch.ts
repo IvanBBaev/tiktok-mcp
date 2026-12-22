@@ -230,10 +230,8 @@ function consentItems(items: readonly ResolvedItem[], plan: BatchPlan): ConsentI
 
 function batchContext(ctx: ToolCtx) {
   const { call } = ctx;
-  if (call === undefined || ctx.state === undefined) {
-    throw new Error(
-      `${TOOL_NAME} needs ToolCtx.call and runtime state — run it through callTool`,
-    );
+  if (call === undefined) {
+    throw new Error(`${TOOL_NAME} needs ToolCtx.call — run it through callTool`);
   }
   return { call, itemPlans: ctx.state.itemPlans };
 }

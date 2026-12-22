@@ -4,6 +4,7 @@
  * beside a real env file in an `fsSandbox()`.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
@@ -32,7 +33,7 @@ function toolCtx(env: Record<string, string>): ToolCtx {
     clock: mockClock(),
     refresh: () => Promise.resolve('test-access-token-DEFAULT'),
   });
-  return { api, log: NOOP_LOGGER };
+  return { state: new RuntimeState(), api, log: NOOP_LOGGER };
 }
 
 function record(n: number, over: Partial<WebhookRecord> = {}): WebhookRecord {

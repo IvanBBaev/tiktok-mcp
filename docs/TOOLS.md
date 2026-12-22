@@ -274,7 +274,7 @@ surface. The presence of `plan_id` alone selects the step:
    `details.differing_fields` lists changed fields without their values.
    Batches report `items`, file identity changes report `file_path`, and an
    account or tool mismatch returns an empty list without comparing payloads.
-6. **Duplicate guard** (§ 2.6.5) — the journal check and the in-process
+6. **Duplicate guard** (§ 2.6.5) — the journal check and the per-runtime
    in-flight check — unless `force: true`. A `possible_duplicate` rejection
    happens **before** consumption, so the same `plan_id` may be re-applied with
    `force` within its TTL after the user verifies.
@@ -347,9 +347,9 @@ attempt's profile.
 
 The journal alone cannot see an attempt that has not appended its intent yet:
 two applies of *different* plans for the same payload could both pass the
-journal check before either wrote one. So an in-process **in-flight guard**
+journal check before either wrote one. So a per-runtime **in-flight guard**
 also refuses an unforced apply whose (profile, payload digest) is currently
-being dispatched by another call in the same process — `possible_duplicate`
+being dispatched by another call in the same runtime — `possible_duplicate`
 with `details.in_flight: true`, not retryable. The message tells the caller to
 wait for that attempt to finish, check `tiktok_list_publish_journal` and
 `tiktok_get_publish_status`, and only if no post was created re-preview and

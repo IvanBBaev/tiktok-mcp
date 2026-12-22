@@ -17,6 +17,7 @@
  * env file is all the isolation this needs.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
@@ -51,7 +52,7 @@ function toolCtx(envFilePath: string): ToolCtx {
     clock: mockClock(),
     refresh: () => Promise.resolve('test-access-token-DEFAULT'),
   });
-  return { api, log: NOOP_LOGGER };
+  return { state: new RuntimeState(), api, log: NOOP_LOGGER };
 }
 
 interface Journalled {

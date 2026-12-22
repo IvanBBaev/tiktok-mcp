@@ -40,6 +40,7 @@ import test from 'node:test';
 
 import { createApiContext, type ApiContext } from '../src/api/context.js';
 import { PRIVACY_LEVELS, PUBLISH_STATUSES } from '../src/api/publish.js';
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
@@ -430,7 +431,7 @@ function readCtx(env: Record<string, string> = {}): ToolCtx {
     clock: mockClock(),
     refresh: () => Promise.resolve('test-access-token-DEFAULT'),
   });
-  return { api, log: NOOP_LOGGER };
+  return { state: new RuntimeState(), api, log: NOOP_LOGGER };
 }
 
 /**
@@ -469,7 +470,7 @@ async function withWriteCtx<T>(fn: (ctx: ToolCtx) => Promise<T>): Promise<T> {
       clock: mockClock(),
       refresh: () => Promise.resolve('test-access-token-DEFAULT'),
     });
-    return await fn({ api, log: NOOP_LOGGER });
+    return await fn({ state: new RuntimeState(), api, log: NOOP_LOGGER });
   } finally {
     resetPlanStore();
     resetRateBuckets();

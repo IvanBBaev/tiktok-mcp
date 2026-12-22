@@ -148,7 +148,7 @@ async function withHarness<T>(
         dir: sandbox.dir,
         clock,
         settings,
-        ctx: { api: apiFor('DEFAULT'), log: NOOP_LOGGER },
+        ctx: { state: runtime.state, api: apiFor('DEFAULT'), log: NOOP_LOGGER },
         runtime,
         schedule: { envFile, logger: NOOP_LOGGER },
         inits: () => inits,

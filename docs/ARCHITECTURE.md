@@ -231,7 +231,7 @@ public oEmbed reads and upload requests pass through the egress checks in
   `callTool` sets to a recursive `callTool` sharing the request's signal — so
   each item gets its own account resolution, scope check and envelope. The
   preview mints one plan over the item list and keeps the item plans behind it
-  in a bounded in-process map; the apply consumes the batch plan and applies
+  in a bounded per-runtime map; the apply consumes the batch plan and applies
   each item with its own plan.
 
 ## 4. Tool definition pattern (`src/mcp/define.ts`)
@@ -740,9 +740,9 @@ last **10 minutes** trips `possible_duplicate` unless `force: true`. `error` and
 the retry. Unresolved intents also surface as a server-authored warning in plan
 previews (warn, never hard-block — a local file cannot prove upstream state).
 
-Beside the journal scan, an in-process **in-flight guard** keyed by (profile,
+Beside the journal scan, a per-runtime **in-flight guard** keyed by (profile,
 payload digest) refuses an unforced apply while another call in the same
-process is dispatching that payload (`possible_duplicate`,
+server runtime is dispatching that payload (`possible_duplicate`,
 `details.in_flight: true`). It closes the window in which two applies of
 different plans for one payload both pass the journal check before either has
 appended its intent. The entry is registered **before** the journal read, not

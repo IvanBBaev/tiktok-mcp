@@ -106,7 +106,7 @@ export function mintPlan(
 }
 
 /**
- * Payloads with a dispatch in progress in this process, keyed by profile and
+ * Payloads with a dispatch in progress in this runtime, keyed by profile and
  * digest, with how many dispatches hold each.
  *
  * The journal guard cannot see these: two applies of *different* plans for the
@@ -115,14 +115,13 @@ export function mintPlan(
  * callers go straight from {@link runPlanGuards} into
  * {@link dispatchWrite}, which releases the entry once it settles.
  */
-const inFlight = new Map<string, number>();
-
 export function inFlightKey(profile: string, digest: string): string {
   return `${profile}\u0000${digest}`;
 }
 
 /** Only reached for a key {@link runPlanGuards} registered, so it is present. */
-export function releaseInFlight(key: string): void {
+export function releaseInFlight(ctx: ToolCtx, key: string): void {
+  const { inFlight } = ctx.state;
   const held = inFlight.get(key) as number;
   if (held === 1) inFlight.delete(key);
   else inFlight.set(key, held - 1);
@@ -259,6 +258,7 @@ export async function runPlanGuards(
     if (!verdict.ok) return planRefused(ctx, verdict.reason, verdict.differingFields);
   }
 
+  const { inFlight } = ctx.state;
   const key = inFlightKey(api.profile, expectation.digest);
   if (!force && inFlight.has(key)) return failed(inFlightDuplicateError(api.profile));
   // Registered before the journal read, not after it: a dispatch for the same
@@ -268,12 +268,12 @@ export async function runPlanGuards(
   // same payload must not race. Every refusal below hands the entry back.
   inFlight.set(key, (inFlight.get(key) ?? 0) + 1);
   const refused = (result: ToolResult<never>): ToolResult<never> => {
-    releaseInFlight(key);
+    releaseInFlight(ctx, key);
     return result;
   };
 
   // A throw past this point must hand the entry back too, or the payload stays
-  // "in flight" for the life of the process.
+  // "in flight" for the life of the runtime.
   try {
     if (!force) {
       // Per profile: the same video on two accounts is two posts, not one twice.
@@ -306,7 +306,7 @@ export async function runPlanGuards(
     takePublishToken(api.profile, api.clock, rates);
     return undefined;
   } catch (error) {
-    releaseInFlight(key);
+    releaseInFlight(ctx, key);
     throw error;
   }
 }

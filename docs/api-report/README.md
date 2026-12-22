@@ -1429,6 +1429,7 @@ export interface BatchPlan {
     details: readonly ConsentDetails[];
 }
 export declare class RuntimeState {
+    readonly inFlight: Map<string, number>;
     readonly itemPlans: Map<string, BatchPlan>;
 }
 ```
@@ -1641,7 +1642,7 @@ import type { ConsentAsk } from "./consent.js";
 import type { ToolResult } from "./result.js";
 export type PackageName = ToolPackage;
 export interface ToolCtx {
-    readonly state?: RuntimeState;
+    readonly state: RuntimeState;
     api: ApiContext;
     log: Logger;
     signal?: AbortSignal;
@@ -2873,7 +2874,7 @@ export declare function mintPlan(ctx: ToolCtx, toolName: string, binding: string
     hint: Hint;
 };
 export declare function inFlightKey(profile: string, digest: string): string;
-export declare function releaseInFlight(key: string): void;
+export declare function releaseInFlight(ctx: ToolCtx, key: string): void;
 export declare function withConsentNote<T>(ctx: ToolCtx, planId: string | undefined, result: ToolResult<T>, publicPost?: boolean): ToolResult<T>;
 export declare function confirmWrite(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, request: ConsentRequest): Promise<ToolResult<never> | undefined>;
 export declare function runPlanGuards(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, force: boolean): Promise<ToolResult<never> | undefined>;

@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { createApiContext, type ApiContext } from '../src/api/context.js';
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
@@ -60,7 +61,7 @@ function toolCtx(envFilePath: string): ToolCtx {
     clock: mockClock(),
     refresh: () => Promise.resolve('test-access-token-DEFAULT'),
   });
-  return { api, log: NOOP_LOGGER };
+  return { state: new RuntimeState(), api, log: NOOP_LOGGER };
 }
 
 /** Run `fn` against a sandboxed credential file granting exactly `scopes`. */

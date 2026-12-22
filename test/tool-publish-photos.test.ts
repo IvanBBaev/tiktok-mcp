@@ -36,6 +36,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { createApiContext, type ApiContext } from '../src/api/context.js';
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import { consentMessage, type ConsentRequest } from '../src/mcp/consent.js';
@@ -288,7 +289,11 @@ async function withCtx<T>(
       clock,
       refresh: () => Promise.resolve('test-access-token-DEFAULT'),
     });
-    return await fn({ api, log: NOOP_LOGGER }, sandbox.dir, clock);
+    return await fn(
+      { state: new RuntimeState(), api, log: NOOP_LOGGER },
+      sandbox.dir,
+      clock,
+    );
   } finally {
     resetPlanStore();
     resetRateBuckets();

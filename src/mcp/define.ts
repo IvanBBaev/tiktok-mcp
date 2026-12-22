@@ -35,7 +35,7 @@ export type PackageName = ToolPackage;
 
 export interface ToolCtx {
   /** Runtime shared by all dispatched tool calls. */
-  readonly state?: RuntimeState;
+  readonly state: RuntimeState;
 
   /** Resolved api context for the profile this call runs against. */
   api: ApiContext;

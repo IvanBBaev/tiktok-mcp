@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createApiContext, type ApiContext } from '../src/api/context.js';
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
@@ -54,7 +55,7 @@ function apiCtx(overrides: Record<string, string> = {}): ApiContext {
 }
 
 function toolCtx(overrides: Record<string, string> = {}): ToolCtx {
-  return { api: apiCtx(overrides), log: NOOP_LOGGER };
+  return { state: new RuntimeState(), api: apiCtx(overrides), log: NOOP_LOGGER };
 }
 
 /** One upstream page. `cursor` is sent as TikTok sends it: a JSON number. */
