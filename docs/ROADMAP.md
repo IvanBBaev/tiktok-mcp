@@ -797,7 +797,7 @@ Deps — · Status blocked: frozen until PRD-R8 (round-3 scope freeze) · Est 2 
   non-goal. Feeds B2-SPIKE.
 
 #### LGL-R2a — Cancel pending publishes on authorization removal
-Deps LGL-R1 · Status todo · Est 1 h
+Deps LGL-R1 · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** the revocation cleanup part of LGL-R2. Cancel pending entries
   on CLI revoke and verified authorization removal. Preserve running jobs,
