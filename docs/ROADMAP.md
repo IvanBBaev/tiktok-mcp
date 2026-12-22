@@ -1002,6 +1002,15 @@ Deps LGL-R2d · Status done 2026-12-22 · Est 2 h
   test/cli/purge.test.ts, docs/{CONFIGURATION,api-report/README}.md,
   site/privacy.html, CHANGELOG.md and pack-manifest.json.
 
+#### LGL-R2f — Recognize and reclaim stale writer locks offline
+Deps LGL-R2e · Status todo · Est 1 h
+
+- **Scope:** report lock status in purge previews. Only full offline
+  cleanup may reclaim stale writer locks using the existing lock protocol.
+  Reject links, unrecognized contents and locks within their stale threshold.
+- **Shared:** src/cli/{purge,purge-files}.ts, test/cli/purge.test.ts,
+  docs/CONFIGURATION.md and docs/api-report/README.md.
+
 #### LGL-R2 — Complete the data-deletion story
 Deps LGL-R1 · Status todo · Est 4 h
 
