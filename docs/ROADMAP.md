@@ -819,6 +819,16 @@ Deps ARC-R10b · Status done 2026-12-22 · Est 1 h
   src/tools/publish*.ts, test/{plan,runtime,hint-guard,schedule,tool-publish*}.test.ts,
   docs/ARCHITECTURE.md and docs/api-report/README.md.
 
+#### ARC-R10d — Bind preview approvals to one server runtime
+Deps ARC-R10c · Status todo · Est 1 h
+
+- **Scope:** move the plan store into RuntimeState, including scheduled
+  preview verification and batch dispatch. Remove the global test reset.
+- **Shared:** src/core/runtime-state.ts, src/mcp/plan-store.ts, src/cli/run-queue.ts,
+  src/tools/{publish-plan,publish-batch,schedule}.ts,
+  test/{plan-store,hint-guard,schedule,tool-publish*}.test.ts,
+  docs/{CONTRACTS,ARCHITECTURE,TOOLS}.md and docs/api-report/README.md.
+
 #### ARC-R10 — Own mutable runtime state in a RuntimeState object
 Deps ARC-R5 · Status todo · Est 6 h
 
