@@ -991,7 +991,7 @@ Deps LGL-R2c · Status done 2026-12-22 · Est 1 h
   and pack-manifest.json.
 
 #### LGL-R2e — Apply local data cleanup offline
-Deps LGL-R2d · Status todo · Est 2 h
+Deps LGL-R2d · Status done 2026-12-22 · Est 2 h
 
 - **Scope:** explicit --apply with --profile or --all for credential fields,
   schedules, journal and webhook logs. Validate all inputs before changes,
