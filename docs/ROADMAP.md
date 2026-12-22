@@ -516,7 +516,7 @@ Deps — · Status done 2026-10-30 · Est 0.5 h
 - **Acceptance:** see `product.md` § PRD-R1.
 
 #### PRD-R6 — Label the low-reach features experimental
-Deps PRD-R1 · Status todo · Est 2 h
+Deps PRD-R1 · Status done 2026-12-22 · Est 2 h
 
 - **Scope:** **Release-blocking.** Mark these features **Experimental** and
   exclude them from the compatibility policy:
