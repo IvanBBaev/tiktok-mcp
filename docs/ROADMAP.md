@@ -839,6 +839,16 @@ Deps ARC-R10a · Status done 2026-12-22 · Est 1 h
   test/{journal,mcp-completions}.test.ts, docs/CONTRACTS.md,
   docs/api-report/README.md and pack-manifest.json.
 
+#### ARC-R10f — Scope HTTP queues to one server runtime
+Deps ARC-R10a · Status todo · Est 1 h
+
+- **Scope:** share host slots across API contexts of a runtime and isolate
+  independent servers. Keep FIFO, abort handling and the OAuth bypass.
+- **Shared:** src/core/{runtime-state,http,http/index,http/transport}.ts,
+  src/api/{context,upload,embed}.ts, src/runtime.ts, test/{http,runtime,server,mcp-http}.test.ts,
+  test/harness/workers/ server fixtures, docs/{ARCHITECTURE,CONTRACTS}.md
+  and docs/api-report/README.md.
+
 #### ARC-R10 — Own mutable runtime state in a RuntimeState object
 Deps ARC-R5 · Status todo · Est 6 h
 
