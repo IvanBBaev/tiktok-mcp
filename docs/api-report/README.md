@@ -489,20 +489,122 @@ export declare function eventPublishId(event: WebhookEvent | Pick<WebhookEvent, 
 [`src/cli/doctor.ts`](../../src/cli/doctor.ts)
 
 ```ts
-import { type LookupFn } from "../runtime.js";
-import type { ServerRuntime } from "../mcp/server.js";
-import type { Clock } from "../core/clock.js";
-import { type EnvFileSnapshot, type ProfileCredentials } from "../core/config.js";
-import type { Logger } from "../core/log.js";
-import { type Settings } from "../core/settings.js";
-import { type ToolPackageSpec } from "../tools/index.js";
-import { type CliDeps, type CliIo } from "./index.js";
+import { type DoctorDeps, type Check } from "./doctor/shared.js";
+export type { Severity, Finding, DoctorDeps, DoctorContext, Check, } from "./doctor/shared.js";
+export { renderFinding, renderSummary, renderJsonReport, type Tally, type DoctorReportCheck, type DoctorReport, } from "./doctor/render.js";
+export declare const DOCTOR_CHECKS: readonly Check[];
+interface DoctorFlags {
+    profile?: string;
+    offline: boolean;
+    json: boolean;
+    help: boolean;
+}
+type ParseResult = {
+    readonly ok: true;
+    readonly flags: DoctorFlags;
+} | {
+    readonly ok: false;
+    readonly message: string;
+};
+export declare function doctorUsage(): string;
+export declare function parseDoctorArgs(argv: readonly string[]): ParseResult;
+export declare function resolveModulePath(url?: string): string;
+export declare function runDoctor(deps?: DoctorDeps): Promise<number>;
+```
+
+## src-cli-doctor-checks-configuration
+
+[`src/cli/doctor/checks/configuration.ts`](../../src/cli/doctor/checks/configuration.ts)
+
+```ts
+import { type Check } from "../shared.js";
+export declare const envFileCheck: Check;
+export declare const permissionsCheck: Check;
+export declare const schemaCheck: Check;
+export declare function schemaBackups(envFilePath: string): Promise<string[]>;
+export declare const settingsCheck: Check;
+export declare const envLockCheck: Check;
+```
+
+## src-cli-doctor-checks-identity
+
+[`src/cli/doctor/checks/identity.ts`](../../src/cli/doctor/checks/identity.ts)
+
+```ts
+import { type Check } from "../shared.js";
+export declare const credentialsCheck: Check;
+export declare const profilesCheck: Check;
+export declare const tokensCheck: Check;
+export declare const scopesCheck: Check;
+export declare const probeCheck: Check;
+```
+
+## src-cli-doctor-checks-runtime
+
+[`src/cli/doctor/checks/runtime.ts`](../../src/cli/doctor/checks/runtime.ts)
+
+```ts
+import { type Check } from "../shared.js";
+export declare const mediaRootCheck: Check;
+export declare const journalCheck: Check;
+export declare const localDataCheck: Check;
+export declare const transportCheck: Check;
+export declare const installCheck: Check;
+```
+
+## src-cli-doctor-render
+
+[`src/cli/doctor/render.ts`](../../src/cli/doctor/render.ts)
+
+```ts
+import { type Severity, type Finding, type Check } from "./shared.js";
+export declare function renderFinding(check: Check, found: Finding): string;
+export type Tally = Record<Severity, number>;
+export declare function renderSummary(tally: Tally): string;
+export interface DoctorReportCheck {
+    readonly id: string;
+    readonly title: string;
+    readonly findings: readonly Finding[];
+}
+export interface DoctorReport {
+    readonly schema: "tiktok-mcp-ai/doctor-report";
+    readonly version: 1;
+    readonly profile: string | null;
+    readonly offline: boolean;
+    readonly checks: readonly DoctorReportCheck[];
+    readonly tally: Tally;
+    readonly exit_code: number;
+}
+export declare function exitCodeFor(tally: Tally): number;
+export declare function doctorReport(profile: string | null, offline: boolean, checks: readonly DoctorReportCheck[], tally: Tally): DoctorReport;
+export declare function renderJsonReport(report: DoctorReport): string;
+```
+
+## src-cli-doctor-shared
+
+[`src/cli/doctor/shared.ts`](../../src/cli/doctor/shared.ts)
+
+```ts
+import type { LookupFn } from "../../runtime.js";
+import type { ServerRuntime } from "../../mcp/server.js";
+import type { Clock } from "../../core/clock.js";
+import type { EnvFileSnapshot, ProfileCredentials } from "../../core/config.js";
+import type { Logger } from "../../core/log.js";
+import type { Settings } from "../../core/settings.js";
+import type { ToolPackageSpec } from "../../tools/index.js";
+import { type CliDeps, type CliIo } from "../index.js";
 export type Severity = "ok" | "info" | "warn" | "fail";
 export interface Finding {
     readonly severity: Severity;
     readonly text: string;
     readonly remediation?: string;
 }
+export declare const ok: (text: string, remediation?: string) => Finding;
+export declare const info: (text: string, remediation?: string) => Finding;
+export declare const warn: (text: string, remediation?: string) => Finding;
+export declare const fail: (text: string, remediation?: string) => Finding;
+export declare function findingFromError(err: unknown): Finding;
+export declare function hasCode(err: unknown, code: string): boolean;
 export interface DoctorDeps extends CliDeps {
     lookup?: LookupFn;
 }
@@ -531,43 +633,15 @@ export interface Check {
     readonly title: string;
     run(ctx: DoctorContext): Promise<readonly Finding[]>;
 }
-export declare const DOCTOR_CHECKS: readonly Check[];
-interface DoctorFlags {
-    profile?: string;
-    offline: boolean;
-    json: boolean;
-    help: boolean;
-}
-type ParseResult = {
-    readonly ok: true;
-    readonly flags: DoctorFlags;
-} | {
-    readonly ok: false;
-    readonly message: string;
-};
-export declare function doctorUsage(): string;
-export declare function parseDoctorArgs(argv: readonly string[]): ParseResult;
-export declare function renderFinding(check: Check, found: Finding): string;
-export type Tally = Record<Severity, number>;
-export declare function renderSummary(tally: Tally): string;
-export interface DoctorReportCheck {
-    readonly id: string;
-    readonly title: string;
-    readonly findings: readonly Finding[];
-}
-export interface DoctorReport {
-    readonly schema: "tiktok-mcp-ai/doctor-report";
-    readonly version: 1;
-    readonly profile: string | null;
-    readonly offline: boolean;
-    readonly checks: readonly DoctorReportCheck[];
-    readonly tally: Tally;
-    readonly exit_code: number;
-}
-export declare function renderJsonReport(report: DoctorReport): string;
-export declare function resolveModulePath(url?: string): string;
-export declare function runDoctor(deps?: DoctorDeps): Promise<number>;
-export {};
+export declare const REFRESH_WARN_MS: number;
+export declare function unit(count: number, one: string, many: string): string;
+export declare function humanDuration(ms: number): string;
+export declare function relative(deltaMs: number): string;
+export declare function octal(mode: number): string;
+export declare function quote(path: string): string;
+export declare function describeError(error: unknown): string;
+export declare function profileReadFailure(ctx: DoctorContext, err: unknown): Finding;
+export declare function loginCommand(profile: string): string;
 ```
 
 ## src-cli-index
