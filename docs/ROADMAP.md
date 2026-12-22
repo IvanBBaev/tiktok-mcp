@@ -1113,7 +1113,7 @@ Deps QA-R4 · Status todo · Est 3 h
 - **Scope:** a nightly run with random seeds and the protocol-version matrix.
 
 #### QA-R6 — Measure assertion strength with a one-off mutation run on the money paths
-Deps — · Status todo · Est 4 h
+Deps — · Status done 2026-12-22 · Est 4 h
 
 - **Scope:** run Stryker once on `http.ts`, `upload.ts`, `plan-store.ts` and
   `oauth.ts`, and record the score.
