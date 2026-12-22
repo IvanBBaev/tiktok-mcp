@@ -535,7 +535,7 @@ Deps PRD-R1 · Status done 2026-12-22 · Est 2 h
 - **Acceptance:** see `product.md` § PRD-R6.
 
 #### DX-R3 — Make the consent-dialog state visible and apply the chosen default
-Deps — · Status todo · Est 3 h
+Deps — · Status blocked: DX-R10 (implementation complete 2026-12-22, live client verification pending) · Est 3 h
 
 - **Scope:** **Release-blocking.**
   - Add `consent_dialog: active|unavailable|off` to `get_auth_status`.
