@@ -764,7 +764,7 @@ Deps QA-R1 · Status todo · Est 2 h
 - **Scope:** fix the photo request body. Needs the P-13 evidence from QA-R1.
 
 #### PLT-R6 — Harden webhook event parsing against TikTok's documented shapes
-Deps SEC-R5 · Status todo · Est 2 h
+Deps SEC-R5 · Status done 2026-12-22 · Est 2 h
 
 - **Scope:** parse webhook events against TikTok's documented shapes, including
   the `no_longer_publicaly_available` spelling.
