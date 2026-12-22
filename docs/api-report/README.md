@@ -1666,6 +1666,27 @@ export declare function toolErrorFrom(error: unknown): ToolError;
 export declare function fileChangedError(): ToolError;
 ```
 
+## src-mcp-http-policy
+
+[`src/mcp/http-policy.ts`](../../src/mcp/http-policy.ts)
+
+```ts
+export interface OriginPolicy {
+    loopbackOnly: boolean;
+    port: number;
+    allowedHosts?: ReadonlySet<string>;
+}
+export declare function isLoopbackName(hostname: string): boolean;
+export declare function stripBrackets(host: string): string;
+export declare function canonicalHostHeader(value: string | undefined): string | undefined;
+export declare function dnsRebindingRejection(headers: {
+    host?: string | undefined;
+    origin?: string | undefined;
+}, policy: OriginPolicy): "Host" | "Origin" | undefined;
+export declare function sha256(value: string): Buffer;
+export declare function bearerAccepted(header: string | undefined, expected: Buffer): boolean;
+```
+
 ## src-mcp-http
 
 [`src/mcp/http.ts`](../../src/mcp/http.ts)
@@ -1676,17 +1697,8 @@ import type { Logger } from "../core/log.js";
 import { type Settings } from "../core/settings.js";
 import type { McpServerHandle } from "./server.js";
 import type { WebhookRoute } from "./webhook.js";
+export { type OriginPolicy, canonicalHostHeader, dnsRebindingRejection, } from "./http-policy.js";
 export declare const MCP_PATH = "/mcp";
-export interface OriginPolicy {
-    loopbackOnly: boolean;
-    port: number;
-    allowedHosts?: ReadonlySet<string>;
-}
-export declare function canonicalHostHeader(value: string | undefined): string | undefined;
-export declare function dnsRebindingRejection(headers: {
-    host?: string | undefined;
-    origin?: string | undefined;
-}, policy: OriginPolicy): "Host" | "Origin" | undefined;
 export interface HttpTransportOptions {
     settings: Settings;
     log: Logger;

@@ -99,6 +99,8 @@
     "build/src/mcp/define.js",
     "build/src/mcp/errors.d.ts",
     "build/src/mcp/errors.js",
+    "build/src/mcp/http-policy.d.ts",
+    "build/src/mcp/http-policy.js",
     "build/src/mcp/http.d.ts",
     "build/src/mcp/http.js",
     "build/src/mcp/journal.d.ts",
