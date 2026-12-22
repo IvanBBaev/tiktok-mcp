@@ -528,6 +528,10 @@ Deps PRD-R1 · Status todo · Est 2 h
 
   The label goes in TOOLS.md, the tool descriptions and CHANGELOG. No
   `TT_EXPERIMENTAL` setting: Q5 chose label only.
+- **Owns:** affected entries in `docs/TOOLS.md` and `test/manifest.test.ts` label checks.
+- **Shared:** compatibility section of `docs/SECURITY.md`, `CHANGELOG.md`,
+  descriptions in `src/tools/{embed,publish-batch,publish-photos,publish-write,resources,schedule,webhooks}.ts`,
+  regenerated `README.md` and `docs/tool-manifest.json`.
 - **Acceptance:** see `product.md` § PRD-R6.
 
 #### DX-R3 — Make the consent-dialog state visible and apply the chosen default
