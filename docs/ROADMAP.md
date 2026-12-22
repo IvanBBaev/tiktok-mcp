@@ -833,7 +833,8 @@ Deps PLT-R3 · Status todo · Est 1 h
   Consent UI and apply-mode audit text stay with LGL-R4.
 - **Shared:** src/{mcp,tools}/schedule.ts, test/schedule.test.ts,
   docs/{TOOLS,CONFIGURATION,CONTRACTS,api-report/README}.md,
-  docs/tool-manifest.json and CHANGELOG.md.
+  docs/tool-manifest.json, src/tools/publish-batch.ts,
+  test/tool-publish-batch.test.ts and CHANGELOG.md.
 
 #### LGL-R4 — Tighten consent on the unattended and multi-post write paths
 Deps PLT-R3, DX-R3 · Status todo · Est 5 h
