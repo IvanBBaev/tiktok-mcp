@@ -18,6 +18,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { syncCoverage } from './cc-coverage.js';
+import { syncContracts } from './contracts-sync.js';
 import { syncDoctorDoc } from './doctor-doc-sync.js';
 import { syncEnvExample } from './gen-env-example.js';
 import { syncFloorsDoc } from './floors-doc-sync.js';
@@ -82,6 +83,7 @@ export async function buildFreshness(): Promise<boolean> {
 
 const GATES: readonly Gate[] = [
   { name: 'manifest-snapshot', run: syncManifest },
+  { name: 'contracts-sync', run: syncContracts },
   { name: 'readme-sync', run: syncReadme },
   { name: 'env-docs-sync', run: syncEnvExample },
   { name: 'pack-audit', run: syncPackManifest },
