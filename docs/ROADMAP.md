@@ -698,6 +698,15 @@ Deps ARC-R4 · Status todo · Est 4 h
 
 - **Scope:** move the write-safety modules out of `src/mcp/`.
 
+#### ARC-R9a — Separate doctor checks and report rendering
+Deps ARC-R1 · Status todo · Est 2 h
+
+- **Scope:** move the diagnostic checks, shared finding helpers and renderers
+  into focused modules. Keep the existing command, registration order,
+  module path and public imports in src/cli/doctor.ts.
+- **Owns:** src/cli/doctor/{shared,render,checks/configuration,checks/identity,checks/runtime}.ts.
+- **Shared:** src/cli/doctor.ts, docs/api-report/README.md, pack-manifest.json.
+
 #### ARC-R9 — Split core/http.ts and cli/doctor.ts along their sections
 Deps ARC-R1 · Status todo · Est 5 h
 
