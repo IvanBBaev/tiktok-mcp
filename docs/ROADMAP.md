@@ -385,6 +385,16 @@ Deps — · Status todo · Est 1 h
   - `npm audit` reports 0 vulnerabilities.
   - `npm run check` is green.
 
+#### SEC-R8a — Refresh the development and extension toolchains
+Deps — · Status todo · Est 1 h
+
+- **Scope:** apply compatible development-only updates from the ESLint,
+  test/format and extension groups. Preserve the runtime dependency tree.
+- **Owns:** package.json, package-lock.json, extension/package.json,
+  extension/package-lock.json.
+- **Acceptance:** clean installs, both audits, the root check, extension
+  compilation and a local VSIX package check pass.
+
 #### DX-R2 — Correct the README demo and stale facts, and guard them with a test
 Deps — · Status done · Est 1.5 h
 
