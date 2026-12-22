@@ -664,7 +664,7 @@ Deps PLT-R2 · Status done 2026-12-22 · Est 5 h
   `docs/CONTRACTS.md` and generated `docs/api-report/README.md`.
 
 #### ARC-R5 — Build the runtime in one composition module
-Deps — · Status todo · Est 3 h
+Deps — · Status done 2026-12-22 · Est 3 h
 
 - **Scope:** wire the server, `run-queue` and `doctor` from one composition
   module.
