@@ -707,6 +707,16 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 2 h
 - **Owns:** src/cli/doctor/{shared,render,checks/configuration,checks/identity,checks/runtime}.ts.
 - **Shared:** src/cli/doctor.ts, docs/api-report/README.md, pack-manifest.json.
 
+#### ARC-R9b — Split HTTP internals behind the existing public module
+Deps ARC-R1 · Status todo · Est 3 h
+
+- **Scope:** separate transport, DNS, egress, retries, decoding and request
+  handling. Preserve public declarations, layer boundaries, and the HTTP
+  coverage thresholds across the split.
+- **Owns:** src/core/http/{types,egress,dns,transport,retry,envelope,errors,helpers,index}.ts.
+- **Shared:** src/core/http.ts, eslint.config.js, scripts/coverage-floors.json,
+  docs/{TESTING,api-report/README}.md and pack-manifest.json.
+
 #### ARC-R9 — Split core/http.ts and cli/doctor.ts along their sections
 Deps ARC-R1 · Status todo · Est 5 h
 
