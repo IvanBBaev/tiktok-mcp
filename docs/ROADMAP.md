@@ -775,7 +775,7 @@ Deps — · Status todo · Est 2 h
 - **Scope:** mark oEmbed as deprecated upstream and add an Embed Player option.
 
 #### PLT-R8 — Align the upload size cap and small doc drifts
-Deps — · Status todo · Est 1 h
+Deps — · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** align the upload size cap with TikTok's limit and fix the small doc
   drifts.
