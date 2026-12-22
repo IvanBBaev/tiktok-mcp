@@ -142,6 +142,8 @@ plumbing stay in the commit history where they belong.
 - Webhooks now accept portability and unknown events without a user ID.
   The event list recognizes legacy video share IDs and both spellings of
   the post visibility removal event.
+- Cancel pending scheduled publishes on login revocation and matching
+  authorization removal webhooks. Preserve running jobs and publish history.
 
 ## [1.0.0] - 2026-10-23
 

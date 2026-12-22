@@ -667,6 +667,7 @@ function listener(outcome: ForgetOutcome | Error) {
   const announced: string[] = [];
   const onEvent = revocationListener({
     log,
+    cancelPending: () => Promise.resolve(0),
     forget: (profile, openId) => {
       forgets.push([profile, openId]);
       return outcome instanceof Error
@@ -794,4 +795,20 @@ test('revocation ignores a record without the original user ID', async () => {
   delete removal.user_openid;
   await onEvent(removal);
   assert.deepEqual(forgets, []);
+});
+
+test('revocation still announces cleared credentials when schedule cleanup fails', async () => {
+  const log = recordingLogger();
+  const announced: string[] = [];
+  await revocationListener({
+    log,
+    forget: () => Promise.resolve('cleared'),
+    cancelPending: () => Promise.reject(new Error('unwritable')),
+    onRevoked: (profile) => {
+      announced.push(profile);
+      return Promise.resolve();
+    },
+  })(revoked());
+  assert.deepEqual(announced, ['BRAND']);
+  assert.equal(log.lines[0]?.level, 'error');
 });

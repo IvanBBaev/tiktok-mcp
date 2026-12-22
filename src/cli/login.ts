@@ -37,6 +37,7 @@ import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 
+import { cancelRevokedPublishes } from '../mcp/schedule.js';
 import { getLoginDisplayName } from '../api/user.js';
 import { buildServerRuntime, type LookupFn } from '../runtime.js';
 import type { Clock } from '../core/clock.js';
@@ -1029,6 +1030,20 @@ async function runRevoke(
   io.out(
     `Revoked profile ${ctx.profile}; its tokens were cleared from ${ctx.envFilePath}.\n`,
   );
+
+  try {
+    const cancelled = await cancelRevokedPublishes(ctx.clock, ctx.profile, {
+      envFile: ctx.envFilePath,
+      logger: ctx.logger,
+    });
+    if (cancelled > 0) io.out(`Cancelled pending publishes: ${String(cancelled)}.\n`);
+  } catch {
+    io.err(
+      'The tokens were cleared, but the publish schedule could not be updated. Stop run-queue and check schedule.json before signing in again.\n',
+    );
+    if (flags.purgeJournal) io.err('The publish journal was not purged.\n');
+    return EXIT_FAILURE;
+  }
 
   if (flags.purgeJournal) {
     const removed = await purgeJournal(ctx.envFilePath);

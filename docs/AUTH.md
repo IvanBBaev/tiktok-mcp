@@ -235,7 +235,11 @@ brick one of them. Hence:
    writable and rerun, or delete the profile's token keys by hand), and it
    exits `1`. `--purge-journal` is then skipped (`The publish journal was not
    purged.`), so a rerun of the same command finishes the whole job.
-3. **Keeps the publish journal.** The journal is the only audit trail for
+3. Cancels pending scheduled publishes for the revoked profile. If the
+   schedule cannot be updated, the tokens stay cleared, the command exits
+   with code 1 and any requested journal purge is skipped. Stop `run-queue`
+   and check `schedule.json` before signing in again.
+4. **Keeps the publish journal.** The journal is the only audit trail for
    "did it post?" — destroying it on revoke would destroy exactly the record
    needed most (rationale: SYNTHESIS § 2.10). Purging journal data requires
    the **explicit `--purge-journal` flag**, which applies only together with
@@ -254,6 +258,10 @@ credential watch tells every session to re-list tools and resources. A clear
 that cannot be written is logged as an error naming the profile; delete its
 token keys by hand or run `login --revoke`. Without the receiver the
 revocation surfaces on the next call as a rejected token.
+
+The receiver also cancels pending publishes matching both the profile and
+the event's `open_id`. If cleanup fails, the server logs the failure and
+still announces cleared credentials.
 
 ### 4.1 OAuth wire shape (CC-A12)
 

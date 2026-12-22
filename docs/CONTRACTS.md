@@ -998,3 +998,4 @@ records an upstream rejection is a legitimate recording, so an outcome with
 | 2026-12-22 | `api/upload` (PLT-R8) enforces 4,000,000,000 bytes at file resolution and chunk planning. V8 covers 62 chunks including a final 96,000,000 bytes. | integrator |
 | 2026-12-22 | PLT-R7 adds `player_url` to `tiktok_get_embed` results and optional `embed_product_id` and `embed_type` to `EmbedAnswer`. | integrator |
 | 2026-12-22 | PLT-R6 makes webhook user IDs optional for portability and unknown events. Event names and legacy publish IDs are normalized on read. | integrator |
+| 2026-12-22 | LGL-R2a adds `cancelRevokedPublishes` and an optional `cancelPending` listener hook for scoped schedule cancellation. | integrator |

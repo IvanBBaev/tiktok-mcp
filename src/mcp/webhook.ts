@@ -42,7 +42,7 @@ import {
   parseWebhookEvent,
   verifyWebhookSignature,
 } from '../api/webhook.js';
-import type { Clock } from '../core/clock.js';
+import { systemClock, type Clock } from '../core/clock.js';
 import {
   displayPath,
   listProfiles,
@@ -55,6 +55,7 @@ import type { Logger } from '../core/log.js';
 import { forgetRevokedProfile, type ForgetOutcome } from '../core/oauth.js';
 import { redactText } from '../core/redact.js';
 import type { Settings } from '../core/settings.js';
+import { cancelRevokedPublishes } from './schedule.js';
 
 /** The record-shape version. Additive-only. */
 export const WEBHOOK_LOG_VERSION = 1;
@@ -497,6 +498,8 @@ export interface RevocationListenerOptions {
   log: Logger;
   /** The local clear; {@link forgetRevokedProfile} unless a test swaps it. */
   forget?: (profile: string, openId: string) => Promise<ForgetOutcome>;
+  /** Schedule storage follows the same env file as the credential clear. */
+  cancelPending?: (profile: string, openId: string) => Promise<number>;
   /**
    * Called after a profile's tokens were cleared, so clients hear about it at
    * once rather than on the credential watch's next poll.
@@ -519,6 +522,10 @@ export function revocationListener(
     opts.forget ??
     ((profile: string, openId: string) =>
       forgetRevokedProfile(profile, openId, { logger: log }));
+  const cancel =
+    opts.cancelPending ??
+    ((profile: string, openId: string) =>
+      cancelRevokedPublishes(systemClock, profile, { logger: log }, openId));
   return async (record) => {
     if (
       record.event !== AUTHORIZATION_REMOVED ||
@@ -529,6 +536,16 @@ export function revocationListener(
     const profile = record.profile;
     try {
       const outcome = await forget(profile, record.user_openid);
+      if (outcome !== 'other-account') {
+        try {
+          await cancel(profile, record.user_openid);
+        } catch (cause) {
+          log.error(
+            'Revocation could not cancel pending publishes. Stop run-queue and check schedule.json before signing in again.',
+            { profile, reason: redactText(String(cause)) },
+          );
+        }
+      }
       if (outcome === 'unwritable') {
         log.error(
           'TikTok reported the access removed, but the tokens could not be cleared from the env file; remove them by hand',

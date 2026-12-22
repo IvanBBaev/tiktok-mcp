@@ -237,14 +237,58 @@ export async function updateSchedule<T>(
   change: (entries: ScheduledEntry[]) => T,
   opts: ScheduleOptions = {},
 ): Promise<T> {
+  return await editSchedule(clock, opts, (entries) => ({
+    result: change(entries),
+    write: pruned(entries, clock.now()),
+  }));
+}
+
+/** Cancel approved work only. A running entry may already have reached TikTok. */
+export async function cancelRevokedPublishes(
+  clock: Clock,
+  profile: string,
+  opts: ScheduleOptions,
+  openId?: string,
+): Promise<number> {
+  return await editSchedule(clock, opts, (entries) => {
+    let count = 0;
+    const updated = new Date(clock.now()).toISOString();
+    for (const entry of entries) {
+      if (
+        entry.status !== 'pending' ||
+        entry.profile !== profile ||
+        (openId !== undefined && entry.open_id !== openId)
+      )
+        continue;
+      entry.status = 'cancelled';
+      entry.updated_at = updated;
+      entry.error = {
+        code: 'authorization_removed',
+        message: 'The profile authorization was removed before the scheduled publish.',
+      };
+      count++;
+    }
+    // A revoke must neither create an empty queue nor prune another profile's history.
+    return { result: count, write: count > 0 ? entries : undefined };
+  });
+}
+
+async function editSchedule<T>(
+  clock: Clock,
+  opts: ScheduleOptions,
+  change: (entries: ScheduledEntry[]) => {
+    result: T;
+    write: ScheduledEntry[] | undefined;
+  },
+): Promise<T> {
   const path = resolveSchedulePath(opts);
   await mkdir(dirname(path), { recursive: true, mode: DIR_MODE });
   return await withEnvLock(
     path,
     async () => {
       const entries = await readSchedule({ ...opts, path });
-      const result = change(entries);
-      await writeAtomically(path, pruned(entries, clock.now()));
+      const { result, write } = change(entries);
+      if (write !== undefined) await writeAtomically(path, write);
       return result;
     },
     {

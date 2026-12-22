@@ -1901,3 +1901,28 @@ test('--revoke is pinned as well', async () => {
     await f.cleanup();
   }
 });
+
+test('--revoke warns after clearing tokens if the schedule is corrupt and skips journal purge', async () => {
+  const f = await fixture();
+  try {
+    await writeAuthorizedEnvFile(f);
+    const schedule = path.join(f.dir, 'schedule.json');
+    const journal = path.join(f.dir, 'journal.ndjson');
+    await writeFile(schedule, 'not JSON');
+    await writeFile(journal, '{}');
+    const stub = scriptFetch([
+      new Response('{}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    ]);
+    const h = harness(f, { argv: ['--revoke', '--purge-journal'] });
+    assert.equal(await withFetch(stub, async () => await runLogin(h.deps)), EXIT_FAILURE);
+    assert.match(h.err(), /schedule.json/);
+    assert.doesNotMatch(await readFile(f.envFile, 'utf8'), /act\.old/);
+    assert.equal(await readFile(schedule, 'utf8'), 'not JSON');
+    assert.equal(await readFile(journal, 'utf8'), '{}');
+  } finally {
+    await f.cleanup();
+  }
+});

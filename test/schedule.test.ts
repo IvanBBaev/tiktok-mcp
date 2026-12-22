@@ -33,6 +33,7 @@ import { resetRateBuckets } from '../src/mcp/plan.js';
 import { mintPlanId, resetPlanStore, storePlan } from '../src/mcp/plan-store.js';
 import type { ToolResult } from '../src/mcp/result.js';
 import {
+  cancelRevokedPublishes,
   parseRunAt,
   readSchedule,
   SCHEDULE_MAX_PENDING,
@@ -40,6 +41,7 @@ import {
   type ScheduledEntry,
   type ScheduleOptions,
 } from '../src/mcp/schedule.js';
+import { revocationListener, type WebhookRecord } from '../src/mcp/webhook.js';
 import { callTool, type ServerRuntime } from '../src/mcp/server.js';
 import { uploadVideoDraftTool } from '../src/tools/publish-write.js';
 import {
@@ -130,6 +132,7 @@ async function withHarness<T>(
     let inits = 0;
     const stub = (input: string | URL): Promise<Response> => {
       const path = new URL(String(input)).pathname;
+      if (path === '/v2/oauth/revoke/') return Promise.resolve(new Response('{}'));
       if (path === INBOX_INIT_PATH) {
         inits += 1;
         return Promise.resolve(
@@ -914,5 +917,78 @@ test('callTool path: run_at is a control field and stays out of the digest', asy
     // A preview ignores run_at, so the same plan schedules or applies.
     assert.ok(preview.ok);
     assert.equal((preview.data as { mode: string }).mode, 'plan');
+  });
+});
+
+test('login --revoke cancels only pending publishes for that profile', async () => {
+  await withHarness({}, async (h) => {
+    await scheduleDraft(h);
+    await updateSchedule(
+      h.clock,
+      (entries) => {
+        const first = entries[0];
+        assert.ok(first);
+        entries.push({ ...first, schedule_id: 'other', profile: 'BRAND' });
+        entries.push({ ...first, schedule_id: 'active', status: 'running' });
+        entries.push({ ...first, schedule_id: 'past', status: 'done' });
+      },
+      h.schedule,
+    );
+    const io = capture();
+    const env = { TT_ENV_FILE: join(h.dir, '.tiktok-mcp.env'), TT_DNS_PIN: '0' };
+    const code = await runCli(['login', '--revoke'], { env, clock: h.clock, ...io.deps });
+    assert.equal(code, 0, io.err.join(''));
+    assert.match(io.out.join(''), /Cancelled pending publishes: 1/);
+    const entries = await readSchedule(h.schedule);
+    assert.deepEqual(
+      entries.map((row) => row.status),
+      ['cancelled', 'pending', 'running', 'done'],
+    );
+    assert.equal(entries[0]?.error?.code, 'authorization_removed');
+    assert.equal(await cancelRevokedPublishes(h.clock, 'DEFAULT', h.schedule), 0);
+    assert.equal(h.inits(), 0);
+  });
+});
+
+test('authorization.removed cancels pending work only for the matching open ID', async () => {
+  await withHarness({}, async (h) => {
+    await scheduleDraft(h);
+    await updateSchedule(
+      h.clock,
+      (entries) => {
+        const first = entries[0];
+        assert.ok(first);
+        entries.push({ ...first, schedule_id: 'new', open_id: 'new-account' });
+      },
+      h.schedule,
+    );
+    const event: WebhookRecord = {
+      v: 1,
+      received_at: iso(h.clock.now()),
+      digest: 'sample',
+      event: 'authorization.removed',
+      create_time: h.clock.now() / 1000,
+      user_openid: 'test-open-id-DEFAULT',
+      profile: 'DEFAULT',
+      content: {},
+    };
+    const cancelPending = (profile: string, id: string) =>
+      cancelRevokedPublishes(h.clock, profile, h.schedule, id);
+    for (const outcome of ['other-account', 'cleared'] as const) {
+      await revocationListener({
+        log: NOOP_LOGGER,
+        forget: () => Promise.resolve(outcome),
+        cancelPending,
+      })(event);
+      const entries = await readSchedule(h.schedule);
+      assert.deepEqual(
+        entries.map((row) => row.status),
+        [outcome === 'cleared' ? 'cancelled' : 'pending', 'pending'],
+      );
+    }
+    assert.equal(
+      (await readSchedule(h.schedule))[0]?.error?.code,
+      'authorization_removed',
+    );
   });
 });

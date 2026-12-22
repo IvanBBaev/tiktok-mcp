@@ -1823,6 +1823,7 @@ export declare function resolveSchedulePath(opts?: ScheduleOptions): string;
 export declare function mintScheduleId(clock: Clock): string;
 export declare function readSchedule(opts?: ScheduleOptions): Promise<ScheduledEntry[]>;
 export declare function updateSchedule<T>(clock: Clock, change: (entries: ScheduledEntry[]) => T, opts?: ScheduleOptions): Promise<T>;
+export declare function cancelRevokedPublishes(clock: Clock, profile: string, opts: ScheduleOptions, openId?: string): Promise<number>;
 export declare function parseRunAt(runAt: string, now: number): {
     ok: true;
     at: number;
@@ -1932,7 +1933,7 @@ export declare function createSubscriptionHub(opts: SubscriptionHubOptions): Sub
 [`src/mcp/webhook.ts`](../../src/mcp/webhook.ts)
 
 ```ts
-import type { Clock } from "../core/clock.js";
+import { type Clock } from "../core/clock.js";
 import type { Logger } from "../core/log.js";
 import { type ForgetOutcome } from "../core/oauth.js";
 import type { Settings } from "../core/settings.js";
@@ -1989,6 +1990,7 @@ export declare const AUTHORIZATION_REMOVED = "authorization.removed";
 export interface RevocationListenerOptions {
     log: Logger;
     forget?: (profile: string, openId: string) => Promise<ForgetOutcome>;
+    cancelPending?: (profile: string, openId: string) => Promise<number>;
     onRevoked?: (profile: string) => Promise<void>;
 }
 export declare function revocationListener(opts: RevocationListenerOptions): (record: WebhookRecord) => Promise<void>;
@@ -2772,7 +2774,7 @@ export interface ListScheduledData {
 }
 export declare const listScheduledTool: import("../mcp/define.js").ToolSpec<{
     account?: string | undefined;
-    status?: "done" | "cancelled" | "failed" | "expired" | "pending" | "running" | undefined;
+    status?: "done" | "cancelled" | "failed" | "pending" | "running" | "expired" | undefined;
 }, ListScheduledData>;
 export interface CancelScheduledData {
     schedule_id: string;
