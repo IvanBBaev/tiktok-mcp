@@ -801,7 +801,7 @@ Deps ARC-R5 · Status done 2026-12-22 · Est 1 h
   test/{runtime,tool-publish-batch}.test.ts, docs/api-report/README.md and pack-manifest.json.
 
 #### ARC-R10b — Scope in-flight publish guards to a runtime
-Deps ARC-R10a · Status todo · Est 1 h
+Deps ARC-R10a · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** make runtime state required for tool calls. Keep duplicate
   protection across sessions of one runtime and isolate independent runtimes.
