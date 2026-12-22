@@ -405,12 +405,16 @@ megabytes, not MiB. To be safe under *either* reading (5 MB = 5,000,000 or
 for the minimum bound check and decimal for the chosen chunk size, which
 satisfies both interpretations of the maximum (64,000,000 < 67,108,864).
 
+The [media requirements](https://developers.tiktok.com/docs/en/content-posting-api-media-requirements)
+list a 4 GB maximum. This client uses the conservative decimal interpretation
+of 4,000,000,000 bytes for local files.
+
 **Algorithm (normative — rationale: SYNTHESIS § 2.4):**
 
 ```
 CHUNK_SIZE   = 64_000_000        // constant; safe under decimal and binary readings
 MIN_WHOLE    = 5_000_000         // below this, whole-file upload is mandatory
-MAX_FILE     = 4 * 1024**3       // 4 GiB = 4_294_967_296 bytes, hard cap (S4);
+MAX_FILE     = 4_000_000_000     // 4 GB in decimal bytes
                                  // reject larger locally, before init
 
 plan(video_size):
@@ -438,8 +442,8 @@ plan(video_size):
 
 With `CHUNK_SIZE = 64,000,000` the final merged chunk is at most
 `64,000,000 + 63,999,999 = 127,999,999 < 128 MB` under the decimal reading, so
-the 128 MB final-chunk cap can never be violated. Max file 4 GiB
-(4,294,967,296 bytes) / 64,000,000 → at most 67 chunks, far below the
+the 128 MB final-chunk cap can never be violated. Max file 4 GB
+(4,000,000,000 bytes) / 64,000,000 → at most 62 chunks, far below the
 1000-chunk cap. Expected responses: `206` per intermediate chunk, `201` after
 the final chunk (full code table in § 4.8).
 
@@ -457,7 +461,7 @@ bounds/contiguity/sum property tests (CC-D2, TESTING.md):
 | V5 | 64,000,001 | 64,000,000 | 1 | `bytes 0-64000000/64000001` | floor = 1 → ONE chunk whose actual length (64,000,001) **exceeds declared chunk_size** — the key floor-merge subtlety |
 | V6 | 150,000,000 | 64,000,000 | 2 | `bytes 0-63999999/150000000` · `bytes 64000000-149999999/150000000` | final chunk 86,000,000 ≤ 128 MB |
 | V7 | 256,000,000 | 64,000,000 | 4 | `0-63999999` · `64000000-127999999` · `128000000-191999999` · `192000000-255999999` (all `/256000000`) | exact multiple — final chunk exactly chunk_size |
-| V8 | 4,294,967,296 (4 GiB) | 64,000,000 | 67 | chunks 1–66: 64,000,000 bytes each (chunk 66 ends at 4,223,999,999); final: `bytes 4224000000-4294967295/4294967296` (70,967,296 bytes) | max file size; 67 ≤ 1000 chunks; final merge ≤ 128 MB |
+| V8 | 4,000,000,000 (4 GB) | 64,000,000 | 62 | chunks 1–61: 64,000,000 bytes each (chunk 61 ends at 3,903,999,999); final: `bytes 3904000000-3999999999/4000000000` (96,000,000 bytes) | max file size; 62 ≤ 1000 chunks; final merge ≤ 128 MB |
 
 ### 4.7 `upload_url` and the egress allowlist (normative)
 
@@ -655,7 +659,7 @@ codes, not 429s:
 - **Video**: MP4 (recommended) / WebM / MOV; codecs H.264 (recommended) /
   H.265 / VP8 / VP9; 23–60 FPS; 360–4096 px on both dimensions; duration up to
   `max_video_post_duration_sec` from creator_info (platform max 10 minutes);
-  size cap **4 GiB** (4,294,967,296 bytes — enforced by the § 4.6 planner
+  size cap **4 GB** (4,000,000,000 bytes — enforced by the § 4.6 planner
   before init; V8 is the boundary vector).
 - **Photos**: WebP / JPEG; max resolution 1080p; per-image size cap **20 MB**;
   ≤ **35** images per post; PULL_FROM_URL only (§ 4.4).

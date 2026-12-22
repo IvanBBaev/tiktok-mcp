@@ -287,7 +287,7 @@ export declare function getPublishStatus(ctx: ApiContext, publishId: string, opt
 import type { ApiContext } from "./context.js";
 export declare const MIN_WHOLE_BYTES = 5000000;
 export declare const CHUNK_SIZE_BYTES = 64000000;
-export declare const MAX_FILE_BYTES = 4294967296;
+export declare const MAX_FILE_BYTES = 4000000000;
 export declare const MAX_CHUNK_COUNT = 1000;
 export declare const MAX_FINAL_CHUNK_BYTES = 127999999;
 export interface ChunkRange {

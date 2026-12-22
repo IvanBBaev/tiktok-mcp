@@ -12,9 +12,9 @@
  * then puts a `Content-Range` on the wire that TikTok answers with a 400 —
  * after the init has already been charged against the 6/min budget. So the
  * eight worked vectors of TIKTOK-API.md § 4.6 are asserted byte-exactly, every
- * decimal boundary either side of 5 MB / 64 MB / 128 MB / 4 GiB gets its own
+ * decimal boundary either side of 5 MB / 64 MB / 128 MB / 4 GB gets its own
  * pin, and the invariants are re-checked as properties across the whole
- * one-byte-to-4-GiB domain (CC-D2).
+ * one-byte-to-4-GB domain (CC-D2).
  *
  * The second is containment. `resolveMediaFile` is the only thing standing
  * between an agent-supplied string and the operator's filesystem, and every way
@@ -185,15 +185,15 @@ for (const vector of VECTORS) {
   });
 }
 
-test('cc-d2 v8 4 GiB is 67 chunks whose final one absorbs 70,967,296 bytes', () => {
+test('cc-d2 v8 4 GB is 62 chunks whose final one absorbs 96,000,000 bytes', () => {
   const plan = planChunks(MAX_FILE_BYTES);
 
-  assert.equal(MAX_FILE_BYTES, 4_294_967_296);
+  assert.equal(MAX_FILE_BYTES, 4_000_000_000);
   assert.equal(plan.chunkSize, CHUNK_SIZE_BYTES);
-  assert.equal(plan.totalChunkCount, 67);
-  assert.equal(plan.chunks.length, 67);
+  assert.equal(plan.totalChunkCount, 62);
+  assert.equal(plan.chunks.length, 62);
 
-  // 67 literal ranges assert nothing that three do not: the seam and the ends
+  // 62 literal ranges assert nothing that three do not: the seam and the ends
   // are where a floor-merge goes wrong.
   assert.deepEqual(plan.chunks[0], {
     index: 0,
@@ -201,23 +201,23 @@ test('cc-d2 v8 4 GiB is 67 chunks whose final one absorbs 70,967,296 bytes', () 
     end: 63_999_999,
     size: 64_000_000,
   });
-  assert.deepEqual(plan.chunks[65], {
-    index: 65,
-    start: 4_160_000_000,
-    end: 4_223_999_999,
+  assert.deepEqual(plan.chunks[60], {
+    index: 60,
+    start: 3_840_000_000,
+    end: 3_903_999_999,
     size: 64_000_000,
   });
-  assert.deepEqual(plan.chunks[66], {
-    index: 66,
-    start: 4_224_000_000,
-    end: 4_294_967_295,
-    size: 70_967_296,
+  assert.deepEqual(plan.chunks[61], {
+    index: 61,
+    start: 3_904_000_000,
+    end: 3_999_999_999,
+    size: 96_000_000,
   });
 
   const ranges = contentRanges(plan, MAX_FILE_BYTES);
-  assert.equal(ranges.length, 67);
-  assert.equal(ranges[0], 'bytes 0-63999999/4294967296');
-  assert.equal(ranges[66], 'bytes 4224000000-4294967295/4294967296');
+  assert.equal(ranges.length, 62);
+  assert.equal(ranges[0], 'bytes 0-63999999/4000000000');
+  assert.equal(ranges[61], 'bytes 3904000000-3999999999/4000000000');
 });
 
 // ---------------------------------------------------------------------------
@@ -292,23 +292,23 @@ test('cc-d2 128,000,001 bytes is two chunks whose final one is 64,000,001 bytes'
   ]);
 });
 
-test('cc-d2 4,294,967,296 bytes (4 GiB) is accepted as 67 chunks that sum to the file', () => {
-  const plan = planChunks(4_294_967_296);
-  assert.equal(plan.totalChunkCount, 67);
+test('cc-d2 4,000,000,000 bytes (4 GB) is accepted as 62 chunks that sum to the file', () => {
+  const plan = planChunks(4_000_000_000);
+  assert.equal(plan.totalChunkCount, 62);
   assert.ok(plan.totalChunkCount <= MAX_CHUNK_COUNT);
   const sum = plan.chunks.reduce((total, chunk) => total + chunk.size, 0);
-  assert.equal(sum, 4_294_967_296);
+  assert.equal(sum, 4_000_000_000);
 });
 
-test('cc-d1 4,294,967,297 bytes is rejected as file_too_large before any init', () => {
+test('cc-d1 4,000,000,001 bytes is rejected as file_too_large before any init', () => {
   assert.throws(
-    () => planChunks(4_294_967_297),
+    () => planChunks(4_000_000_001),
     (error: unknown) => {
       assert.ok(isTikTokError(error));
       assert.equal(error.kind, 'validation');
       assert.equal(error.code, 'file_too_large');
       // The user has to act on this, so it names the real size and the cap.
-      assert.ok(error.message.includes('4294967297'));
+      assert.ok(error.message.includes('4000000001'));
       assert.ok(error.message.includes(String(MAX_FILE_BYTES)));
       return true;
     },
@@ -377,13 +377,13 @@ test('cc-d2 a fractional chunk-size override is invalid_params', () => {
 
 test('cc-d2 an override that would need more than 1000 chunks is invalid_params', () => {
   assert.throws(
-    () => planChunks(4_294_967_296, 1_000_000),
+    () => planChunks(4_000_000_000, 1_000_000),
     (error: unknown) => {
       assert.ok(isTikTokError(error));
       assert.equal(error.kind, 'validation');
       assert.equal(error.code, 'invalid_params');
-      // floor(4,294,967,296 / 1,000,000) = 4294 — four times upstream's cap.
-      assert.ok(error.message.includes('4294 chunks'));
+      // floor(4,000,000,000 / 1,000,000) = 4000 — four times upstream's cap.
+      assert.ok(error.message.includes('4000 chunks'));
       assert.ok(error.message.includes(`1–${String(MAX_CHUNK_COUNT)}`));
       return true;
     },
@@ -497,13 +497,13 @@ const BACKSLASH_NAME_ONLY =
   process.platform === 'win32' ? 'a backslash cannot be part of a win32 name' : false;
 
 /**
- * The >4 GiB fixture is a sparse file: `truncate` sets the length without
+ * The >4 GB fixture is a sparse file: `truncate` sets the length without
  * allocating blocks, so it costs nothing on APFS/ext4. NTFS reserves the space
- * instead, and asking a CI runner for 4 GiB of real disk to exercise one
+ * instead, and asking a CI runner for 4 GB of real disk to exercise one
  * comparison is not a trade worth making.
  */
 const SPARSE_ONLY =
-  process.platform === 'win32' ? 'a sparse 4 GiB fixture is not free on NTFS' : false;
+  process.platform === 'win32' ? 'a sparse 4 GB fixture is not free on NTFS' : false;
 
 /**
  * The mtime every media fixture is written with — `BASELINE_NOW_MS` expressed
@@ -875,12 +875,12 @@ test('cc-d1 a zero-byte file is file_empty, so no init is spent on it', async ()
 });
 
 test(
-  'cc-d1 a file over 4 GiB is file_too_large at resolve time, before any init',
+  'cc-d1 a file over 4 GB is file_too_large at resolve time, before any init',
   { skip: SPARSE_ONLY },
   async () => {
     const box = await mediaBox();
     try {
-      // 4 GiB + 1 byte, as a *sparse* file: `truncate` sets the length without
+      // 4 GB + 1 byte, as a *sparse* file: `truncate` sets the length without
       // allocating a single block (verified: st_blocks === 0), so this costs
       // nothing on disk and runs in under a millisecond. Nothing reads the
       // bytes — `resolveMediaFile` rejects on `stat().size` alone, which is the
@@ -904,7 +904,7 @@ test(
   },
 );
 
-test('cc-d1 a file over 4 GiB is file_too_large at resolve time (injected size)', async () => {
+test('cc-d1 a file over 4 GB is file_too_large at resolve time (injected size)', async () => {
   // The sparse fixture above is skipped on win32; reporting the size from
   // `stat` reaches the same guard on every platform.
   const box = await mediaBox();

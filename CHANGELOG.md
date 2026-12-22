@@ -135,6 +135,8 @@ plumbing stay in the commit history where they belong.
   the same configuration, outside the compatibility policy until promoted.
 - Plan applies require form elicitation by default. Check `consent_dialog`
   in `tiktok_get_auth_status`. Applying without a dialog now returns a note.
+- Local video uploads now stop before initialization for files over 4 GB
+  (4,000,000,000 bytes). Shorten or re-encode larger videos before retrying.
 
 ## [1.0.0] - 2026-10-23
 

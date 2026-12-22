@@ -469,7 +469,7 @@ this lock.
     `total_chunk_count = floor(size / chunk_size)`, and the **final chunk
     absorbs the remainder**;
   - invariants (property-based, fast-check, sizes drawn from 1 byte up to
-    the 4 GiB cap): `1 ≤ total_chunk_count ≤ 1000`; every non-final chunk
+    the 4 GB cap): `1 ≤ total_chunk_count ≤ 1000`; every non-final chunk
     is exactly `chunk_size`; the final chunk length is in
     `[chunk_size, 127_999_999]`; ranges are contiguous and disjoint,
     starting at 0 and ending at `size − 1`; chunk lengths sum to the file
@@ -484,8 +484,8 @@ this lock.
     (single chunk) · 64,000,000 (single chunk) · 64,000,001 (one merged
     chunk) · 127,999,999 (one chunk — the maximum legal chunk length) ·
     128,000,000 (2 × 64,000,000 exactly) · 128,000,001 (final chunk
-    64,000,001) · 4,294,967,296 = 4 GiB (accepted, 67 chunks) ·
-    4,294,967,297 (rejected locally before any init).
+    64,000,001) · 4,000,000,000 = 4 GB (accepted, 62 chunks) ·
+    4,000,000,001 (rejected locally before any init).
 - Chunk **execution** (upload simulator): `Content-Range` headers exactly
   match the plan; strictly sequential PUTs; scripted 500 on chunk *k* →
   same byte range re-PUT then continue to 201; retry budget exhausted →

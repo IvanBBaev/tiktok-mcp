@@ -55,10 +55,10 @@ export const MIN_WHOLE_BYTES = 5_000_000;
  */
 export const CHUNK_SIZE_BYTES = 64_000_000;
 
-/** 4 GiB. Rejected here rather than upstream, before an init is spent. */
-export const MAX_FILE_BYTES = 4_294_967_296;
+/** Decimal 4 GB. Reject larger files before requesting an upload. */
+export const MAX_FILE_BYTES = 4_000_000_000;
 
-/** Upstream's hard bound. 4 GiB / 64,000,000 is 67 chunks, so it is slack. */
+/** The default plan uses at most floor(4 GB / 64 MB) = 62 chunks. */
 export const MAX_CHUNK_COUNT = 1000;
 
 /** `CHUNK_SIZE_BYTES + (CHUNK_SIZE_BYTES - 1)` — the widest a merge can make it. */

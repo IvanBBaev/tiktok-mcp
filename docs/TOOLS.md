@@ -1043,7 +1043,7 @@ Notes:
   |---|---|---|---|---|
   | `account` | string | no | | (common) |
   | `source` | `"file" \| "url"` | yes | selects the required media field | "Where the video bytes come from. \"file\": a local file under the operator-configured TT_MEDIA_ROOT, uploaded in chunks. \"url\": TikTok pulls from an HTTPS URL that must match a verified prefix in TT_VERIFIED_URL_PREFIXES." |
-  | `file_path` | string | iff `source: "file"` | optional in the zod shape, required (and only accepted) for `source: "file"` — handler check; resolves inside `TT_MEDIA_ROOT`; 1 byte … 4 GiB | "Path to the video file (absolute, or relative to TT_MEDIA_ROOT). Must resolve inside TT_MEDIA_ROOT; checked at preview and re-checked at apply. Mutually exclusive with video_url." |
+  | `file_path` | string | iff `source: "file"` | optional in the zod shape, required (and only accepted) for `source: "file"` — handler check; resolves inside `TT_MEDIA_ROOT`; 1 byte … 4 GB | "Path to the video file (absolute, or relative to TT_MEDIA_ROOT). Must resolve inside TT_MEDIA_ROOT; checked at preview and re-checked at apply. Mutually exclusive with video_url." |
   | `video_url` | string | iff `source: "url"` | optional in the zod shape, required (and only accepted) for `source: "url"` — handler check; absolute https, no embedded credentials (CC-D10), matches a verified prefix | "HTTPS URL of the video. Must start with one of the verified URL prefixes; TikTok refuses pulls from unverified domains. Must serve the bytes without redirects and stay reachable for about 1 hour. Mutually exclusive with file_path." |
   | `title` | string | no | ≤ 2200 UTF-16 code units | "Caption. Up to 2200 UTF-16 code units (emoji count as 2, the way TikTok counts). #hashtags and @mentions are parsed by TikTok. Omit for an untitled post." |
   | `privacy_level` | enum `PUBLIC_TO_EVERYONE \| MUTUAL_FOLLOW_FRIENDS \| FOLLOWER_OF_CREATOR \| SELF_ONLY` | for execution | must be in the creator's live options | "Who can see the post. NO default — the user must choose from the options in the preview (they depend on account type and app audit status; unaudited apps allow only SELF_ONLY). A preview without this field returns the options and no plan_id." |
@@ -1986,7 +1986,7 @@ Numbers the schemas and validators enforce (details in TIKTOK-API.md;
 | `creator_info` upstream limit | 20 requests/min |
 | Publish-status upstream limit | 30 requests/min |
 | Local publish bucket | 6 inits/min per profile, refill 1 token/10 s |
-| Chunk rules (decimal, not KiB/MiB) | files < 5 000 000 B upload as one whole chunk; `chunk_size` 64 000 000 B; final chunk absorbs the remainder, ≤ 127 999 999 B; 1–1000 chunks; total ≤ 4 GiB (CC-D2) |
+| Chunk rules (decimal, not KiB/MiB) | files < 5 000 000 B upload as one whole chunk; `chunk_size` 64 000 000 B; final chunk absorbs the remainder, ≤ 127 999 999 B; 1–1000 chunks; total ≤ 4 GB (CC-D2) |
 | Publish statuses | `PROCESSING_DOWNLOAD` · `PROCESSING_UPLOAD` · `SEND_TO_USER_INBOX` · `PUBLISH_COMPLETE` · `FAILED` |
 | Status retention upstream | undocumented — `publish_not_found` wording stays hedged *(verify, probe P-1)* |
 | Media URL reachability (`PULL_FROM_URL`) | HTTPS, no redirects, reachable ~1 h |

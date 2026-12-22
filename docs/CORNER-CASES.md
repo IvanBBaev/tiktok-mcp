@@ -182,7 +182,7 @@ there.
   `chunk_size = min(size, 64_000_000)`,
   `total_chunk_count = floor(size / chunk_size)`, and the **final chunk absorbs
   the remainder** (may reach 127,999,999 bytes). Count bounds 1–1000; size cap
-  4 GiB. Worked vectors V1–V8 are the shared property-test fixture; property
+  4 GB. Worked vectors V1–V8 are the shared property-test fixture; property
   tests assert chunks are in-bounds, contiguous, and sum to the file size.
 - **CC-D3 — file changed between plan and apply.** The plan records the
   resolved path plus a four-field identity — `size`, `mtimeMs`, `dev`, `ino` —
