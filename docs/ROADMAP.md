@@ -547,7 +547,7 @@ Deps — · Status todo · Est 3 h
     and CHANGELOG.
 - **Acceptance:** see `mcp-ai-dx.md` § DX-R3.
 - **Shared:** src/{core/settings,mcp/consent,tools/auth,tools/publish-common,tools/publish-batch}.ts,
-  test/{settings,tool-auth,tool-publish-*,schedule,hint-guard,server,consent}.test.ts, scripts/gen-env-example.ts,
+  test/{settings,tool-auth,tool-publish-*,schedule,hint-guard,result,server,consent}.test.ts, scripts/gen-env-example.ts,
   .env.example, docs/{CLIENTS,CONFIGURATION,TOOLS,SECURITY,CONTRACTS,api-report/README}.md,
   README.md and CHANGELOG.md. Live client verification stays with DX-R10.
 
