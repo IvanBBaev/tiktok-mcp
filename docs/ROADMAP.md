@@ -659,6 +659,9 @@ Deps PLT-R2 · Status todo · Est 5 h
 
 - **Scope:** the write tools build plan, consent, journal and dispatch in
   separate places. Give them one shared pipeline.
+- **Shared:** `src/tools/{publish-common,publish-write,publish-photos}.ts`,
+  `test/tool-publish-write.test.ts`, affected publishing tests,
+  `docs/CONTRACTS.md` and generated `docs/api-report/README.md`.
 
 #### ARC-R5 — Build the runtime in one composition module
 Deps — · Status todo · Est 3 h
