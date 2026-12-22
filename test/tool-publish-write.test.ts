@@ -78,6 +78,7 @@ import {
   HINT_TYPES,
   MAX_HINTS,
   MAX_HINT_CHARS,
+  MAX_HINT_TOKEN_CHARS,
   truncateResult,
   type Hint,
   type ToolError,
@@ -423,6 +424,7 @@ async function withCtx<T>(
     const mediaRoot = mediaRootOf(sandbox.dir);
     await mkdir(mediaRoot, { recursive: true });
     const vars: Record<string, string> = {
+      TT_ELICITATION: 'auto',
       TT_ENV_FILE: envFile,
       TT_CLIENT_KEY: 'test-client-key',
       TT_CLIENT_SECRET: 'test-secret',
@@ -2230,7 +2232,9 @@ test('wait_for_completion returns the terminal status and the public post id', a
     assert.equal(data.status, 'PUBLISH_COMPLETE');
     assert.equal(data.public_post_id, '7300000000000000000');
     // Terminal: no reason left to poll.
-    assert.equal(hintsOf(result).length, 0);
+    assert.deepEqual(hintsOf(result), [
+      { type: 'note', text: 'No confirmation dialog was shown for this write.' },
+    ]);
   });
 });
 
@@ -2355,7 +2359,9 @@ test('§ 3.10 a wait that ends in FAILED carries the fail_reason and its Appendi
     assert.equal(data.fail_recovery, failRecovery('video_pull_failed'));
     assert.equal(data.public_post_id, undefined);
     // Terminal: nothing left to poll for.
-    assert.equal(hintsOf(result).length, 0);
+    assert.deepEqual(hintsOf(result), [
+      { type: 'note', text: 'No confirmation dialog was shown for this write.' },
+    ]);
   });
 });
 
@@ -2429,7 +2435,9 @@ test('§ 3.11 a waited draft that ends in FAILED has its recovery and no inbox h
       hints.some((hint) => hint.action === 'open_tiktok_app'),
       false,
     );
-    assert.equal(hints.length, 0);
+    assert.deepEqual(hints, [
+      { type: 'note', text: 'No confirmation dialog was shown for this write.' },
+    ]);
   });
 });
 
@@ -2795,9 +2803,10 @@ test('cc-g7: the deepest hint chain fills all three slots and ships every one of
       // A directory where the journal file belongs: every append fails and
       // nothing else does, so the note is earned rather than injected.
       await mkdir(join(dir, 'journal.ndjson'), { recursive: true });
+      const longestId = DRAFT_PUBLISH_ID.padEnd(MAX_HINT_TOKEN_CHARS, 'x');
       // Never terminal, so the wait can only end at its deadline.
       const stub = fakeApi({
-        init: () => initResponse(DRAFT_PUBLISH_ID),
+        init: () => initResponse(longestId),
         status: () => ttEnvelope({ status: 'PROCESSING_DOWNLOAD' }),
       });
 
@@ -2814,7 +2823,7 @@ test('cc-g7: the deepest hint chain fills all three slots and ships every one of
 
       // § 2.7: the timeout is not a failure — the draft is in the inbox.
       const data = appliedOf(result);
-      assert.equal(data.publish_id, DRAFT_PUBLISH_ID);
+      assert.equal(data.publish_id, longestId);
       assert.equal(data.status, 'PROCESSING_DOWNLOAD');
       assert.equal(data.journal, 'unavailable');
       assert.equal(result.journal, 'unavailable');
@@ -2829,10 +2838,11 @@ test('cc-g7: the deepest hint chain fills all three slots and ships every one of
       assert.equal(hints[0]?.action, 'open_tiktok_app');
       assert.ok(hints[0]?.text.includes('Unopened drafts expire.'));
       assert.equal(hints[1]?.tool, 'tiktok_get_publish_status');
-      assert.equal(hints[1]?.publish_id, DRAFT_PUBLISH_ID);
+      assert.equal(hints[1]?.publish_id, longestId);
       assert.ok(hints[1]?.text.includes('Still PROCESSING_DOWNLOAD after 60 s'));
       assert.ok(hints[2]?.text.includes('duplicate guard'));
-      assert.ok(hints[2]?.text.includes(DRAFT_PUBLISH_ID));
+      assert.ok(hints[2]?.text.includes(longestId));
+      assert.ok(hints[2]?.text.includes('No confirmation dialog'));
 
       // Read as one statement: three hints, all of them inside the caps, all of
       // them still there once the result has been through the char budget.
@@ -3722,14 +3732,35 @@ test('§ 2.6.6: a plan that would be refused is refused before anyone is asked',
   });
 });
 
-test('§ 2.6.6: TT_ELICITATION=required refuses a write the client cannot confirm', async () => {
-  await withCtx({ TT_ELICITATION: 'required' }, async (ctx) => {
+test('§ 2.6.6: auto and off disclose the missing dialog on apply', async () => {
+  for (const mode of ['auto', 'off']) {
+    await withCtx({ TT_ELICITATION: mode }, async (ctx) => {
+      await withFetch(fakeApi(), async () => {
+        const preview = previewOf(await run(ctx, previewArgs()));
+        const result = await run(ctx, previewArgs({ plan_id: preview.plan_id }));
+        assert.equal(appliedOf(result).mode, 'applied');
+        assert.ok(
+          result.hints?.some(
+            (h) => h.type === 'note' && h.text.includes('No confirmation dialog'),
+          ),
+        );
+      });
+    });
+  }
+});
+
+test('§ 2.6.6: the default refuses a write the client cannot confirm', async () => {
+  await withCtx({ TT_ELICITATION: undefined }, async (ctx) => {
     const stub = fakeApi();
     await withFetch(stub, async () => {
       const preview = previewOf(await run(ctx, previewArgs()));
       const refused = await run(ctx, previewArgs({ plan_id: preview.plan_id }));
       assert.equal(errorOf(refused).code, 'consent_unavailable');
       assert.deepEqual(errorOf(refused).details, { reason: 'unsupported' });
+      assert.match(
+        errorOf(refused).message,
+        /TT_ELICITATION=auto.*without separate human confirmation/,
+      );
 
       // Consent given upstream (a batch, a queued entry) is not asked for again.
       const applied = await run(

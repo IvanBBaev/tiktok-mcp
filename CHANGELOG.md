@@ -28,7 +28,7 @@ plumbing stay in the commit history where they belong.
   privacy and schedule. A "no" voids the plan, and a dismissed dialog leaves it
   valid. A batch asks once for all its items. A scheduled post asks when it is
   queued, not again when `run-queue` sends it. The new `TT_ELICITATION`
-  setting is `auto` (default), `off` or `required`; `required` refuses
+  setting supports `auto`, `off` and `required`. The default `required` refuses
   clients that cannot show the dialog. There are three new error codes:
   `consent_declined`, `consent_cancelled` and `consent_unavailable`. See
   TOOLS.md § 2.6.6.
@@ -122,6 +122,8 @@ plumbing stay in the commit history where they belong.
   webhook reception and event listing, publish-status subscriptions and
   `tiktok_get_embed` **Experimental**. These features remain available with
   the same configuration, outside the compatibility policy until promoted.
+- Plan applies require form elicitation by default. Check `consent_dialog`
+  in `tiktok_get_auth_status`. Applying without a dialog now returns a note.
 
 ## [1.0.0] - 2026-10-23
 

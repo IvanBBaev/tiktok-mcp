@@ -42,6 +42,27 @@ here assumes the app credentials are already in place — if not, start with
 - **Restart the client after editing its config.** Most clients read MCP
   configuration only at startup, and "quit" means quit — not close the window.
 
+## Consent dialog support
+
+Run `tiktok_get_auth_status` on the connected client. Check `consent_dialog`
+again after an upgrade. No live TikTok write is needed for this check.
+
+| Client | Live form support | Last live verification |
+|---|---|---|
+| Claude Code | Unverified | Pending |
+| Claude Desktop | Unverified | Pending |
+| VS Code | Unverified | Pending |
+| Cursor | Unverified | Pending |
+| MCP Inspector | Unverified | Pending |
+
+The server-side capability checks were tested on 2026-12-22. Client versions
+may differ. Use the actual session result:
+
+- `active` means the client advertised form support. A dialog failure still blocks the write.
+- `unavailable` means the client did not advertise forms. The default refuses a plan apply.
+  Choosing `TT_ELICITATION=auto` allows it without separate human confirmation.
+- `off` means the operator disabled dialogs, regardless of capability.
+
 ## Which launch command
 
 Two forms appear below. Pick one and use it consistently.

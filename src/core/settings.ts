@@ -618,7 +618,7 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     packagesDeny: c.withDefault('TT_PACKAGES_DENY', listOf(TOOL_PACKAGES, 'package'), []),
     packagesReadonly: c.withDefault('TT_PACKAGES_READONLY', flag(), false),
     writeMode: c.withDefault('TT_WRITE_MODE', oneOf(WRITE_MODES), 'plan'),
-    elicitation: c.withDefault('TT_ELICITATION', oneOf(ELICITATION_MODES), 'auto'),
+    elicitation: c.withDefault('TT_ELICITATION', oneOf(ELICITATION_MODES), 'required'),
     planTtlS: c.withDefault(
       'TT_PLAN_TTL_S',
       decimalInt({ min: 1, unit: 'seconds' }),

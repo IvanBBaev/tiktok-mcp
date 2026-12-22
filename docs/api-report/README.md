@@ -2174,6 +2174,7 @@ export interface ProfileStatus {
     };
 }
 export interface AuthStatus {
+    consent_dialog: "active" | "unavailable" | "off";
     disabled_packages: ToolPackage[];
     app_credentials: "present" | "missing";
     profiles: ProfileStatus[];
@@ -2455,6 +2456,7 @@ export declare function mintPlan(ctx: ToolCtx, toolName: string, binding: string
     hint: Hint;
 };
 export declare function inFlightDuplicateError(profile: string): ToolError;
+export declare function withConsentNote<T>(ctx: ToolCtx, planId: string | undefined, result: ToolResult<T>): ToolResult<T>;
 export declare function confirmWrite(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, request: ConsentRequest): Promise<ToolResult<never> | undefined>;
 export declare function runPlanGuards(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, force: boolean): Promise<ToolResult<never> | undefined>;
 export interface ChunkPosition {

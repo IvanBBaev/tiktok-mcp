@@ -580,6 +580,11 @@ const INTERPOLATION_ALLOWANCE = 40;
  */
 const COMPOSED: ReadonlyMap<string, string> = new Map([
   [
+    'src/tools/publish-common.ts: [...existing, consentNote]',
+    'withConsentNote appends only below MAX_HINTS. A full draft already has a journal note ' +
+      'and combines the two messages without growing the array.',
+  ],
+  [
     'src/tools/publish-common.ts: const hints = result.hints ?? []',
     'waitIfAsked prepends one poll hint to whatever dispatchWrite returned. Its three ' +
       'unshift calls are mutually exclusive — the no-wait branch returns, and the timeout ' +

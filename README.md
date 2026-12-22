@@ -87,7 +87,9 @@ other arguments identical. If anything changes, request a new preview.
 - **Plan-then-execute write safety** (the headline feature): there is no `apply`
   boolean. A publish call **without** a `plan_id` validates everything and
   returns a non-mutating preview plus a single-use `plan_id`; calling again with
-  that token executes **exactly** the previewed payload. The token is random
+  that token asks for human confirmation in a form by default. Without form
+  support the server refuses the apply. Approval executes **exactly** the
+  previewed payload. The token is random
   (never payload-derived), bound to a SHA-256 digest of the fully resolved
   request, TTL-limited (10 min), and consumed before the upload — so an injected
   instruction cannot fabricate one and a retry cannot double-post.
@@ -372,7 +374,7 @@ knobs. See [.env.example](.env.example) for a template and
 | `TT_PACKAGES_DENY` | no | — | Packages forced off regardless of `TT_TOOL_PACKAGES` (deny wins). |
 | `TT_PACKAGES_READONLY` | no | `0` | `1` registers only read-only tools (unregisters `publish-write`). |
 | `TT_WRITE_MODE` | no | `plan` | `plan` (default — preview then `plan_id`), `apply` (**trusted automation only: no injection resistance**), or `deny` (the `publish-write` package is not registered). |
-| `TT_ELICITATION` | no | `auto` | Consent dialog on a plan apply: `auto` (ask when the client supports MCP elicitation), `off`, or `required` (refuse clients that cannot show it). A "no" voids the plan. |
+| `TT_ELICITATION` | no | `required` | Check `tiktok_get_auth_status.consent_dialog` before applying a plan. `required` refuses clients without forms. `auto` allows them to apply without human confirmation. `off` skips dialogs for all clients. A "no" voids the plan. |
 | `TT_PLAN_TTL_S` | no | `600` | Lifetime of a minted `plan_id`; an expired plan fails with `plan_not_found` and needs a fresh preview. |
 | `TT_PLAN_MAX_OUTSTANDING` | no | `32` | Cap on the in-memory plan store; oldest plans evicted first. |
 | `TT_DEFAULT_AIGC_LABEL` | no | `1` | Default for the AIGC (`is_aigc`) label on posts — on, because MCP-driven content is typically AI-assisted. |
@@ -537,7 +539,8 @@ In plan mode, an individual video or photo post or draft follows these steps.
    fresh single-use `plan_id` (`plan_` + 32 hex chars, 10-minute TTL). A
    direct-post call missing `privacy_level` returns `mode:"plan_incomplete"` and
    **no token is minted**.
-2. **Execute** — call the **same tool again with that `plan_id`**. The payload
+2. **Execute** — call the **same tool again with that `plan_id`**. By default,
+   approve the dialog in your client. A rejection voids the plan. The payload
    is re-resolved through the identical code path, a SHA-256 digest is compared
    (`timingSafeEqual`) against the plan, the duplicate guard runs, and the plan
    is **consumed atomically before** the init is dispatched — so an MCP-client

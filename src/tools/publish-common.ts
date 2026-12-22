@@ -94,6 +94,7 @@ import {
 import {
   hintEnum,
   hintToken,
+  MAX_HINTS,
   quotedHintToken,
   type Hint,
   type ToolError,
@@ -932,6 +933,33 @@ function planRefused(
   return { ok: false, error };
 }
 
+// A full draft result already has inbox, polling and journal guidance.
+// Keep all three and combine the two notes in that case.
+export function withConsentNote<T>(
+  ctx: ToolCtx,
+  planId: string | undefined,
+  result: ToolResult<T>,
+): ToolResult<T> {
+  if (
+    !result.ok ||
+    ctx.consented === true ||
+    (planId !== undefined && ctx.confirm !== undefined)
+  )
+    return result;
+  const consentNote: Hint = {
+    type: 'note',
+    text: 'No confirmation dialog was shown for this write.',
+  };
+  const existing = result.hints ?? [];
+  if (existing.length >= MAX_HINTS) {
+    const note = existing.find((hint) => hint.type === 'note');
+    if (note !== undefined) note.text += ' ' + consentNote.text;
+  } else {
+    result.hints = [...existing, consentNote];
+  }
+  return result;
+}
+
 /**
  * The human checkpoint of § 2.6.6, between step 4 and step 5: an apply that
  * carries a `plan_id` asks the user through the client's consent dialog before
@@ -1529,14 +1557,18 @@ export async function executeWrite<S extends WriteSource>(
   });
   if (declined !== undefined) return declined;
   if (args.run_at !== undefined)
-    return await hooks.schedule(ctx, {
-      toolName,
-      args,
-      runAt: args.run_at,
+    return withConsentNote(
+      ctx,
       planId,
-      expectation,
-      title,
-    });
+      await hooks.schedule(ctx, {
+        toolName,
+        args,
+        runAt: args.run_at,
+        planId,
+        expectation,
+        title,
+      }),
+    );
   const guard = await runPlanGuards(ctx, planId, expectation, args.force === true);
   if (guard !== undefined) return guard;
   const result = await dispatchWrite(ctx, {
@@ -1553,5 +1585,5 @@ export async function executeWrite<S extends WriteSource>(
   if (hooks.mode === 'MEDIA_UPLOAD' && waited.ok && waited.data.status !== 'FAILED') {
     waited.hints = [draftInboxHint(), ...waited.hints];
   }
-  return waited;
+  return withConsentNote(ctx, planId, waited);
 }

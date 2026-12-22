@@ -56,7 +56,7 @@ test('an empty environment yields exactly the documented defaults', () => {
     packagesDeny: [],
     packagesReadonly: false,
     writeMode: 'plan',
-    elicitation: 'auto',
+    elicitation: 'required',
     planTtlS: 600,
     planMaxOutstanding: 32,
     defaultAigcLabel: true,

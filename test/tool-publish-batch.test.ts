@@ -77,6 +77,7 @@ async function withHarness<T>(
     }
     await writeFile(envFile, `${lines.join('\n')}\n`, { mode: 0o600 });
     const settings = loadSettings({
+      TT_ELICITATION: 'auto',
       TT_ENV_FILE: envFile,
       TT_CLIENT_KEY: 'test-client-key',
       TT_CLIENT_SECRET: 'test-secret',
@@ -400,6 +401,22 @@ test('run_at on the batch schedules every item instead of sending it', async () 
       ],
     );
     assert.equal(h.inits.size, 0);
+  });
+});
+
+test('auto reports the skipped dialog once per batch', async () => {
+  await withHarness({ TT_ELICITATION: 'auto' }, async (h) => {
+    const preview = dataOf(await batch(h, { items: TWO_PROFILES }));
+    assert.equal(preview.mode, 'plan');
+    if (preview.mode !== 'plan') return;
+    const result = await batch(h, { items: TWO_PROFILES, plan_id: preview.plan_id });
+    assert.equal(dataOf(result).mode, 'applied');
+    assert.equal(
+      result.hints?.filter(
+        (hint) => hint.type === 'note' && hint.text.includes('No confirmation dialog'),
+      ).length,
+      1,
+    );
   });
 });
 

@@ -3116,7 +3116,7 @@ test('§ 2.6.6: a client with form elicitation gets the consent dialog', async (
   }
 });
 
-test('§ 2.6.6: a client without elicitation gets no dialog, and plan_id stays the floor', async () => {
+test('§ 2.6.6: a client without elicitation exposes no dialog to the tool', async () => {
   const { client, close } = await connectedClient({
     packages: packagesOf(consentProbeTool()),
   });

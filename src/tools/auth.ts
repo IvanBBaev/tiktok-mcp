@@ -80,6 +80,7 @@ export interface ProfileStatus {
 }
 
 export interface AuthStatus {
+  consent_dialog: 'active' | 'unavailable' | 'off';
   disabled_packages: ToolPackage[];
   app_credentials: 'present' | 'missing';
   profiles: ProfileStatus[];
@@ -200,7 +201,13 @@ export const getAuthStatusTool = defineTool<AuthStatusInput, AuthStatus>({
     const { appCredentials, profiles: summaries } = await readAuthSnapshot(ctx.api);
     const rows = summaries.map(toRow);
     const enabled = resolveEnabledPackages(ctx.api.settings);
-    const data = {
+    const data: AuthStatus = {
+      consent_dialog:
+        ctx.api.settings.elicitation === 'off'
+          ? 'off'
+          : ctx.confirm === undefined
+            ? 'unavailable'
+            : 'active',
       app_credentials: appCredentials,
       profiles: rows,
       disabled_packages: TOOL_PACKAGES.filter((pkg) => !enabled.includes(pkg)),

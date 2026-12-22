@@ -145,8 +145,8 @@ export const SECTIONS: readonly Section[] = [
       {
         name: 'TT_ELICITATION',
         comment: [
-          'Consent dialog on a plan apply: auto (ask when the client supports',
-          'elicitation, default) | off | required (refuse clients without it).',
+          'Consent dialog on a plan apply: required (default, refuse clients without',
+          'form elicitation) | auto (ask when supported) | off (never ask).',
         ],
         render: 'default',
       },

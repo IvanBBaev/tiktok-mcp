@@ -402,9 +402,12 @@ The dialog is asked **once per approval**:
 
 | Value | Behavior |
 |---|---|
-| `auto` (default) | Ask when the client can show the dialog. Otherwise `plan_id` stays the only checkpoint, as before. |
+| `auto` | Ask when the client can show the dialog. Otherwise `plan_id` stays the only checkpoint, as before. |
 | `off` | Never ask. |
-| `required` | Ask, and refuse a plan apply from a client that cannot show the dialog with `consent_unavailable` (`details.reason: "unsupported"`). Batch items and `run-queue` replays are exempt, because their consent was already given. |
+| `required` (default) | Ask, and refuse a plan apply from a client that cannot show the dialog with `consent_unavailable` (`details.reason: "unsupported"`). Batch items and `run-queue` replays are exempt, because their consent was already given. |
+
+Successful applies without a dialog include a `note` hint. A batch reports it
+once. A scheduled write reports it when queued. See [client support](CLIENTS.md#consent-dialog-support).
 
 ### 2.7 `wait_for_completion` policy
 
@@ -577,7 +580,7 @@ seven. Per-tool sections list only additions.
 | `possible_duplicate` | no | "A publish attempt with an identical payload (same media, text and settings — the guard matches the whole resolved request, not any single field) on account '<profile>' was journaled at <ts> with outcome '<ok\|unknown>'<, publish_id <id>>. Verify with tiktok_get_publish_status and tiktok_list_publish_journal that no post was created. Only if confirmed, re-preview and apply with force: true." In-flight form (§ 2.6.5), `details: { in_flight: true }`: "A publish attempt with an identical payload on account '<profile>' is being sent right now. Wait for it to finish, then check tiktok_list_publish_journal and tiktok_get_publish_status. Only if no post was created, re-preview and apply with force: true." |
 | `consent_declined` | no | "The user declined this write in the confirmation dialog. Nothing was sent and the plan_id is now void. Do not retry; ask the user what to change, then preview again." (§ 2.6.6) |
 | `consent_cancelled` | no | "The confirmation dialog was closed without an answer. Nothing was sent and the plan_id is still valid until it expires. Ask the user whether to go ahead; only if they say yes, call the tool again with the same arguments and plan_id." (§ 2.6.6) |
-| `consent_unavailable` | no | `details: { reason: "unsupported" }`: "This server requires a confirmation dialog for every write (TT_ELICITATION=required) and this MCP client does not support elicitation. Nothing was sent. Use a client that supports elicitation, or ask the operator to change TT_ELICITATION." `details: { reason: "failed" }`: "The confirmation dialog could not be shown (the elicitation request failed). Nothing was sent and the plan_id is still valid. Try the same call again once; if it fails again, tell the user." (§ 2.6.6) |
+| `consent_unavailable` | no | `details: { reason: "unsupported" }`: "This server requires a confirmation dialog for every write (TT_ELICITATION=required) and this MCP client does not support elicitation. Nothing was sent. Use a client that supports form elicitation. TT_ELICITATION=auto allows clients without it to apply a plan without separate human confirmation." `details: { reason: "failed" }`: "The confirmation dialog could not be shown (the elicitation request failed). Nothing was sent and the plan_id is still valid. Try the same call again once; if it fails again, tell the user." (§ 2.6.6) |
 | `network_unsent` | no | "The network failed before the publish request was sent — TikTok received nothing and no post was created (journal outcome 'error'). When the connection recovers, generate a fresh preview and apply with the new plan_id." |
 | `network_ambiguous` | no | "The network failed after the publish request may already have been sent — the post MAY exist upstream. Do NOT apply again. Check tiktok_list_publish_journal (the latest entry will show outcome 'unknown') and tiktok_get_publish_status or tiktok_list_videos first; retry only if no post exists, with a fresh preview." Also the answer to a caller cancellation that lands while the send is in flight (CC-G4); after the init it carries `details: { publish_id }`. |
 | `media_root_not_configured` | no | "source \"file\" is disabled: the operator has not set TT_MEDIA_ROOT (the only directory this server may read media from). Ask the user to set TT_MEDIA_ROOT in the server configuration and restart, or host the media on a verified URL and use source \"url\"." |
@@ -693,7 +696,7 @@ Notes:
   | `account` | string | no | configured profile | (common, § 2.2) |
   | `probe` | boolean | no | default `false` | "true = make one live user-info request to confirm the token works. false (default) = report from local state only, no network." |
 
-- **Output:** `{ app_credentials: "present" | "missing", disabled_packages: string[], profiles: [{ name, is_default, open_id_masked,
+- **Output:** `{ consent_dialog: "active" | "unavailable" | "off", app_credentials: "present" | "missing", disabled_packages: string[], profiles: [{ name, is_default, open_id_masked,
   scopes: string[], token_expires_at, refresh_expires_at, packages: { auth:
   "ok", video: "ok" | "missing_scope:video.list", publish: ...,
   "publish-write": ... }, probe?: { ok, checked_at } }] }` — the per-profile ×

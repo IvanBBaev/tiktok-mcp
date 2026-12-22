@@ -102,6 +102,7 @@ async function withHarness<T>(
       { mode: 0o600 },
     );
     const settings = loadSettings({
+      TT_ELICITATION: 'auto',
       TT_ENV_FILE: envFile,
       TT_CLIENT_KEY: 'test-client-key',
       TT_CLIENT_SECRET: 'test-secret',
@@ -278,6 +279,11 @@ test('apply with run_at queues the approved request, spends the plan, sends noth
     assert.ok(result.ok, JSON.stringify(result));
     const data = result.data as { mode: string; schedule_id: string; run_at: string };
     assert.equal(data.mode, 'scheduled');
+    assert.ok(
+      result.hints?.some(
+        (h) => h.type === 'note' && h.text.includes('No confirmation dialog'),
+      ),
+    );
     assert.match(data.schedule_id, /^sch_[0-9A-Z]{26}$/);
     assert.equal(data.run_at, runAt);
     assert.ok(

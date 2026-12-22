@@ -38,6 +38,7 @@ import { consumePlan, PLAN_ID_PATTERN, type PlanExpectation } from '../mcp/plan-
 import type { Hint, ToolError, ToolResult } from '../mcp/result.js';
 import {
   confirmWrite,
+  withConsentNote,
   mintPlan,
   planLimits,
   type DraftPreview,
@@ -421,11 +422,11 @@ async function applyBatch(
         'The others went ahead. To retry one, preview it again with its own tool.',
     });
   }
-  return {
+  return withConsentNote<PublishBatchData>(ctx, planId, {
     ok: true,
     data: { mode: 'applied', items: applied, succeeded: items.length - failed, failed },
     hints,
-  };
+  });
 }
 
 export const publishBatchTool = defineTool<PublishBatchInput, PublishBatchData>({

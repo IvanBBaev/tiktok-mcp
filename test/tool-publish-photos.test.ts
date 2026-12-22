@@ -270,6 +270,7 @@ async function withCtx<T>(
       { mode: 0o600 },
     );
     const vars: Record<string, string> = {
+      TT_ELICITATION: 'auto',
       TT_ENV_FILE: envFile,
       TT_CLIENT_KEY: 'test-client-key',
       TT_CLIENT_SECRET: 'test-secret',
@@ -1037,7 +1038,9 @@ test('§ 3.12 wait_for_completion polls until the terminal status and returns th
     assert.equal(data.public_post_id, '7300000000000000000');
     assert.equal(countPath(stub, STATUS_PATH), 3);
     // Terminal: no reason left to poll.
-    assert.equal(hintsOf(result).length, 0);
+    assert.deepEqual(hintsOf(result), [
+      { type: 'note', text: 'No confirmation dialog was shown for this write.' },
+    ]);
   });
 });
 
@@ -1065,7 +1068,9 @@ test('§ 3.12 a photo wait that ends in FAILED carries the fail_reason and its A
     assert.equal(data.status, 'FAILED');
     assert.equal(data.fail_reason, 'photo_pull_failed');
     assert.equal(data.fail_recovery, PHOTO_PULL_RECOVERY);
-    assert.equal(hintsOf(result).length, 0);
+    assert.deepEqual(hintsOf(result), [
+      { type: 'note', text: 'No confirmation dialog was shown for this write.' },
+    ]);
   });
 });
 
@@ -1094,7 +1099,9 @@ test('§ 3.13 a waited photo draft that ends in FAILED has its recovery and no i
       hints.some((hint) => hint.action === 'open_tiktok_app'),
       false,
     );
-    assert.equal(hints.length, 0);
+    assert.deepEqual(hints, [
+      { type: 'note', text: 'No confirmation dialog was shown for this write.' },
+    ]);
   });
 });
 
@@ -1116,7 +1123,9 @@ test('§ 3.13 a waited photo draft that ends in FAILED without a reason sets nei
     assert.equal(data.status, 'FAILED');
     assert.equal('fail_reason' in data, false);
     assert.equal('fail_recovery' in data, false);
-    assert.equal(hintsOf(result).length, 0);
+    assert.deepEqual(hintsOf(result), [
+      { type: 'note', text: 'No confirmation dialog was shown for this write.' },
+    ]);
   });
 });
 

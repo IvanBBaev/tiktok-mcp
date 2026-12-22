@@ -381,12 +381,10 @@ other than the one previewed.
   Remote sizes are unknown. Direct posts include privacy, brand disclosures,
   the AI label and interaction switches. A batch uses each item's preview,
   including defaults. Scheduled writes show the queue time. A "no" voids the plan, so an
-  injected retry cannot reuse it. `plan_id` remains the floor: with a client
-  that has no elicitation (or with `TT_ELICITATION=off`), confirmation happens
-  in the client conversation. A deceived model can then still execute a
-  previewed plan, but the digest binding limits this to **exactly the
-  previewed payload**. `TT_ELICITATION=required` closes that gap for
-  operators who want it, at the cost of refusing clients without the dialog.
+  injected retry cannot reuse it. By default, clients without form
+  elicitation cannot apply a plan. With `TT_ELICITATION=auto` on those clients,
+  or `off` on any client, a deceived model can apply the previewed payload
+  without separate human confirmation. The plan digest still binds that payload.
   Residual risk: the dialog is rendered by the client, so a compromised client
   can still approve on the user's behalf.
 

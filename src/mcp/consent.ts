@@ -213,7 +213,7 @@ export function consentUnavailableError(reason: 'unsupported' | 'failed'): ToolE
       reason === 'unsupported'
         ? 'This server requires a confirmation dialog for every write (TT_ELICITATION=required) ' +
           'and this MCP client does not support elicitation. Nothing was sent. Use a client that ' +
-          'supports elicitation, or ask the operator to change TT_ELICITATION.'
+          'supports form elicitation. TT_ELICITATION=auto allows clients without it to apply a plan without separate human confirmation.'
         : 'The confirmation dialog could not be shown (the elicitation request failed). Nothing ' +
           'was sent and the plan_id is still valid. Try the same call again once; if it fails ' +
           'again, tell the user.',

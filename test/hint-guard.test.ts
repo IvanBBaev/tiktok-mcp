@@ -459,6 +459,7 @@ async function withWriteCtx<T>(fn: (ctx: ToolCtx) => Promise<T>): Promise<T> {
     const api: ApiContext = createApiContext({
       profile: 'DEFAULT',
       settings: loadSettings({
+        TT_ELICITATION: 'auto',
         TT_ENV_FILE: envFile,
         TT_CLIENT_KEY: 'test-client-key',
         TT_CLIENT_SECRET: 'test-secret',

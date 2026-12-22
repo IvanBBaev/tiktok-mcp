@@ -131,6 +131,26 @@ test('first run asks for app setup before login and skips a requested probe', as
   }
 });
 
+test('auth status reports form support independently of login', async () => {
+  await withStore([], async (path) => {
+    const ctx = toolCtx(apiCtx(path));
+    const status = async (input: ToolCtx) =>
+      dataOf(await getAuthStatusTool.handler({}, input)).consent_dialog;
+    assert.equal(await status(ctx), 'unavailable');
+    assert.equal(
+      await status({ ...ctx, confirm: () => Promise.resolve('approved' as const) }),
+      'active',
+    );
+    assert.equal(
+      await status({
+        ...ctx,
+        api: { ...ctx.api, settings: { ...ctx.api.settings, elicitation: 'off' } },
+      }),
+      'off',
+    );
+  });
+});
+
 test('a fully granted profile reports every package as ok and needs no hint', async () => {
   await withStore(HEALTHY_DEFAULT, async (path) => {
     const result = await getAuthStatusTool.handler({}, toolCtx(apiCtx(path)));

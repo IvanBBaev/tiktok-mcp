@@ -274,6 +274,7 @@ async function withCtx<T>(
       { mode: 0o600 },
     );
     const vars: Record<string, string> = {
+      TT_ELICITATION: 'auto',
       TT_ENV_FILE: envFile,
       TT_CLIENT_KEY: 'test-client-key',
       TT_CLIENT_SECRET: 'test-secret',
@@ -496,7 +497,9 @@ test('§ 3.11: applying a url plan posts source_info to the inbox init and journ
     assert.equal(second?.type, 'poll');
     assert.equal(second?.tool, 'tiktok_get_publish_status');
     assert.equal(second?.publish_id, DRAFT_PUBLISH_ID);
-    assert.equal(rest.length, 0);
+    assert.deepEqual(rest, [
+      { type: 'note', text: 'No confirmation dialog was shown for this write.' },
+    ]);
 
     const journal = await readJournal(box);
     const intent = oneLine(journal, 'intent');
@@ -915,11 +918,13 @@ test('§ 2.7 / § 3.11: wait_for_completion polls until the terminal SEND_TO_USE
     assert.equal(countPath(stub, STATUS_PATH), 2);
 
     // A terminal status is not a timeout, so no poll hint is attached — the
-    // § 5.3 instruction is the only thing left to say.
+    // § 5.3 instruction comes before the consent note.
     const [only, ...rest] = hintsOf(result);
     assert.equal(only?.type, 'user_action');
     assert.equal(only?.action, 'open_tiktok_app');
-    assert.equal(rest.length, 0);
+    assert.deepEqual(rest, [
+      { type: 'note', text: 'No confirmation dialog was shown for this write.' },
+    ]);
 
     assert.equal(oneLine(await readJournal(box), 'outcome')['result'], 'ok');
   });
