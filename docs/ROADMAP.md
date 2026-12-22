@@ -736,6 +736,8 @@ Deps — · Status todo · Est 3 h
 Deps ARC-R1 · Status todo · Est 2 h
 
 - **Scope:** cap the size of every upstream response body.
+- **Shared:** src/core/http.ts, src/api/embed.ts, test/{http,embed}.test.ts,
+  docs/{SECURITY,api-report/README}.md and CHANGELOG.md.
 
 #### SEC-R7 — Small input and transport hardening
 Deps — · Status todo · Est 2 h
