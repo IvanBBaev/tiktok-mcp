@@ -1003,7 +1003,7 @@ Deps LGL-R2d · Status done 2026-12-22 · Est 2 h
   site/privacy.html, CHANGELOG.md and pack-manifest.json.
 
 #### LGL-R2f — Recognize and reclaim stale writer locks offline
-Deps LGL-R2e · Status todo · Est 1 h
+Deps LGL-R2e · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** report lock status in purge previews. Only full offline
   cleanup may reclaim stale writer locks using the existing lock protocol.
