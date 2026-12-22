@@ -990,6 +990,18 @@ Deps LGL-R2c · Status done 2026-12-22 · Est 1 h
   test/cli/purge.test.ts, docs/CONFIGURATION.md, docs/api-report/README.md
   and pack-manifest.json.
 
+#### LGL-R2e — Apply local data cleanup offline
+Deps LGL-R2d · Status todo · Est 2 h
+
+- **Scope:** explicit --apply with --profile or --all for credential fields,
+  schedules, journal and webhook logs. Validate all inputs before changes,
+  refuse running jobs and busy locks, preserve unrelated settings and records,
+  and report completed file changes. Test only with isolated synthetic files.
+- **Owns:** src/cli/purge-files.ts.
+- **Shared:** src/cli/{index,purge,purge-logs}.ts, src/mcp/schedule.ts,
+  test/cli/purge.test.ts, docs/{CONFIGURATION,api-report/README}.md,
+  site/privacy.html, CHANGELOG.md and pack-manifest.json.
+
 #### LGL-R2 — Complete the data-deletion story
 Deps LGL-R1 · Status todo · Est 4 h
 
