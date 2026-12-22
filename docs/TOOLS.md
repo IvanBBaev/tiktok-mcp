@@ -327,7 +327,7 @@ validation, the plan verification, the rate bucket, or the write mode.
 | Value | Behavior |
 |---|---|
 | `plan` (default) | The contract above: preview without `plan_id`, execute with it. |
-| `apply` | `plan_id` becomes optional: a call without it executes immediately (validation, pre-flight, duplicate guard, rate bucket, and journal still apply). Trusted automation only: this mode has no injection resistance. |
+| `apply` | `plan_id` becomes optional: a call without it executes immediately (validation, pre-flight, duplicate guard, rate bucket, and journal still apply). Trusted automation only: this mode has no injection resistance. Public visibility requires a successful Direct Post audit for the operator’s app. A public post without a confirmation dialog includes this reminder once per result, including batches. |
 | `deny` | The `publish-write` package is not registered. No runtime error path exists because the tools do not exist. `deny` wins over any package profile. |
 
 #### 2.6.5 Duplicate guard

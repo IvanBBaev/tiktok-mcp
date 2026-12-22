@@ -45,6 +45,7 @@ import {
   type CreatorInfo,
   type DerivedField,
 } from '../api/publish.js';
+import { APPLY_AUDIT_NOTICE } from '../core/settings.js';
 import { TikTokError, isTikTokError } from '../core/errors.js';
 import type { ToolCtx } from '../mcp/define.js';
 import { fileChangedError, invalidParamsError, publishToolError } from '../mcp/errors.js';
@@ -944,6 +945,7 @@ export function withConsentNote<T>(
   ctx: ToolCtx,
   planId: string | undefined,
   result: ToolResult<T>,
+  publicPost = false,
 ): ToolResult<T> {
   if (
     !result.ok ||
@@ -953,7 +955,11 @@ export function withConsentNote<T>(
     return result;
   const consentNote: Hint = {
     type: 'note',
-    text: 'No confirmation dialog was shown for this write.',
+    text:
+      'No confirmation dialog was shown for this write.' +
+      (publicPost && ctx.api.settings.writeMode === 'apply'
+        ? ' ' + APPLY_AUDIT_NOTICE
+        : ''),
   };
   const existing = result.hints ?? [];
   if (existing.length >= MAX_HINTS) {
@@ -1561,6 +1567,8 @@ export async function executeWrite<S extends WriteSource>(
     runAt: args.run_at,
   });
   if (declined !== undefined) return declined;
+  const publicPost =
+    hooks.mode === 'DIRECT_POST' && hooks.privacy === 'PUBLIC_TO_EVERYONE';
   if (args.run_at !== undefined)
     return withConsentNote(
       ctx,
@@ -1573,6 +1581,7 @@ export async function executeWrite<S extends WriteSource>(
         expectation,
         title,
       }),
+      publicPost,
     );
   const guard = await runPlanGuards(ctx, planId, expectation, args.force === true);
   if (guard !== undefined) return guard;
@@ -1590,5 +1599,5 @@ export async function executeWrite<S extends WriteSource>(
   if (hooks.mode === 'MEDIA_UPLOAD' && waited.ok && waited.data.status !== 'FAILED') {
     waited.hints = [draftInboxHint(), ...waited.hints];
   }
-  return withConsentNote(ctx, planId, waited);
+  return withConsentNote(ctx, planId, waited, publicPost);
 }

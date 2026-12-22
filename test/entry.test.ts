@@ -160,6 +160,8 @@ test('TT_HTTP_INSECURE on a loopback bind starts the http server without either 
         TT_TRANSPORT: 'http',
         TT_HTTP_HOST: '127.0.0.1',
         TT_HTTP_INSECURE: '1',
+        TT_TOOL_PACKAGES: 'all',
+        TT_WRITE_MODE: 'apply',
         TT_HTTP_TOKEN: 'entry-test-http-token-0123456789',
         TT_PORT: String(await freePort()),
       },
@@ -205,6 +207,10 @@ test('TT_HTTP_INSECURE on a loopback bind starts the http server without either 
     // The startup line is the proof the warnings had their chance: both are
     // logged after the bind and before it.
     assert.match(stderr, /serving MCP over http/);
+    assert.match(
+      stderr,
+      /Public visibility requires your app to pass TikTok’s Direct Post audit/,
+    );
     assert.doesNotMatch(stderr, /TT_HTTP_INSECURE=1/);
     assert.doesNotMatch(stderr, /TT_HTTP_ALLOWED_HOSTS is unset/);
     assert.ok(!stderr.includes('entry-test-http-token-0123456789'));

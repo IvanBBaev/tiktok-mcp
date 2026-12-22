@@ -55,6 +55,7 @@ import type { Logger } from '../core/log.js';
 import {
   DEFAULT_PROFILE,
   isLoopbackHost,
+  APPLY_AUDIT_NOTICE,
   resolveEnabledPackages,
   type Settings,
 } from '../core/settings.js';
@@ -409,6 +410,13 @@ const settingsCheck: Check = {
         `write mode ${settings.writeMode}, log level ${settings.logLevel}, ` +
           `packages ${packages.join(', ')}`,
       ),
+      ...(settings.writeMode === 'apply' && packages.includes('publish-write')
+        ? [
+            warn(
+              'TT_WRITE_MODE=apply is for trusted automation only. ' + APPLY_AUDIT_NOTICE,
+            ),
+          ]
+        : []),
     ]);
   },
 };

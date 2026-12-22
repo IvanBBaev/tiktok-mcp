@@ -1367,8 +1367,37 @@ test('TT_WRITE_MODE=apply executes without a plan_id and journals an empty plan'
     const result = await withFetch(fakeApi(), async () => run(ctx, previewArgs()));
 
     assert.equal(appliedOf(result).publish_id, 'v_pub_url~test.123');
+    assert.ok(!hintsOf(result).some((h) => h.text.includes('Direct Post audit')));
     // The honest record of "nothing approved this".
     assert.equal(linesOf(await readJournal(dir), 'intent')[0]?.['plan_id'], '');
+  });
+});
+
+test('apply mode explains the audit requirement on a public direct post', async () => {
+  await withCtx({ TT_WRITE_MODE: 'apply' }, async (ctx) => {
+    const result = await withFetch(fakeApi(), async () =>
+      run(ctx, previewArgs({ privacy_level: 'PUBLIC_TO_EVERYONE' })),
+    );
+    assert.equal(appliedOf(result).mode, 'applied');
+    assert.ok(hintsOf(result).some((h) => h.text.includes('Direct Post audit')));
+  });
+});
+
+test('apply mode includes the audit reminder when queueing a public post', async () => {
+  await withCtx({ TT_WRITE_MODE: 'apply' }, async (ctx) => {
+    const stub = fakeApi();
+    const result = await withFetch(stub, async () =>
+      run(
+        ctx,
+        previewArgs({
+          privacy_level: 'PUBLIC_TO_EVERYONE',
+          run_at: new Date(ctx.api.clock.now() + 3600000).toISOString(),
+        }),
+      ),
+    );
+    assert.ok(result.ok, JSON.stringify(result));
+    assert.ok(hintsOf(result).some((h) => h.text.includes('Direct Post audit')));
+    assert.equal(countPath(stub, INIT_PATH), 0);
   });
 });
 

@@ -429,11 +429,16 @@ async function applyBatch(
         'The others went ahead. To retry one, preview it again with its own tool.',
     });
   }
-  return withConsentNote<PublishBatchData>(ctx, planId, {
-    ok: true,
-    data: { mode: 'applied', items: applied, succeeded: items.length - failed, failed },
-    hints,
-  });
+  return withConsentNote<PublishBatchData>(
+    ctx,
+    planId,
+    {
+      ok: true,
+      data: { mode: 'applied', items: applied, succeeded: items.length - failed, failed },
+      hints,
+    },
+    items.some((item) => item.args['privacy_level'] === 'PUBLIC_TO_EVERYONE'),
+  );
 }
 
 export const publishBatchTool = defineTool<PublishBatchInput, PublishBatchData>({

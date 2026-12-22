@@ -148,6 +148,8 @@ plumbing stay in the commit history where they belong.
   authorization removal webhooks. Preserve running jobs and publish history.
 - Limit new scheduled publishes to 7 days ahead. An invalid batch time
   leaves the plan available for a corrected apply.
+- Warn operators using `TT_WRITE_MODE=apply` about the Direct Post audit
+  requirement at startup, in `doctor` and on public writes without a dialog.
 
 ## [1.0.0] - 2026-10-23
 

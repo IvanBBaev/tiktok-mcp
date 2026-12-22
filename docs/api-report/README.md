@@ -1117,6 +1117,7 @@ export declare const PACKAGE_SELECTORS: readonly [
 ];
 export type PackageSelector = (typeof PACKAGE_SELECTORS)[number];
 export declare function resolveEnabledPackages(settings: Settings): readonly ToolPackage[];
+export declare const APPLY_AUDIT_NOTICE = "Public visibility requires your app to pass TikTok\u2019s Direct Post audit. Unaudited apps can post only to SELF_ONLY.";
 export declare const DEFAULT_PROFILE = "DEFAULT";
 export declare const HTTP_TOKEN_MIN_LENGTH = 32;
 export interface Settings {
@@ -2468,7 +2469,7 @@ export declare function mintPlan(ctx: ToolCtx, toolName: string, binding: string
     hint: Hint;
 };
 export declare function inFlightDuplicateError(profile: string): ToolError;
-export declare function withConsentNote<T>(ctx: ToolCtx, planId: string | undefined, result: ToolResult<T>): ToolResult<T>;
+export declare function withConsentNote<T>(ctx: ToolCtx, planId: string | undefined, result: ToolResult<T>, publicPost?: boolean): ToolResult<T>;
 export declare function confirmWrite(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, request: ConsentRequest): Promise<ToolResult<never> | undefined>;
 export declare function runPlanGuards(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, force: boolean): Promise<ToolResult<never> | undefined>;
 export interface ChunkPosition {

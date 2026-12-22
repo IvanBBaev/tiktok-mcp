@@ -111,7 +111,7 @@ path of the server.
 | `env file` | Where the env file is, or that there is none and configuration comes from the process environment only. Warnings here are parse problems: duplicate keys, unknown `TT_*` keys. |
 | `permissions` | POSIX mode of the env file. Anything but `0600` is a warning, and on a terminal `doctor` offers to `chmod` it. On Windows it is an info row with the optional `icacls` command as text — the server never runs it. |
 | `config schema` | The env-file layout version, plus any `.pre-schema<N>` backup left behind by a migration (they hold old credentials — delete them once you no longer need them). |
-| `settings` | Every bad `TT_*` variable at once, or the effective write mode, log level and enabled packages. |
+| `settings` | Every bad `TT_*` variable at once, or the effective write mode, log level and enabled packages. With writes enabled, `apply` warns that public visibility requires the app to pass TikTok’s Direct Post audit. |
 | `env lock` | Whether `<envfile>.lock` is held right now, and whether it is stale. |
 | `app credentials` | Whether `TT_CLIENT_KEY` and `TT_CLIENT_SECRET` are set. |
 | `profiles` | Which profiles exist and which one is active. |

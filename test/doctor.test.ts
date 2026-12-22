@@ -2454,3 +2454,24 @@ test('doctor offline lists schedule metadata without reading scheduled payloads'
     await f.cleanup();
   }
 });
+
+test('doctor warns about app audit only when apply mode exposes writes', async () => {
+  const f = await fixture();
+  try {
+    await writeEnvFile(f, authorizedLines());
+    const env = { TT_TOOL_PACKAGES: 'all', TT_WRITE_MODE: 'apply' };
+    const active = await run(f, ['--offline'], {}, env);
+    assert.match(active.out, /\[warn\] settings: TT_WRITE_MODE=apply.*Direct Post audit/);
+    const overrides: Record<string, string>[] = [
+      { TT_WRITE_MODE: 'plan' },
+      { TT_PACKAGES_READONLY: '1' },
+      { TT_TOOL_PACKAGES: 'core' },
+    ];
+    for (const override of overrides) {
+      const disabled = await run(f, ['--offline'], {}, { ...env, ...override });
+      assert.doesNotMatch(disabled.out, /Direct Post audit/);
+    }
+  } finally {
+    await f.cleanup();
+  }
+});

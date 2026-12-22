@@ -51,6 +51,7 @@ interface Harness {
 async function withHarness<T>(
   env: Record<string, string>,
   fn: (h: Harness) => Promise<T>,
+  allowPublic = false,
 ): Promise<T> {
   resetPlanStore();
   resetRateBuckets();
@@ -115,13 +116,18 @@ async function withHarness<T>(
             creator_avatar_url: 'https://cdn.example.com/avatar.jpg',
             creator_username: 'creator',
             creator_nickname: 'Creator',
-            privacy_level_options: ['SELF_ONLY'],
+            privacy_level_options: allowPublic
+              ? ['SELF_ONLY', 'PUBLIC_TO_EVERYONE']
+              : ['SELF_ONLY'],
             comment_disabled: false,
             duet_disabled: true,
             stitch_disabled: false,
             max_video_post_duration_sec: 300,
           }),
         );
+      }
+      if (allowPublic && path === '/v2/post/publish/video/init/') {
+        return Promise.resolve(ttEnvelope({ publish_id: 'v_pub_url~test.123' }));
       }
       if (path === INBOX_INIT_PATH) {
         const auth = new Headers(init?.headers).get('authorization') ?? '';
@@ -621,4 +627,32 @@ test('§ 2.6.6: a dismissed batch dialog sends nothing and keeps the plan applia
     );
     assert.equal(applied.mode, 'applied');
   });
+});
+
+test('apply mode reports the audit requirement once for a mixed public batch', async () => {
+  await withHarness(
+    { TT_WRITE_MODE: 'apply' },
+    async (h) => {
+      const result = await batch(h, {
+        items: [
+          draftItem('draft.mp4'),
+          {
+            tool: 'tiktok_post_video',
+            args: {
+              source: 'url',
+              video_url: VERIFIED_PREFIX + 'direct.mp4',
+              privacy_level: 'PUBLIC_TO_EVERYONE',
+            },
+          },
+        ],
+      });
+      const data = dataOf(result);
+      assert.ok(data.mode === 'applied' && data.succeeded === 2, JSON.stringify(data));
+      assert.equal(
+        result.hints?.filter((hint) => hint.text.includes('Direct Post audit')).length,
+        1,
+      );
+    },
+    true,
+  );
 });

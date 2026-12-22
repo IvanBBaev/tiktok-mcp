@@ -44,7 +44,8 @@ function nodeMajor(): number {
  */
 async function startServer(): Promise<void> {
   const { buildServerRuntime, packageVersion } = await import('./runtime.js');
-  const { isLoopbackHost } = await import('./core/settings.js');
+  const { isLoopbackHost, resolveEnabledPackages, APPLY_AUDIT_NOTICE } =
+    await import('./core/settings.js');
   const {
     envFilePath,
     snapshot,
@@ -56,6 +57,13 @@ async function startServer(): Promise<void> {
   } = await buildServerRuntime(process.env);
 
   for (const warning of snapshot.warnings) log.warn(warning, { env_file: envFilePath });
+
+  if (
+    settings.writeMode === 'apply' &&
+    resolveEnabledPackages(settings).includes('publish-write')
+  ) {
+    log.warn('TT_WRITE_MODE=apply is for trusted automation only. ' + APPLY_AUDIT_NOTICE);
+  }
 
   const { createServer, connectStdio } = await import('./mcp/server.js');
   const { PACKAGES } = await import('./tools/index.js');

@@ -232,7 +232,10 @@ binds a redirect shape that is not registered (CC-A8).
   re-plan, by design.
 - **`apply`.** `plan_id` becomes optional: a write call without one executes
   directly. Documented warning, verbatim: **"trusted automation only: this
-  mode has no injection resistance"**.
+  mode has no injection resistance"**. Public visibility requires the
+  operator’s app to pass TikTok’s Direct Post audit. Unaudited apps can
+  post only to `SELF_ONLY`. When writes are enabled, startup and `doctor`
+  warn about this requirement. Neither verifies the app’s audit status.
 - **`deny`.** The `publish-write` package is not registered at all.
 
 **`TT_ELICITATION` — the consent dialog** (TOOLS.md § 2.6.6). When the MCP

@@ -135,6 +135,10 @@ export function resolveEnabledPackages(settings: Settings): readonly ToolPackage
   return TOOL_PACKAGES.filter((pkg) => selected.has(pkg));
 }
 
+/** Operator guidance only. The creator response determines allowed audiences. */
+export const APPLY_AUDIT_NOTICE =
+  'Public visibility requires your app to pass TikTok’s Direct Post audit. Unaudited apps can post only to SELF_ONLY.';
+
 /** `TT_LOG_LEVEL` — `satisfies` keeps this in lockstep with `core/log`. */
 const LOG_LEVELS = [
   'debug',
