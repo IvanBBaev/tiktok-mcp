@@ -853,6 +853,13 @@ Deps ARC-R10a · Status done 2026-12-22 · Est 1 h
 Deps ARC-R5 · Status todo · Est 6 h
 
 - **Scope:** move the mutable runtime state into one `RuntimeState` object.
+  ARC-R10a through ARC-R10f cover publishing, completion and HTTP state.
+  Finish by isolating adopted credentials, refresh flights and spent tokens.
+- **Owns:** src/core/oauth/state.ts.
+- **Shared:** src/core/{oauth,runtime-state}.ts, src/{runtime,index}.ts,
+  src/api/context.ts, src/cli/login.ts, src/mcp/webhook.ts,
+  test/{runtime,oauth,login,doctor,webhook,schedule}.test.ts,
+  docs/{ARCHITECTURE,AUTH,CONTRACTS}.md, docs/api-report/README.md and pack-manifest.json.
 
 #### SEC-R3 — Host/Origin gate on the OAuth callback listener
 Deps — · Status done 2026-12-22 · Est 2 h
