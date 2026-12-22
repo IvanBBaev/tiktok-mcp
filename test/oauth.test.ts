@@ -559,6 +559,63 @@ test('cc-a4: a token outside the skew window is used as is, with no request at a
   }
 });
 
+test('cc-a4: refresh begins exactly at the skew boundary', async () => {
+  const fx = await fixture({ tokenRefreshSkewS: 600 });
+  try {
+    await fx.write(storedTokens({ TT_TOKEN_EXPIRES_AT: INSIDE_SKEW_EXPIRES_AT }));
+    const stub = scriptFetch([tokenResponse()]);
+    const token = await withFetch(stub, () =>
+      ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
+        env: fx.env,
+        settings: fx.settings,
+        clock: fx.clock,
+        logger: fx.logger,
+      }),
+    );
+    assert.equal(token, 'act.new');
+    assert.equal(stub.calls.length, 1);
+  } finally {
+    await fx.cleanup();
+  }
+});
+
+for (const missing of [
+  'TT_ACCESS_TOKEN',
+  'TT_TOKEN_EXPIRES_AT',
+  'TT_REFRESH_EXPIRES_AT',
+  'TT_REFRESH_TOKEN',
+]) {
+  test(`an incomplete record missing ${missing} cannot supply cached access`, async () => {
+    const fx = await fixture();
+    try {
+      const vars = storedTokens();
+      delete vars[missing];
+      await fx.write(vars);
+      const stub = scriptFetch([tokenResponse()]);
+      const attempt = withFetch(stub, () =>
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
+          env: fx.env,
+          settings: fx.settings,
+          clock: fx.clock,
+          logger: fx.logger,
+        }),
+      );
+      if (missing === 'TT_REFRESH_TOKEN') {
+        await assert.rejects(
+          attempt,
+          (err: unknown) => isTikTokError(err) && err.code === 'auth_expired',
+        );
+        assert.equal(stub.calls.length, 0);
+      } else {
+        assert.equal(await attempt, 'act.new');
+        assert.equal(stub.calls.length, 1);
+      }
+    } finally {
+      await fx.cleanup();
+    }
+  });
+}
+
 test('cc-a4: a token inside the skew window is refreshed proactively', async () => {
   const fx = await fixture();
   try {
@@ -2241,6 +2298,38 @@ test('a busy lock over a file that cannot be re-read surfaces the busy error', a
       );
     });
     assert.equal(stub.calls.length, 0);
+  } finally {
+    await fx.cleanup();
+  }
+});
+
+test('a failed refresh is not recovered as lock contention even when a sibling wrote a fresh record', async () => {
+  const fx = await fixture();
+  try {
+    await fx.write(storedTokens({ TT_TOKEN_EXPIRES_AT: INSIDE_SKEW_EXPIRES_AT }));
+    const { stub, bodies } = rotatingStub(
+      fx,
+      storedTokens({
+        TT_REFRESH_TOKEN: 'rft.rotated-by-sibling',
+        TT_ACCESS_TOKEN: 'act.from-sibling',
+      }),
+      oauthErrorResponse('invalid_request'),
+    );
+    await assert.rejects(
+      withFetch(stub, () =>
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
+          env: fx.env,
+          settings: fx.settings,
+          clock: fx.clock,
+          logger: fx.logger,
+        }),
+      ),
+      (err: unknown) =>
+        isTikTokError(err) &&
+        err.code === 'oauth_error' &&
+        err.apiCode === 'invalid_request',
+    );
+    assert.equal(bodies.length, 2);
   } finally {
     await fx.cleanup();
   }

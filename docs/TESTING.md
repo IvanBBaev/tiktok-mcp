@@ -1188,3 +1188,13 @@ test failures (92.3%), one timeout and zero passing mutants. Reversing the
 cannot finish. The probe stops that child after five seconds and reports it
 separately. This score covers only the listed operators. The focused tests
 include equal timestamps at capacity and differences between field maps.
+
+For `src/core/oauth.ts`, run `node build/scripts/mutate-operators.js oauth`
+after the build. The child process gets a fresh temporary directory and a
+minimal environment. The tests use synthetic profiles and stubbed requests.
+
+On 2026-12-22, 47 of 54 mutations (87.0%) completed with test failures.
+The other seven also produced failing tests before the five-second timeout
+and are counted separately. No mutant passed. The six regression cases
+exercise each missing token or expiry, the exact refresh boundary and the
+error returned when a retry fails after a concurrent credential rotation.

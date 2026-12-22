@@ -1,13 +1,19 @@
 // Manual operator mutation probe. Every child gets a fresh module graph.
 // No source, build output or installed package is rewritten.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const target = new URL('../src/mcp/plan-store.js', import.meta.url);
-const suite = new URL('../test/plan-store.test.js', import.meta.url);
+const name = process.argv[2] ?? 'plan-store';
+if (name !== 'plan-store' && name !== 'oauth')
+  throw new Error('Expected plan-store or oauth');
+const modulePath = name === 'oauth' ? 'core/oauth' : 'mcp/plan-store';
+const target = new URL(`../src/${modulePath}.js`, import.meta.url);
+const suite = new URL(`../test/${name}.test.js`, import.meta.url);
 const source = readFileSync(target, 'utf8');
 const tree = ts.createSourceFile(target.pathname, source, ts.ScriptTarget.Latest, true);
 const swaps = new Map([
@@ -31,8 +37,10 @@ function visit(node: ts.Node): void {
 }
 visit(tree);
 
-if (process.argv[2] !== undefined) {
-  const change = changes[Number(process.argv[2])];
+if (process.argv[3] !== undefined) {
+  const index = Number(process.argv[3]);
+  const change = changes[index];
+  if (index !== -1 && !change) throw new Error('Invalid mutation index');
   registerHooks({
     load(url, context, nextLoad) {
       if (url !== target.href) return nextLoad(url, context);
@@ -49,12 +57,7 @@ if (process.argv[2] !== undefined) {
   let timedOut = 0;
   if (!changes.length) throw new Error('No operators found');
   for (let i = -1; i < changes.length; i++) {
-    const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), String(i)], {
-      encoding: 'utf8',
-      timeout: 5000,
-      killSignal: 'SIGKILL',
-      env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined },
-    });
+    const run = runSuite(i);
     if (
       i >= 0 &&
       run.error &&
@@ -63,7 +66,10 @@ if (process.argv[2] !== undefined) {
       run.stderr.includes('target loaded')
     ) {
       const { start } = changes[i]!;
-      console.log('timeout at line', tree.getLineAndCharacterOfPosition(start).line + 1);
+      const position = tree.getLineAndCharacterOfPosition(start);
+      console.log(
+        `timeout at ${position.line + 1}:${position.character + 1}, failed tests before timeout: ${run.stdout.match(/^not ok /gm)?.length ?? 0}`,
+      );
       timedOut++;
       continue;
     }
@@ -71,8 +77,8 @@ if (process.argv[2] !== undefined) {
       run.error ||
       run.signal ||
       !run.stderr.includes('target loaded') ||
-      !/tests [1-9]/.test(run.stdout) ||
-      (run.status !== 0 && !/fail [1-9]/.test(run.stdout))
+      !/^# tests [1-9]/m.test(run.stdout) ||
+      (run.status !== 0 && !/^# fail [1-9]/m.test(run.stdout))
     ) {
       throw new Error(
         `Invalid test run at index ${i}: ${run.error?.message ?? run.signal ?? run.status}`,
@@ -91,4 +97,31 @@ if (process.argv[2] !== undefined) {
   console.log(
     `${target.pathname}: ${killed}/${changes.length} killed, ${timedOut} timed out`,
   );
+}
+
+// A timed-out process cannot run its own fixture cleanup.
+function runSuite(index: number) {
+  const sandbox = mkdtempSync(join(tmpdir(), 'operator-probe-'));
+  try {
+    return spawnSync(
+      process.execPath,
+      ['--test-reporter=tap', fileURLToPath(import.meta.url), name, String(index)],
+      {
+        encoding: 'utf8',
+        timeout: 5000,
+        killSignal: 'SIGKILL',
+        // Fixtures supply their own settings. Never inherit TikTok credentials.
+        env: {
+          PATH: process.env.PATH,
+          SystemRoot: process.env.SystemRoot,
+          TMPDIR: sandbox,
+          TEMP: sandbox,
+          TMP: sandbox,
+          NO_COLOR: '1',
+        },
+      },
+    );
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
+  }
 }
