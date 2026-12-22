@@ -708,7 +708,7 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 2 h
 - **Shared:** src/cli/doctor.ts, docs/api-report/README.md, pack-manifest.json.
 
 #### ARC-R9b — Split HTTP internals behind the existing public module
-Deps ARC-R1 · Status todo · Est 3 h
+Deps ARC-R1 · Status done 2026-12-22 · Est 3 h
 
 - **Scope:** separate transport, DNS, egress, retries, decoding and request
   handling. Preserve public declarations, layer boundaries, and the HTTP
