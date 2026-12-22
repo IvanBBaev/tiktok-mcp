@@ -779,6 +779,8 @@ Deps — · Status todo · Est 1 h
 
 - **Scope:** align the upload size cap with TikTok's limit and fix the small doc
   drifts.
+- **Shared:** src/api/upload.ts, test/api-upload-plan.test.ts, CHANGELOG.md,
+  docs/{SETUP-TIKTOK-APP,TIKTOK-API,TOOLS,CORNER-CASES,TESTING,CONTRACTS,api-report/README}.md.
 
 #### PLT-R9 — Decide B1/B2 feasibility and record the access paths
 Deps — · Status blocked: frozen until PRD-R8 (round-3 scope freeze) · Est 2 h
