@@ -677,6 +677,10 @@ Deps — · Status done 2026-12-22 · Est 3 h
 Deps — · Status todo · Est 2 h
 
 - **Scope:** add ESLint import zones for `src/tools/` and `src/cli/`.
+- **Owns:** `test/import-boundaries.test.ts`.
+- **Shared:** `eslint.config.js`, `src/cli/{login,doctor}.ts`, `src/runtime.ts`,
+  `src/api/user.ts`, `docs/{ARCHITECTURE,CONTRACTS}.md` and the generated
+  `docs/api-report/README.md`.
 
 #### ARC-R7 — Design a provider-aware credential model before B1/B2
 Deps — · Status todo · Est 8 h
