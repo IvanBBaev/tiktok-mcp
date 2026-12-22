@@ -830,7 +830,7 @@ Deps ARC-R10c · Status done 2026-12-22 · Est 1 h
   docs/{CONTRACTS,ARCHITECTURE,TOOLS}.md and docs/api-report/README.md.
 
 #### ARC-R10e — Isolate completion journal caches
-Deps ARC-R10a · Status todo · Est 1 h
+Deps ARC-R10a · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** keep folded journal attempts per runtime and path. Preserve
   cache hits within one runtime and invalidation on rotation or append.
