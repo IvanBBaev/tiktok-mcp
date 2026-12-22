@@ -1156,7 +1156,7 @@ Deps QA-R6d · Status done 2026-12-22 · Est 1 h
 - **Shared:** scripts/mutate-operators.ts, test/http.test.ts, docs/TESTING.md.
 
 #### QA-R6f — Measure HTTP transport and destination checks
-Deps QA-R6e · Status todo · Est 1 h
+Deps QA-R6e · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** run the operator probe on HTTP transport and egress using
   stubbed requests and account for surviving mutations.
