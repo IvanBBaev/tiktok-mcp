@@ -1,97 +1,114 @@
 # Architecture
 
 TypeScript ESM MCP server, Node **`engines >= 22`** (`.nvmrc` pins **24**), built to
-`build/` with `tsc`. Two runtime dependencies: `@modelcontextprotocol/sdk` and `zod`
-(v4, whose `z.toJSONSchema` produces the advertised input schemas). CI runs a blocking matrix of ubuntu×{22,24}, macos×24, and
+`build/` with `tsc`. Three runtime dependencies support the server.
+`@modelcontextprotocol/sdk` provides MCP transports and handlers, `undici`
+provides the dispatcher for pinned outbound connections, and `zod` v4
+validates arguments and exports schemas through `z.toJSONSchema`. CI runs a blocking matrix of ubuntu×{22,24}, macos×24, and
 **windows×24** (advisory ubuntu×26). The structure is a direct port of the proven
 `servicenow-mcp-ai` architecture with TikTok-specific internals and a clean `TT_` env
 prefix from day one.
 
 ## 1. Layered structure (enforced by ESLint)
 
-```
-src/
-  index.ts          # entry: node-version guard (>= 22), CLI dispatch, server bootstrap
-  cli/              # login.ts, doctor.ts, index.ts — subcommands dispatched before server start;
-                    #   prompt.ts is the interactive-prompt seam both commands share
-  core/             # Layer 0 — imports nothing from the other layers
-    errors.ts       #   TikTokError taxonomy (§ 11)
-    log.ts          #   stderr-only structured JSON logger
-    redact.ts       #   allowlist redaction — sits BELOW every sink (§ 10)
-    json.ts         #   canonicalJson() + sha256Hex() — THE single canonicalization (§ 8)
-    clock.ts        #   injectable Clock (now/sleep); every time-dependent module takes it
-    net.ts          #   boundPortOf(): the port a bound Server actually got — shared by both listeners
-    settings.ts     #   zod-validated TT_ knobs, one field per CONFIGURATION.md variable
-    config.ts       #   env-file store: path resolution, read, atomic profile persist (§ 7)
-    env-lock.ts     #   cross-process mkdir lock around the env file (§ 7)
-    http.ts         #   ttRequest / oauthRequest / putChunk, egress allowlist, retry classes (§ 6)
-    oauth.ts        #   PKCE (hex challenge), code exchange, single-flight refresh (§ 7)
-  api/              # Layer 1 — TikTok domain functions; may import core only
-    context.ts      #   ApiContext (profile, settings, log, clock, getAccessToken)
-    endpoints.ts    #   (method, path) table → retry class, failing closed to init (§ 6.3)
-    user.ts  video.ts  publish.ts
-    upload.ts       #   planChunks() (pure decimal algorithm) + streamed chunk-PUT orchestration
-  mcp/              # Layer 2 — MCP glue; may import core and api
-    define.ts       #   ToolSpec contract (§ 4)
-    result.ts       #   ToolResult envelope, hints, valid-JSON truncation (§ 9)
-    plan-store.ts   #   plan_id mint / store / consume (§ 8)
-    plan.ts         #   digest glue: payload resolution → canonicalJson → sha256Hex (§ 8)
-    journal.ts      #   write-ahead journal: append, rotation, duplicate guard, reader (§ 8)
-    server.ts       #   registration from the PACKAGES manifest + transport (§ 3, § 5)
-    prompts.ts      #   PromptSpec contract: definePrompt / describePrompt / getPrompt (§ 5.1)
-    resources.ts    #   ResourceSpec contract: a read tool at a tiktok:// URI (§ 5.1)
-    completions.ts  #   CompletionSource + complete(): the completion/complete sources (§ 5.1)
-    subscriptions.ts #  per-session resources/subscribe hub: poll watched specs, push updates (§ 5.1)
-    lifecycle.ts    #   credential watch → scope markers + tools/ + resources/list_changed
-  tools/            # Layer 3 — declarative ToolSpec files
-    index.ts        #   PACKAGES manifest-in-code — the ONE tool-surface source (§ 5)
-    auth.ts  user.ts  video.ts  publish.ts  publish-write.ts  publish-batch.ts
-    prompts.ts      #   PROMPTS manifest — the three guided write flows (§ 5.1)
-    resources.ts    #   RESOURCES manifest — six read snapshots at tiktok:// URIs, one a template (§ 5.1)
-```
+The entry point is `src/index.ts`. Each directory below lists its source modules.
 
-Import rule **`core ← api ← mcp ← tools`**, enforced via `no-restricted-imports`:
+- `src/cli/` — Dispatch commands, prompt for input and run local operations.
+  - [doctor.ts](../src/cli/doctor.ts)
+  - [index.ts](../src/cli/index.ts)
+  - [login.ts](../src/cli/login.ts)
+  - [prompt.ts](../src/cli/prompt.ts)
+  - [run-queue.ts](../src/cli/run-queue.ts)
+- `src/core/` — Shared settings, credentials, clocks, redaction and outbound HTTP.
+  - [clock.ts](../src/core/clock.ts)
+  - [config.ts](../src/core/config.ts)
+  - [env-lock.ts](../src/core/env-lock.ts)
+  - [errors.ts](../src/core/errors.ts)
+  - [http.ts](../src/core/http.ts)
+  - [json.ts](../src/core/json.ts)
+  - [log.ts](../src/core/log.ts)
+  - [net.ts](../src/core/net.ts)
+  - [oauth.ts](../src/core/oauth.ts)
+  - [redact.ts](../src/core/redact.ts)
+  - [settings.ts](../src/core/settings.ts)
+- `src/api/` — TikTok endpoints, upload orchestration, media inspection and webhook handling.
+  - [context.ts](../src/api/context.ts)
+  - [embed.ts](../src/api/embed.ts)
+  - [endpoints.ts](../src/api/endpoints.ts)
+  - [media.ts](../src/api/media.ts)
+  - [publish.ts](../src/api/publish.ts)
+  - [upload.ts](../src/api/upload.ts)
+  - [user.ts](../src/api/user.ts)
+  - [video.ts](../src/api/video.ts)
+  - [webhook.ts](../src/api/webhook.ts)
+- `src/mcp/` — Session transports, tools, structured results, consent and durable write state.
+  - [completions.ts](../src/mcp/completions.ts)
+  - [consent.ts](../src/mcp/consent.ts)
+  - [define.ts](../src/mcp/define.ts)
+  - [errors.ts](../src/mcp/errors.ts)
+  - [http.ts](../src/mcp/http.ts)
+  - [journal.ts](../src/mcp/journal.ts)
+  - [lifecycle.ts](../src/mcp/lifecycle.ts)
+  - [plan-store.ts](../src/mcp/plan-store.ts)
+  - [plan.ts](../src/mcp/plan.ts)
+  - [prompts.ts](../src/mcp/prompts.ts)
+  - [resources.ts](../src/mcp/resources.ts)
+  - [result.ts](../src/mcp/result.ts)
+  - [schedule.ts](../src/mcp/schedule.ts)
+  - [server.ts](../src/mcp/server.ts)
+  - [subscriptions.ts](../src/mcp/subscriptions.ts)
+  - [webhook.ts](../src/mcp/webhook.ts)
+- `src/tools/` — Tool definitions, publishing flows and the tool, prompt and resource manifests.
+  - [analytics.ts](../src/tools/analytics.ts)
+  - [auth.ts](../src/tools/auth.ts)
+  - [embed.ts](../src/tools/embed.ts)
+  - [index.ts](../src/tools/index.ts)
+  - [prompts.ts](../src/tools/prompts.ts)
+  - [publish-batch.ts](../src/tools/publish-batch.ts)
+  - [publish-common.ts](../src/tools/publish-common.ts)
+  - [publish-photos.ts](../src/tools/publish-photos.ts)
+  - [publish-write.ts](../src/tools/publish-write.ts)
+  - [publish.ts](../src/tools/publish.ts)
+  - [resources.ts](../src/tools/resources.ts)
+  - [schedule.ts](../src/tools/schedule.ts)
+  - [user.ts](../src/tools/user.ts)
+  - [video.ts](../src/tools/video.ts)
+  - [webhooks.ts](../src/tools/webhooks.ts)
 
-- `core` imports nothing from the other layers.
-- `api` may import `core` only.
-- `mcp` may import `core` and `api`.
-- `tools` may import `api` and `mcp`, **never** `core/http*` or `core/oauth*` —
-  all network access flows through `api/`.
-- `cli/` is entry-point code beside the layers; it consumes the same public
-  contracts and obeys the same "network only through `api/`" rule.
+ESLint checks imports at the layer boundaries. `core` cannot import higher
+layers, `api` can depend on `core`, and `mcp` can depend on both. None of
+these three layers imports `tools` or `cli`. The entry point injects the
+manifests into the server.
 
-Rationale: tool files stay declarative and reviewable; HTTP, auth, retries, and
-redaction are implemented exactly once. Redaction lives in **`core/redact`** — below
-every sink (stderr logs, doctor output, journal, tool results) — not in the mcp
-layer, so nothing can serialize a secret before the scrubber sees it. There is no
-`mcp/redact` module.
+Tool handlers use the API layer for TikTok requests. The CLI also wires
+network services directly. For example, `src/cli/login.ts` starts the local
+OAuth callback listener and calls the shared HTTP and OAuth helpers.
+`src/mcp/http.ts` accepts inbound MCP connections. Outbound API calls,
+public oEmbed reads and upload requests pass through the egress checks in
+`src/core/http.ts` (§ 6).
 
 ## 2. Bootstrap (`src/index.ts`)
 
 1. **Node version guard** (`>= 22`) before any ESM import of the app graph (the
    published `bin/tiktok-mcp-ai.cjs` launcher performs the same guard in CommonJS so
    ancient Node prints a clear message instead of a parse error).
-2. **CLI subcommands** dispatched before server start, each lazily imported from
-   `src/cli/`:
-   - `login` — interactive OAuth authorization-code + PKCE flow (see AUTH.md),
-     persists tokens, exits. `--revoke` revokes tokens but **keeps the journal**;
-     purging is the explicit `--purge-journal` flag.
-   - `doctor` — offline + online health check: env file located, client key
-     present, token validity/expiry, one `user/info` probe, granted scopes vs.
-     configured packages, journal reconciliation listing. Exits non-zero on hard
-     failures.
-3. **Server construction**:
-
-```ts
-const server = new McpServer(
-  { name: "tiktok-mcp-ai", version: pkg.version },
-  { capabilities: { logging: {} } },
-);
-registerAllTools(server, PACKAGES);  // manifest from src/tools/index.ts
-setServer(server);                   // for log mirroring to the client
-await connectTransport(server);
-```
-
+2. **CLI dispatch.** `main` calls `isCliInvocation` and delegates commands to
+   `runCli`. The command router lazy-loads `login` for OAuth, `doctor` for
+   diagnostics and `run-queue` for scheduled writes. Help and version queries
+   also return before server startup.
+3. **Server construction.** `startServer` reads the env file, overlays the
+   process environment, validates settings and creates the logger. It builds
+   a profile listing and a per-profile `createApiContext` factory. The factory
+   retains the live process environment so that a later credential read can
+   observe tokens rotated on disk. The local `makeHandle` function passes
+   `PACKAGES`, `PROMPTS`, `RESOURCES`, the clock and the runtime to
+   `createServer`. Each handle owns one SDK server.
+   - For stdio, `connectStdio` attaches one handle to the process streams.
+   - For HTTP, `startHttpTransport` creates a handle per MCP session and
+     serves the configured webhook route. Closing a session removes its
+     handle from the active set.
+   - `startCredentialWatch` monitors profile changes and the active handles
+     notify clients when their advertised lists change.
 4. Graceful shutdown on SIGINT/SIGTERM, and on stdio also when the client
    closes stdin (the MCP stdio disconnect); a signal that lands while the
    transport is still starting tears it down once it is up instead of leaving
@@ -110,13 +127,13 @@ await connectTransport(server);
    `fs.readFile` + `core/config`'s own parser — never a side-effectful
    `dotenv/config` import — so no library can print to stdout before transport connect.
 
-## 3. Transport (`src/mcp/server.ts`)
+## 3. Transport (`src/mcp/server.ts` and `src/mcp/http.ts`)
 
 - One low-level `Server` carries the tool, prompt, resource and completion
   handlers (`tools/list`, `tools/call`, `prompts/list`, `prompts/get`,
   `resources/list`, `resources/templates/list`, `resources/read`,
   `completion/complete`) and advertises `{ tools: { listChanged }, prompts: {},
-  resources: { listChanged }, completions: {}, logging }`.
+  resources: { listChanged, subscribe }, completions: {}, logging: {} }`.
 - Default **stdio**. `connectStdio` returns a `StdioSession` whose `drain`
   counts JSON-RPC requests from arrival to answer (`trackStdioCalls`, wrapped
   around the transport's `onmessage`/`send` after `connect`). The count is per
@@ -215,36 +232,15 @@ await connectTransport(server);
 
 ## 4. Tool definition pattern (`src/mcp/define.ts`)
 
-Tools are data. The contract (normative signatures in CONTRACTS.md § mcp/define):
+Each `defineTool` call supplies a `ToolSpec` with a name, title, description,
+package, scopes, annotations, strict Zod input and a handler. `scopesAnyOf`
+specifies alternatives in addition to the required scopes. The four annotation
+hints are explicit. `PackageName` aliases `ToolPackage` from `src/core/settings.ts`.
 
-```ts
-export type PackageName = "auth" | "user" | "video" | "publish" | "publish-write";
-
-export interface ToolCtx {
-  api: ApiContext;
-  log: Logger;
-  signal?: AbortSignal;
-  progress?: (done: number, total: number) => void;
-}
-
-export interface ToolSpec<In, Out> {
-  name: `tiktok_${string}`;      // 13 tools (v1.1 surface + analytics)
-  title: string;
-  description: string;           // model-facing; includes constraints & failure modes
-  package: PackageName;
-  scopes: string[];              // OAuth scopes this tool needs
-  annotations: {                 // ALL FOUR required on every tool —
-    readOnlyHint: boolean;       // an undecided annotation is a compile error,
-    destructiveHint: boolean;    // not an MCP-default surprise
-    idempotentHint: boolean;
-    openWorldHint: boolean;
-  };
-  input: z.ZodType<In>;          // registered as .strict(); every field .describe()d
-  handler(args: In, ctx: ToolCtx): Promise<ToolResult<Out>>;
-}
-
-export function defineTool<In, Out>(spec: ToolSpec<In, Out>): ToolSpec<In, Out>;
-```
+The handler receives validated arguments and a `ToolCtx` with an API context
+and logger. It can receive a cancellation signal, a progress callback and a
+consent callback. Batch handlers use `call` to invoke individual tools and
+pass along the batch approval. The result is a `ToolResult` (§ 9).
 
 The registration wrapper adds structured start/done/error logs, uniform error
 mapping (`TikTokError` → readable message + upstream `error.code` + `log_id`), and
@@ -255,31 +251,34 @@ Log fields are allowlist-only and never carry secrets; `core/redact` is the back
 
 ## 5. Manifest & registration (`src/tools/index.ts` + `src/mcp/server.ts`)
 
-The **PACKAGES manifest lives in `src/tools/index.ts`** (manifest-in-code): each
-tool file exports its specs array; `index.ts` assembles the ordered manifest. The
-mcp layer never imports tool files — the entry point wires them via
-`registerAllTools(server, PACKAGES)`. One source, four consumers: (1) server
-registration, (2) the manifest snapshot test, (3) README tool-table generation,
-(4) the `server.json` sync check (its "N tools" claim; the file itself is
-hand-curated, never generated) — any tool-surface change appears in diffs.
+The ordered `PACKAGES` manifest groups **17 tools in 7 packages**.
+Registration, `docs/tool-manifest.json`, the README tool table and the
+`server.json` sync check use this definition. `describeAllTools` uses a
+synthetic full grant so generated output is independent of local credentials.
 
-```ts
-const PACKAGES = [
-  { name: "auth",          tools: authSpecs },
-  { name: "user",          tools: userSpecs },
-  { name: "video",         tools: videoSpecs },
-  { name: "publish",       tools: publishSpecs },       // reads: creator info, status, journal
-  { name: "publish-write", tools: publishWriteSpecs },  // the four write tools
-];
-```
+| Package | Tools |
+|---|---|
+| `auth` | `tiktok_get_auth_status` |
+| `user` | `tiktok_get_user_info` |
+| `video` | `tiktok_list_videos`, `tiktok_query_videos` |
+| `publish` | `tiktok_get_creator_info`, `tiktok_get_publish_status`, `tiktok_list_publish_journal`, `tiktok_list_webhook_events`, `tiktok_list_scheduled` |
+| `publish-write` | `tiktok_post_video`, `tiktok_upload_video_draft`, `tiktok_post_photos`, `tiktok_upload_photos_draft`, `tiktok_cancel_scheduled`, `tiktok_publish_batch` |
+| `analytics` | `tiktok_get_video_analytics` |
+| `embed` | `tiktok_get_embed` |
 
-- Packages group by **risk class**: `publish` holds the three read tools
-  (`tiktok_get_creator_info`, `tiktok_get_publish_status`, the journal read tool);
-  `publish-write` holds the four write tools. Profiles: `core` =
-  `auth,user,video,publish` (all reads), `all` = `core` + `publish-write`.
-  Enabled packages resolve from `TT_TOOL_PACKAGES`, minus `TT_PACKAGES_DENY`;
-  `TT_PACKAGES_READONLY` forces `publish-write` off (package-granular policy —
-  registration is never filtered by annotation hints).
+**Manifest wiring decision (round 2 § 3.7).** The implementation keeps the
+proposed dependency direction. Individual tool exports replace the proposed
+per-file specs arrays. `ToolPackageSpec.tools` replaces the proposed
+`PackageManifest.specs`. `describeAllTools` produces `ManifestEntry` records in
+place of the proposed `describeTools` snapshot. Annotations live on `ToolSpec`. The entry point supplies `ServerOptions.packages` to `createServer`,
+which accepts the structural `ToolPackageLike` interface and installs the
+handlers during construction. There is no separate registration step.
+
+- `TT_TOOL_PACKAGES` defaults to `core`, which selects `auth`, `user`, `video`,
+  `publish` and `analytics`. Selecting `all` adds `publish-write` and `embed`.
+  Individual packages can also be selected. `TT_PACKAGES_DENY` removes
+  packages after expansion. Either `TT_PACKAGES_READONLY` or
+  `TT_WRITE_MODE=deny` removes the entire `publish-write` package.
 - Every input schema is registered as a **`.strict()`** zod object — unknown
   arguments are validation errors, not silently dropped (CC-G1).
 - An `account` parameter (optional string, selects a token profile) is
@@ -373,76 +372,70 @@ Three entry points: `ttRequest<T>` (the `{data, error}` envelope decoder — an
 the envelope decoder is never applied, CC-A12), and `putChunk` (raw chunk PUT —
 non-envelope 206/201 responses).
 
-1. **Egress allowlist** (SYNTHESIS § 2.5): the only permitted API origin is
-   `https://open.tiktokapis.com` — no override env exists for data calls. An
-   `upload_url` host is accepted iff it is exactly `open.tiktokapis.com`, exactly
-   `open-upload.tiktokapis.com`, or matches
-   `^upload\.[a-z0-9-]{1,16}\.tiktokapis\.com$` (anchored regional pattern). All
-   matching is dot-anchored on the full WHATWG-parsed hostname; **bare `endsWith`
-   is banned**. https only, port 443 only, no userinfo, `redirect: "error"`
-   (CC-B6). Widening the grammar is a spec edit, never a runtime relaxation.
-   Chunk PUTs carry **no `Authorization` header** — the `upload_token` in the URL
-   is the credential and a registered secret. DNS resolve-and-pin: with a
-   `lookup` injected (the composition roots inject `node:dns` unless
-   `TT_DNS_PIN=0` or an environment proxy resolves), a pre-flight refuses any
-   non-routable answer (normalized IPv6, embedded IPv4 classified — the range
-   list is SECURITY.md § DNS resolve-and-pin), and the attempt's connection is
-   pinned to the vetted answers through a per-attempt undici `Agent`, so `fetch`
-   never resolves the name a second time.
-2. **Auth injection** (`core/oauth.ts`): resolves the active profile's access
-   token; if it expires within the skew window (`TT_TOKEN_REFRESH_SKEW_S`) a refresh
-   is performed first under the § 7 protocol. A 401 or `access_token_invalid`
-   triggers **exactly one** forced refresh + replay — for the `read` class only.
-3. **Retry matrix** — **three classes** (CC-B7), classified by the
-   `(method, path)` table in `api/endpoints.ts`, never by HTTP method alone
-   (`core/http.ts` only enforces what a class means). The table **fails
-   closed**: a listed endpoint gets its listed class, a `PUT` is a chunk
-   upload, any other `GET` is `read`, and **every other non-GET — unknown ones
-   included — is `init`**. `apiRequest` takes an optional `retryClass`, but it
-   can only make the class stricter (`read` < `chunk` < `init`); a looser value
-   is ignored. A test enumerates every endpoint `src/api/*.ts` calls and fails
-   when one is missing from the table:
+### 6.1 Egress allowlist (SYNTHESIS § 2.5)
+
+Authenticated API calls use `https://open.tiktokapis.com`. Public oEmbed
+reads have a separate egress class restricted to `https://www.tiktok.com/oembed`.
+Uploads accept the API host, `open-upload.tiktokapis.com` and regional hosts
+matching `^upload\.[a-z0-9-]{1,16}\.tiktokapis\.com$` against the entire
+WHATWG hostname. URLs must use HTTPS on port 443 without userinfo. Fetch
+rejects redirects (CC-B6). Chunk PUTs omit the Authorization header because
+the upload URL contains its own credential.
+
+The composition roots inject DNS lookup unless `TT_DNS_PIN=0` or an environment
+proxy handles resolution. With lookup enabled, the preflight rejects any
+non-routable answer. A per-attempt undici dispatcher pins the connection to
+the vetted addresses. See [DNS resolve-and-pin](SECURITY.md) for the address rules.
+
+### 6.2 Auth injection
+
+`src/api/context.ts` uses `src/core/oauth.ts` to resolve the active profile's
+access token. Tokens inside the `TT_TOKEN_REFRESH_SKEW_S` window are refreshed
+under the § 7 protocol. Only reads can force a refresh and replay after a 401
+or `access_token_invalid`, at most once.
+
+### 6.3 Retry matrix
+
+`classifyEndpoint` looks up the method and path in `src/api/endpoints.ts`
+(CC-B7). For an unlisted endpoint, PUT selects `chunk`, GET selects `read`
+and every other method defaults to `init`. `effectiveRetryClass` accepts
+an override only if it tightens the policy (`read` < `chunk` < `init`).
+The endpoint inventory test checks that the table covers every API call.
 
 | Class | Membership | 429 | 5xx / network error | Attempts |
 |---|---|---|---|---|
-| **read** | GET + read POSTs: `user/info`, `video/list`, `video/query`, `creator_info/query`, `status/fetch` | retry with backoff, `Retry-After` honored | retry | 1 + `TT_MAX_RETRIES` (3) |
-| **init** | publish inits: `video/init`, `inbox/video/init`, `content/init` | **terminal** + wait guidance (CC-B8) | **never retried** — a transport failure or timeout after the request may have been sent is terminal `network_ambiguous`, journaled as `send_ambiguous` (CC-B4/B5); so is a `2xx`/`5xx` whose body is not JSON or not a JSON object, or a `5xx` envelope without `error.code` — a gateway's answer, which says nothing about whether the task was created (CC-B2/B5). A `4xx` or an explicit `error.code` maps as usual | 1 |
-| **chunk** | PUTs to the validated `upload_url` | retry | retry **per chunk** with an **identical `Content-Range`** (replay-safe by byte range, CC-D6); in-call 1 + `TT_CHUNK_RETRIES` (3) | 1 + 3 per chunk |
+| **read** | GET (`user/info` and public oEmbed) + read POSTs including `video/list`, `video/query`, `creator_info/query`, `status/fetch` | retry with backoff, `Retry-After` honored | retry | 1 + `TT_MAX_RETRIES` (3) |
+| **init** | publish inits `video/init`, `inbox/video/init`, `content/init` | **terminal** + wait guidance (CC-B8) | **never retried** — a transport failure or timeout after the request may have been sent is terminal `network_ambiguous`, journaled as `send_ambiguous` (CC-B4/B5). The same applies to a `2xx`/`5xx` whose body is not JSON or not a JSON object, or a `5xx` envelope without `error.code` — a gateway's answer, which says nothing about whether the task was created (CC-B2/B5). A `4xx` or an explicit `error.code` maps as usual | 1 |
+| **chunk** | PUTs to the validated `upload_url` | retry | retry **per chunk** with an **identical `Content-Range`** (replay-safe by byte range, CC-D6) | 1 + `TT_CHUNK_RETRIES` (3) per chunk |
 
-   Chunk-PUT specifics: 4xx is terminal; **403 = expired upload URL → no
-   auto-re-init** (CC-D5 — an auto-re-init would spend the init budget and orphan
-   a pending publish); **416 → resync from `uploaded_bytes`** (a backward resync
-   moves the reported chunk position back, so a later failure names the right
-   chunk; MCP progress notifications never decrease). Backoff
-   `min(500·2^n, 8000) + jitter`; `Retry-After` honored in retryable classes,
-   capped at `min(30 s, remaining budget)` (CC-B3). Token-endpoint calls go
-   through `oauthRequest`, are never auto-retried, and draw on none of the
-   data-path buckets in (5); `invalid_grant` recovery is the § 7 lock-guarded
-   re-read path.
-4. **Concurrency**: in-flight attempts are capped per hostname
-   (`TT_MAX_CONCURRENT`, default 4) by a FIFO semaphore in `core/http`. Under
-   the HTTP transport several sessions can have calls in flight at once; the
-   cap keeps them from opening an unbounded number of connections to one
-   upstream host. A slot covers **one attempt**: it is released before a
-   retry backoff and re-acquired for the next attempt, so a sleeping retry
-   holds nothing. Token-endpoint calls (`oauthRequest`) take no slot, which
-   rules out the deadlock where every slot waits on a refresh that itself
-   needs a slot. Time spent queued is outside the per-attempt timeout; an
-   aborted call leaves the queue immediately. Upload chunk PUTs go to the
-   upload host and so do not queue behind API reads. The cap bounds
-   connections, not rate — the per-profile token buckets in (5) still protect
-   the quota.
-5. **Local rate limiting** (SYNTHESIS § 2.12): publish inits draw from a local
-   token bucket, 6/min per profile with continuous refill (1 token / 10 s). An
-   empty bucket **rejects locally** with `local_rate_limited` + `retry_after_s` +
-   an absolute `retry_at` — zero network spent, never a sleep; the *preview* still
-   succeeds and shows bucket occupancy. Read buckets (`creator_info` 20/min,
-   `status` 30/min) briefly delay instead — `creator_info` waits up to
-   `TT_TIMEOUT_MS`, then `local_rate_limited`. Buckets are per-profile,
-   ALS-scoped, on the injected clock. The local bucket is a courtesy, not the
-   enforcement point: an upstream 429 on an init remains terminal (CC-B8).
-6. **Telemetry**: per-endpoint counters (calls, retries, 4xx/5xx) exposed via
-   `doctor`.
+An expired upload URL (403) stops the transfer. Repeating the init would
+spend another token and risk an orphaned publish (CC-D5). For a 416, the
+uploader resynchronizes against `uploaded_bytes`. The chunk cursor can move
+backward while MCP progress notifications remain monotonic.
+
+Retries use `min(500·2^n, 8000) + jitter` milliseconds and honor `Retry-After`
+up to the smaller of 30 seconds and the remaining budget (CC-B3).
+Token endpoint calls use `oauthRequest` without automatic retries or
+publish tokens. For `invalid_grant`, see the locked re-read in § 7.
+
+### 6.4 Concurrency
+
+A FIFO semaphore in `src/core/http.ts` caps simultaneous attempts per hostname
+(`TT_MAX_CONCURRENT`, default 4) across sessions. A slot covers one attempt.
+Backoff releases it and each retry queues again. Queue time is outside the
+per-attempt timeout. An aborted call leaves the queue immediately.
+Token endpoint requests bypass the semaphore so a refresh can finish
+even when every slot is occupied. Uploads and API reads share a limit
+only when they use the same host.
+
+### 6.5 Local rate limiting
+
+`src/mcp/plan.ts` maintains a process-local map of publish buckets by profile.
+`TT_PUBLISH_RPM` sets capacity and refill rate. The default allows six inits
+per minute and replenishes one token every ten seconds. An empty bucket blocks
+the init and returns `local_rate_limited`, `retry_after_s` and an absolute
+`retry_at`. A preview reports bucket occupancy without consuming a token.
+An upstream 429 on an init remains terminal (CC-B8).
 
 ## 7. Configuration, credential store & cross-process concurrency
 
@@ -594,6 +587,13 @@ made. When `privacy_level` is missing on a direct-post tool, the result is
   access + sweep on plan creation; TTL `TT_PLAN_TTL_S` (600).
 
 ### 8.2 Execute step — normative pipeline order
+
+**Wait decision.** Round 2 synthesis § 2.3 reversed the architecture proposal
+in § 3.9. The video and photo publish and draft tools default to
+`wait_for_completion=false` so clients can retain the publish ID before a
+long processing wait risks a client timeout and a duplicate submission.
+The caller can opt in to a bounded wait. The separate
+`tiktok_get_publish_status` tool defaults to waiting.
 
 When `plan_id` is present, the order is **normative**:
 
