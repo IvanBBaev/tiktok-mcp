@@ -1118,6 +1118,14 @@ Deps — · Status todo · Est 4 h
 - **Scope:** run Stryker once on `http.ts`, `upload.ts`, `plan-store.ts` and
   `oauth.ts`, and record the score.
 
+#### QA-R6a — Measure plan-store comparison and logical operators
+Deps — · Status todo · Est 1 h
+
+- **Scope:** use the equivalent-runner option in the QA report. Measure the
+  compiled plan store against its focused tests and account for survivors.
+- **Owns:** scripts/mutate-operators.ts (manual, outside the check gate).
+- **Shared:** test/plan-store.test.ts, docs/TESTING.md, docs/api-report/README.md.
+
 #### REL-R6 — Add a version-set script and tidy the tarball surface
 Deps REL-R1 · Status todo · Est 2 h
 
