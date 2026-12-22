@@ -117,6 +117,8 @@ plumbing stay in the commit history where they belong.
   same `TT_DNS_PIN` switch. See SECURITY.md § DNS resolve-and-pin.
 - The login callback now rejects foreign hosts, origins and cross-site
   subrequests before they can consume a pending login.
+- The HTTP client now bounds response bodies before parsing. The limit is
+  4 MiB for general requests and 64 KiB for oEmbed.
 
 ### Changed
 

@@ -407,6 +407,7 @@ function egressBlocked(reason: string, shownUrl: string): TikTokError {
 }
 
 interface FailureContext {
+  readonly oembed?: boolean;
   readonly retryClass: RetryClass;
   readonly shownUrl: string;
   readonly method: string;
@@ -1135,12 +1136,52 @@ async function performRequest(
   }
 }
 
+export const OEMBED_MAX_BYTES = 64 * 1024;
+const RESPONSE_MAX_BYTES = 4 * 1024 * 1024;
+
+class ResponseTooLarge extends Error {}
+
+/** Count decompressed bytes, independent of Content-Length and chunk boundaries. */
+async function readBoundedBody(response: Response, cap: number): Promise<string> {
+  const body: ReadableStream<Uint8Array> | null = response.body;
+  if (body === null) return '';
+  const reader = body.getReader();
+  // Grow only as needed. Retaining individual chunks would let tiny fragments
+  // consume unbounded bookkeeping space relative to the byte budget.
+  let buffer = Buffer.alloc(0);
+  let length = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return new TextDecoder().decode(buffer.subarray(0, length));
+      const next = length + chunk.value.byteLength;
+      if (next > cap) {
+        // Cancellation may settle later or reject. Neither should mask the limit.
+        void reader.cancel().catch(() => undefined);
+        throw new ResponseTooLarge();
+      }
+      if (next > buffer.length) {
+        const grown = Buffer.alloc(
+          Math.min(cap, Math.max(next, buffer.length * 2, 4096)),
+        );
+        buffer.copy(grown, 0, 0, length);
+        buffer = grown;
+      }
+      buffer.set(chunk.value, length);
+      length = next;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function sendOnce(
   target: URL,
   spec: RequestSpec,
   ctx: FailureContext & { signal?: AbortSignal },
   pin: readonly LookupAddress[] | undefined,
 ): Promise<RawResponse> {
+  const cap = ctx.oembed === true ? OEMBED_MAX_BYTES : RESPONSE_MAX_BYTES;
   const callerSignal = ctx.signal;
   if (callerSignal?.aborted === true) throw callerSignal.reason;
 
@@ -1189,11 +1230,27 @@ async function sendOnce(
         // Not in the DOM `RequestInit`; Node's `fetch` reads it (P-15 § 3).
         ...(dispatcher === undefined ? {} : { dispatcher }),
       } as RequestInit);
-      const bodyText = await response.text();
+      const bodyText = await readBoundedBody(response, cap);
       return { status: response.status, headers: response.headers, bodyText };
     } catch (error) {
       if (firstCause === 'caller') throw abortReason;
       if (firstCause === 'timeout') throw timeoutFailure(ctx);
+      if (error instanceof ResponseTooLarge) {
+        controller.abort();
+        const ambiguous = ctx.retryClass === 'init';
+        throw new TikTokError({
+          kind: ambiguous ? 'network' : 'api',
+          code: ambiguous ? 'network_ambiguous' : 'upstream_error',
+          message:
+            'TikTok response exceeded the ' +
+            String(cap) +
+            '-byte cap and was discarded.',
+          retryable: false,
+          remediation: ambiguous
+            ? reconcileHint(ctx)
+            : 'Check the upstream response size before retrying.',
+        });
+      }
       throw transportFailure(error, ctx);
     }
   } finally {
@@ -1494,6 +1551,7 @@ export async function ttRequest<T>(opts: TtRequestOptions): Promise<T> {
 
   const ctx: FailureContext & { signal?: AbortSignal; maxConcurrent?: number } = {
     retryClass: opts.retryClass,
+    oembed: egress === 'oembed',
     shownUrl,
     method: opts.method,
     clock,

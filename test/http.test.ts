@@ -532,6 +532,102 @@ test('assertAllowedUrl property: no prefix or suffix of an allowlisted host pass
 // ttRequest — request shape
 // ---------------------------------------------------------------------------
 
+test('a response one byte over the cap is cancelled before reading the rest', async () => {
+  let cancelled = false;
+  let pulls = 0;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        pulls++;
+        if (pulls === 1) controller.enqueue(Buffer.alloc(4 * 1024 * 1024, 'x'));
+        else if (pulls === 2) controller.enqueue(Buffer.from('!'));
+        else controller.error(new Error('unexpected extra read'));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  // scriptFetch clones responses and would prefetch from a second reader.
+  let calls = 0;
+  const stub = () => {
+    calls++;
+    return Promise.resolve(new Response(body, { headers: { 'content-length': '1' } }));
+  };
+  const err = ttError(
+    await withFetch(stub, () =>
+      rejection(
+        ttRequest({
+          method: 'GET',
+          url: API_URL,
+          retryClass: 'read',
+          maxAttempts: 3,
+          clock: mockClock(),
+        }),
+      ),
+    ),
+  );
+  assert.equal(err.code, 'upstream_error');
+  assert.equal(err.retryable, false);
+  assert.match(err.message, /4194304-byte cap/);
+  assert.doesNotMatch(err.message, /xxx/);
+  assert.equal(calls, 1);
+  assert.equal(pulls, 2);
+  assert.ok(cancelled);
+});
+
+test('the exact response cap accepts UTF-8 split between chunks', async () => {
+  const json = JSON.stringify({ data: { title: '🌍' }, error: { code: 'ok' } });
+  const bytes = Buffer.from(json + ' '.repeat(4 * 1024 * 1024 - Buffer.byteLength(json)));
+  const split = bytes.indexOf('🌍') + 1;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes.subarray(0, split));
+      controller.enqueue(bytes.subarray(split));
+      controller.close();
+    },
+  });
+  const stub = scriptFetch([new Response(body)]);
+  assert.deepEqual(
+    await withFetch(stub, () =>
+      ttRequest({ method: 'GET', url: API_URL, retryClass: 'read', clock: mockClock() }),
+    ),
+    { title: '🌍' },
+  );
+});
+
+test('oversized init and OAuth responses preserve distinct reconciliation guidance', async () => {
+  for (const oauth of [false, true]) {
+    const stub = scriptFetch([new Response(Buffer.alloc(4 * 1024 * 1024 + 1))]);
+    const clock = mockClock();
+    const err = ttError(
+      await withFetch(stub, () =>
+        rejection(
+          oauth
+            ? oauthRequest({
+                method: 'POST',
+                url: OAUTH_URL,
+                body: { grant_type: 'authorization_code' },
+                clock,
+              })
+            : ttRequest({
+                method: 'POST',
+                url: API_URL,
+                body: {},
+                retryClass: 'init',
+                clock,
+              }),
+        ),
+      ),
+    );
+    assert.equal(err.code, 'network_ambiguous');
+    assert.equal(err.retryable, false);
+    assert.match(err.remediation ?? '', oauth ? /refresh token/ : /publish journal/);
+    assert.equal(stub.calls.length, 1);
+  }
+});
+
 test('ttRequest resolves the envelope data and sends accept + bearer', async () => {
   const stub = scriptFetch([ttEnvelope({ user: { open_id: 'open-id-1' } })]);
   const clock = mockClock();

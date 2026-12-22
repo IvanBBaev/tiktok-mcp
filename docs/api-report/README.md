@@ -941,6 +941,7 @@ export declare function pinnedAgent(addresses: readonly LookupAddress[]): Agent;
 export declare function pinnedLookup(addresses: readonly LookupAddress[]): LookupFunction;
 export declare function outboundLookup(enabled: boolean, env: NodeJS.ProcessEnv, lookup: LookupFn): LookupFn | undefined;
 export declare function hostSlotsInUse(): Record<string, number>;
+export declare const OEMBED_MAX_BYTES: number;
 export declare function ttRequest<T>(opts: TtRequestOptions): Promise<T>;
 export declare function oauthRequest<T>(opts: OauthRequestOptions): Promise<T>;
 export declare function putChunk(opts: PutChunkOptions): Promise<ChunkPutResult>;

@@ -318,6 +318,16 @@ test('an answer over the size cap is refused, not truncated', async () => {
   );
 });
 
+test('oEmbed counts raw UTF-8 bytes before parsing, including whitespace', async () => {
+  const jsonText = JSON.stringify({ ...ANSWER, title: '🌍' });
+  const text = jsonText + ' '.repeat(65536 - Buffer.byteLength(jsonText));
+  const stub = scriptFetch([new Response(text), new Response(text + ' ')]);
+  await withFetch(stub, async () => {
+    assert.equal((await getEmbed(apiCtx(), VIDEO_URL)).answer.title, '🌍');
+    await assert.rejects(getEmbed(apiCtx(), VIDEO_URL), /65536-byte cap/);
+  });
+});
+
 test('an upstream 4xx surfaces as an upstream error', async () => {
   const stub = scriptFetch([
     json(

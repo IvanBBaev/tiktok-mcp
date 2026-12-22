@@ -199,6 +199,15 @@ from every sink):
   and the tool description states the domain-verification requirement
   (CC-D10).
 
+### Upstream response limits
+
+The HTTP client reads at most 4 MiB of decoded response data into its
+buffer per attempt, or 64 KiB for oEmbed. This includes whitespace and
+error bodies. The reader counts bytes after decompression, cancels on
+overflow and reports the cap without quoting the body. An oversized
+publish-init or OAuth response leaves the outcome unknown. The client
+does not automatically retry those operations.
+
 ### DNS resolve-and-pin
 
 Every outbound API request and upload chunk PUT resolves its allowlisted

@@ -16,7 +16,7 @@
  *   refuses a bearer outright.
  * - **The answer is untrusted and size-capped.** Only the documented members
  *   are kept, each type-checked, and an answer larger than
- *   {@link OEMBED_MAX_ANSWER_CHARS} is refused rather than truncated: half an
+ *   {@link OEMBED_MAX_BYTES} is refused rather than truncated: half an
  *   embed snippet is not an embed snippet.
  *
  * Layering: `core ← api ← mcp ← tools`. This file may import from `core` only
@@ -24,7 +24,7 @@
  */
 
 import { TikTokError } from '../core/errors.js';
-import { ttRequest } from '../core/http.js';
+import { OEMBED_MAX_BYTES, ttRequest } from '../core/http.js';
 import { malformedPayload, type ApiContext } from './context.js';
 import { classifyEndpoint } from './endpoints.js';
 
@@ -37,8 +37,8 @@ const OEMBED_PATH = new URL(OEMBED_ENDPOINT).pathname;
 /** Longest video URL accepted as input (characters). */
 export const VIDEO_URL_MAX_CHARS = 2048;
 
-/** Largest oEmbed answer accepted, measured as its JSON text (characters). */
-export const OEMBED_MAX_ANSWER_CHARS = 64 * 1024;
+/** Compatibility alias. The HTTP reader now enforces the limit in bytes. */
+export const OEMBED_MAX_ANSWER_CHARS = OEMBED_MAX_BYTES;
 
 /** Hosts a public TikTok video URL may name. Exact matches only. */
 const VIDEO_HOSTS: ReadonlySet<string> = new Set([
@@ -191,17 +191,5 @@ export async function getEmbed(
     ...(ctx.lookup === undefined ? {} : { lookup: ctx.lookup }),
     ...(opts.signal === undefined ? {} : { signal: opts.signal }),
   });
-  const size = JSON.stringify(raw).length;
-  if (size > OEMBED_MAX_ANSWER_CHARS) {
-    throw new TikTokError({
-      kind: 'api',
-      code: 'upstream_error',
-      message:
-        `TikTok returned an error: the oEmbed answer is ${String(size)} characters, over the ` +
-        `${String(OEMBED_MAX_ANSWER_CHARS)}-character cap. It was discarded unread.`,
-      retryable: false,
-      remediation: 'Retry later; if it persists, the oEmbed contract has changed.',
-    });
-  }
   return { video, answer: pickAnswer(raw) };
 }
