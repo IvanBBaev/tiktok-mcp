@@ -826,7 +826,7 @@ Deps LGL-R1 · Status todo · Est 4 h
     (DECISIONS.md, legal Q6)
 
 #### LGL-R4a — Limit new schedule approvals to seven days
-Deps PLT-R3 · Status todo · Est 1 h
+Deps PLT-R3 · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** implement the independent fixed scheduling limit from legal
   decision 3. Preserve existing queue entries and finished-entry retention.
