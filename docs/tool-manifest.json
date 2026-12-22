@@ -556,7 +556,7 @@
             "type": "boolean"
           },
           "run_at": {
-            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 30 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
+            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 7 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
             "type": "string"
           }
         },
@@ -620,7 +620,7 @@
             "type": "boolean"
           },
           "run_at": {
-            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 30 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
+            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 7 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
             "type": "string"
           }
         },
@@ -726,7 +726,7 @@
             "type": "boolean"
           },
           "run_at": {
-            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 30 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
+            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 7 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
             "type": "string"
           }
         },
@@ -798,7 +798,7 @@
             "type": "boolean"
           },
           "run_at": {
-            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 30 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
+            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 7 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
             "type": "string"
           }
         },
@@ -900,7 +900,7 @@
             "type": "string"
           },
           "run_at": {
-            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 30 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
+            "description": "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 7 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own.",
             "type": "string"
           }
         },

@@ -487,7 +487,7 @@ keeps, not one TikTok does.
 
 - **Queue.** Each of the four individual publishing tools accepts `run_at` on its **apply**
   call (with `plan_id`): an ISO-8601 date-time with `Z` or an explicit offset,
-  strictly in the future and at most 30 days ahead (else `invalid_params`,
+  strictly in the future and at most 7 days ahead (else `invalid_params`,
   plan unspent). The apply runs § 2.6.3 up to the plan check, then — instead of
   the rate bucket, the duplicate guard and the dispatch — consumes the plan
   and stores the approved request in `schedule.json` beside the env file
@@ -1061,7 +1061,7 @@ Notes:
   | `wait_for_completion` | boolean | no | **default `false`** | "After a successful apply, keep polling publish status inside this call (up to ~60 s) before returning. Default false: return publish_id immediately with a poll hint — prefer that; long calls risk client timeouts, and a timed-out write call must never be re-run blindly." |
   | `plan_id` | string | no | `plan_` + 32 lowercase hex characters | "Execution token from this tool's own preview. Present = execute the previewed post. Single-use, expires 10 minutes after the preview, bound to the exact previewed payload and this account. Never invent or reuse one." |
   | `force` | boolean | no | default `false` | "Override the duplicate guard. Set true only after verifying via tiktok_list_publish_journal and tiktok_get_publish_status that the earlier identical attempt did not create a post." |
-  | `run_at` | string | no | ISO-8601 with `Z` or an offset; future, ≤ 30 days; apply only | "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 30 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own." (§ 2.10) |
+  | `run_at` | string | no | ISO-8601 with `Z` or an offset; future, ≤ 7 days; apply only | "Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 7 days ahead. Only on the apply call (with plan_id). The approved request is queued locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at or after that time (cron/launchd) — TikTok has no scheduling of its own." (§ 2.10) |
 
 - **Container format is not validated locally.** The server does not sniff or
   gate on the container: the file extension only selects the chunk PUT's

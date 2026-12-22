@@ -54,8 +54,8 @@ const LOCK_WAIT_MS = 5_000;
 /** Pending entries one installation may hold — a queue, not a backlog. */
 export const SCHEDULE_MAX_PENDING = 50;
 
-/** How far ahead `run_at` may be: a month, well past any campaign plan. */
-export const SCHEDULE_MAX_HORIZON_MS = 30 * 24 * 3_600_000;
+/** Limit the time between approval and the requested publish instant. */
+export const SCHEDULE_MAX_HORIZON_MS = 7 * 24 * 3_600_000;
 
 /**
  * How late the runner may still apply an entry. A machine that slept through
@@ -329,7 +329,7 @@ export function parseRunAt(
     };
   }
   if (at - now > SCHEDULE_MAX_HORIZON_MS) {
-    return { ok: false, problem: 'run_at is more than 30 days ahead' };
+    return { ok: false, problem: 'run_at is more than 7 days ahead' };
   }
   return { ok: true, at };
 }

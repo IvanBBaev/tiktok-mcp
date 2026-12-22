@@ -332,7 +332,9 @@ Revoking a profile cancels its pending entries with code `authorization_removed`
 A verified removal webhook also checks the account's `open_id`. Revocation
 cannot recall a running publish and preserves finished entries.
 
-Scheduled publishing (TOOLS.md § 2.10) has no variables of its own. An apply
+Scheduled publishing (TOOLS.md § 2.10) has no variables of its own.
+New schedules, including batches, may run up to 7 days (168 hours) after
+approval. Existing queue entries keep their original times. An apply
 call with `run_at` queues the approved request in `schedule.json` **beside the
 resolved env file** (created `0600` in a `0700` directory, rewritten
 atomically under its own lock, `schedule.json.lock`); `tiktok-mcp-ai

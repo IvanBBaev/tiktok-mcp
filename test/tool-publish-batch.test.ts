@@ -388,7 +388,15 @@ test('run_at on the batch schedules every item instead of sending it', async () 
   await withHarness({}, async (h) => {
     const preview = dataOf(await batch(h, { items: TWO_PROFILES }));
     if (preview.mode !== 'plan') return assert.fail('expected a plan');
-    const runAt = new Date(h.clock.now() + 3_600_000).toISOString();
+    const limit = h.clock.now() + 7 * 24 * 3_600_000;
+    const rejected = await batch(h, {
+      items: TWO_PROFILES,
+      plan_id: preview.plan_id,
+      run_at: new Date(limit + 1).toISOString(),
+    });
+    assert.equal(errorCode(rejected), 'invalid_params');
+    assert.equal(h.inits.size, 0);
+    const runAt = new Date(limit).toISOString();
     const applied = dataOf(
       await batch(h, { items: TWO_PROFILES, plan_id: preview.plan_id, run_at: runAt }),
     );

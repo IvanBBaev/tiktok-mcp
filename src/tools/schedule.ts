@@ -43,7 +43,7 @@ export const RUN_AT_ARG = z
   .string()
   .optional()
   .describe(
-    'Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 30 ' +
+    'Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 7 ' +
       'days ahead. Only on the apply call (with plan_id). The approved request is queued ' +
       'locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at ' +
       'or after that time (cron/launchd) — TikTok has no scheduling of its own.',

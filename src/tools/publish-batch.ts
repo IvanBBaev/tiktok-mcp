@@ -45,6 +45,7 @@ import {
 } from './publish-common.js';
 import { postPhotosTool, uploadPhotosDraftTool } from './publish-photos.js';
 import { postVideoTool, uploadVideoDraftTool } from './publish-write.js';
+import { parseRunAt } from '../mcp/schedule.js';
 import { RUN_AT_ARG } from './schedule.js';
 
 const TOOL_NAME = 'tiktok_publish_batch';
@@ -353,6 +354,12 @@ async function applyBatch(
 ): Promise<ToolResult<PublishBatchData>> {
   const { api } = ctx;
   const call = callerOf(ctx);
+
+  // Validate once before the shared consent dialog spends the batch plan.
+  if (args.run_at !== undefined) {
+    const parsed = parseRunAt(args.run_at, api.clock.now());
+    if (!parsed.ok) return { ok: false, error: invalidParamsError(parsed.problem) };
+  }
 
   let planIds: readonly (string | undefined)[] = items.map(() => undefined);
   if (planId !== undefined) {

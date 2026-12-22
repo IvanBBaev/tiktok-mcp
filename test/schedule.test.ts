@@ -194,7 +194,7 @@ function errorCode(result: ToolResult<unknown>): string | undefined {
 // the store
 // ---------------------------------------------------------------------------
 
-test('parseRunAt: needs an explicit zone, the future, and at most 30 days', () => {
+test('parseRunAt: needs an explicit zone, the future, and at most 7 days', () => {
   const now = BASELINE_NOW_MS;
   assert.deepEqual(parseRunAt('2026-01-01T01:00:00Z', now), { ok: true, at: now + HOUR });
   assert.deepEqual(parseRunAt('2026-01-01T03:00:00+02:00', now), {
@@ -212,8 +212,12 @@ test('parseRunAt: needs an explicit zone, the future, and at most 30 days', () =
   }
   const past = parseRunAt('2025-12-31T23:00:00Z', now);
   assert.ok(!past.ok && past.problem.includes('not in the future'));
-  const far = parseRunAt('2026-02-15T00:00:00Z', now);
-  assert.ok(!far.ok && far.problem.includes('30 days'));
+  assert.deepEqual(parseRunAt('2026-01-08T02:00:00+02:00', now), {
+    ok: true,
+    at: now + 7 * 24 * HOUR,
+  });
+  const far = parseRunAt('2026-01-08T02:00:00.001+02:00', now);
+  assert.ok(!far.ok && far.problem.includes('7 days'));
 });
 
 test('store: a missing file is empty; writes are 0600; a damaged file is refused', async () => {
@@ -327,11 +331,20 @@ test('a bad run_at refuses and leaves the plan unspent', async () => {
       run_at: iso(h.clock.now() - HOUR),
     });
     assert.equal(errorCode(bad), 'invalid_params');
+    const late = await draft(h.ctx, {
+      source: 'url',
+      video_url: VIDEO_URL,
+      plan_id: planId,
+      run_at: iso(h.clock.now() + 7 * 24 * HOUR + 1),
+    });
+    assert.equal(errorCode(late), 'invalid_params');
+    assert.deepEqual(await readSchedule(h.schedule), []);
+    assert.equal(h.inits(), 0);
     const good = await draft(h.ctx, {
       source: 'url',
       video_url: VIDEO_URL,
       plan_id: planId,
-      run_at: iso(h.clock.now() + HOUR),
+      run_at: iso(h.clock.now() + 7 * 24 * HOUR),
     });
     assert.ok(good.ok, JSON.stringify(good));
     assert.deepEqual(await readSchedule(h.schedule).then((e) => e.length), 1);

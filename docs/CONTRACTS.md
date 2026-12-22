@@ -999,3 +999,4 @@ records an upstream rejection is a legitimate recording, so an outcome with
 | 2026-12-22 | PLT-R7 adds `player_url` to `tiktok_get_embed` results and optional `embed_product_id` and `embed_type` to `EmbedAnswer`. | integrator |
 | 2026-12-22 | PLT-R6 makes webhook user IDs optional for portability and unknown events. Event names and legacy publish IDs are normalized on read. | integrator |
 | 2026-12-22 | LGL-R2a adds `cancelRevokedPublishes` and an optional `cancelPending` listener hook for scoped schedule cancellation. | integrator |
+| 2026-12-22 | LGL-R4a limits new `run_at` approvals to 7 days. Batch applies reject invalid times before consent or plan consumption. | integrator |
