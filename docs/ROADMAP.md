@@ -655,7 +655,7 @@ Deps ARC-R2 · Status done 2026-12-22 · Est 6 h
 - **Shared:** `scripts/sync.ts` and `docs/CONTRACTS.md`.
 
 #### ARC-R4 — Extract one executeWrite pipeline for the write tools
-Deps PLT-R2 · Status todo · Est 5 h
+Deps PLT-R2 · Status done 2026-12-22 · Est 5 h
 
 - **Scope:** the write tools build plan, consent, journal and dispatch in
   separate places. Give them one shared pipeline.
