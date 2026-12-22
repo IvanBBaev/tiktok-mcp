@@ -1173,3 +1173,18 @@ Phase 2. The step-by-step commands for every open probe, in the order
 that spends the sandbox budgets once, are in
 [probes/RUNBOOK.md](probes/RUNBOOK.md). Sandbox runs also drive the recorded-fixture refresh procedure
 (see the harness section).
+
+## Manual operator mutation check
+
+On Node 24, run `npm run build && node build/scripts/mutate-operators.js`.
+The probe runs the compiled plan-store tests once unchanged and then in a
+fresh process per mutation. A module hook changes one comparison boundary,
+strict equality or logical operator in memory. Reported positions refer to
+compiled JavaScript. The probe is outside `npm run check`.
+
+On 2026-12-22, `src/mcp/plan-store.ts` had 12 of 13 mutations killed by
+test failures (92.3%), one timeout and zero passing mutants. Reversing the
+`oldestId !== undefined` check prevents eviction, so the capacity loop
+cannot finish. The probe stops that child after five seconds and reports it
+separately. This score covers only the listed operators. The focused tests
+include equal timestamps at capacity and differences between field maps.

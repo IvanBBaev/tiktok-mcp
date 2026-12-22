@@ -627,3 +627,45 @@ test('another runtime cannot verify, consume or evict an outstanding plan', () =
   assert.equal(outstandingPlans(state), 1);
   assert.deepEqual(consumePlan(state, id, expectation(), clock), { ok: true });
 });
+
+test('the cap breaks identical timestamps by insertion order', () => {
+  const limits: PlanLimits = { planTtlS: 3600, planMaxOutstanding: 2 };
+  const { state, id, clock } = seeded({}, limits);
+  const second = mintPlanId();
+  storePlan(state, second, record(), { limits });
+  storePlan(state, mintPlanId(), record(), { limits });
+  assert.deepEqual(verifyPlan(state, id, expectation(), clock, { limits }), {
+    ok: false,
+    reason: 'unknown',
+  });
+  assert.deepEqual(verifyPlan(state, second, expectation(), clock, { limits }), {
+    ok: true,
+  });
+});
+
+test('payload differences include added, removed and changed fields only, in sorted order', () => {
+  const { state, id, clock } = seeded({
+    fieldDigests: new Map([
+      ['removed', DIGEST],
+      ['same', DIGEST],
+      ['changed', DIGEST],
+    ]),
+  });
+  const changed = expectation({
+    digest: OTHER_DIGEST,
+    fieldDigests: new Map([
+      ['same', DIGEST],
+      ['changed', OTHER_DIGEST],
+      ['added', OTHER_DIGEST],
+    ]),
+  });
+  assert.deepEqual(verifyPlan(state, id, changed, clock), {
+    ok: false,
+    reason: 'payload_mismatch',
+    differingFields: ['added', 'changed', 'removed'],
+  });
+  assert.deepEqual(verifyPlan(state, id, expectation({ digest: OTHER_DIGEST }), clock), {
+    ok: false,
+    reason: 'payload_mismatch',
+  });
+});
