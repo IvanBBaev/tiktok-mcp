@@ -587,15 +587,11 @@ const COMPOSED: ReadonlyMap<string, string> = new Map([
       'path dispatchWrite contributes at most the journal-unavailable note, giving 2.',
   ],
   [
-    'src/tools/publish-write.ts: [draftInboxHint(), ...waited.hints]',
+    'src/tools/publish-common.ts: [draftInboxHint(), ...waited.hints]',
     'The deepest chain in the repo: journal-unavailable note (1) + the waitIfAsked poll ' +
       'hint (2) + the draft-inbox step (3). Exactly MAX_HINTS with no headroom — one more ' +
       'hint anywhere in dispatchWrite or waitIfAsked overflows here, and only executing ' +
       'the chain would show it.',
-  ],
-  [
-    'src/tools/publish-photos.ts: [draftInboxHint(), ...waited.hints]',
-    'The photo twin of the row above, with the same arithmetic and the same headroom.',
   ],
 ]);
 

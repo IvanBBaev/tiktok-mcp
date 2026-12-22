@@ -39,12 +39,13 @@ import {
   type MediaIssue,
 } from '../api/media.js';
 import {
+  getCreatorInfo,
   PRIVACY_LEVELS,
   PUBLISH_STATUSES,
   type CreatorInfo,
   type DerivedField,
 } from '../api/publish.js';
-import { isTikTokError } from '../core/errors.js';
+import { TikTokError, isTikTokError } from '../core/errors.js';
 import type { ToolCtx } from '../mcp/define.js';
 import { fileChangedError, invalidParamsError, publishToolError } from '../mcp/errors.js';
 import {
@@ -60,6 +61,7 @@ import {
   type OutcomeRecord,
 } from '../mcp/journal.js';
 import {
+  consentDetails,
   consentCancelledError,
   consentDeclinedError,
   consentUnavailableError,
@@ -71,6 +73,7 @@ import {
   localRateLimitedError,
   localRateLimitedHint,
   peekPublishToken,
+  planBinding,
   planExpiresAt,
   planFailureError,
   publishRateLimits,
@@ -96,6 +99,7 @@ import {
   type ToolError,
   type ToolResult,
 } from '../mcp/result.js';
+import type { schedulePlanned, ScheduledData } from './schedule.js';
 import { failRecovery, journalOptions, pollPublishStatus } from './publish.js';
 
 // ---------------------------------------------------------------------------
@@ -728,7 +732,25 @@ export function creatorBlock(info: CreatorInfo): CreatorBlock {
  */
 export async function resolveOpenId(ctx: ToolCtx): Promise<string> {
   const profiles = await readCredentialSnapshot(ctx.api);
-  return profiles.find((entry) => entry.name === ctx.api.profile)?.openId ?? '';
+  const id = profiles.find((entry) => entry.name === ctx.api.profile)?.openId;
+  if (!id?.trim()) {
+    throw new TikTokError({
+      kind: 'auth',
+      code: 'profile_not_found',
+      message:
+        'No account identity is available for this profile. Log in again before publishing.',
+    });
+  }
+  return id;
+}
+
+/** Never mint or consume a plan with an empty account binding. */
+export async function writeIdentity(ctx: ToolCtx): Promise<string | ToolResult<never>> {
+  try {
+    return await resolveOpenId(ctx);
+  } catch (cause) {
+    return { ok: false, error: publishToolError(cause) };
+  }
 }
 
 /**
@@ -1407,4 +1429,129 @@ export async function waitIfAsked(
     hints.unshift(laterPoll());
   }
   return { ...result, hints };
+}
+
+interface WriteSource {
+  block: SourceBlock;
+  intent: IntentSource;
+  fileIdentity?: string;
+}
+
+interface WriteSpec {
+  ctx: ToolCtx;
+  args: Record<string, unknown> & {
+    run_at?: string;
+    force?: boolean;
+    wait_for_completion?: boolean;
+  };
+  planId: string | undefined;
+  toolName: string;
+  title: string;
+  action: string;
+}
+
+interface PreparedWrite {
+  payload: Record<string, unknown>;
+  send: DispatchOptions['send'];
+  postInfo?: Record<string, unknown>;
+}
+
+type WriteHooks<S extends WriteSource> = {
+  source: () =>
+    | Promise<{ ok: true; value: S } | { ok: false; error: ToolError }>
+    | { ok: true; value: S };
+  schedule: typeof schedulePlanned;
+} & (
+  | {
+      mode: 'DIRECT_POST';
+      privacy: string | undefined;
+      prepare: (source: S, creator: CreatorInfo, privacy: string) => PreparedWrite;
+    }
+  | {
+      mode: 'MEDIA_UPLOAD';
+      prepare: (source: S) => PreparedWrite;
+    }
+);
+
+/** One apply order for direct posts and inbox drafts (TOOLS.md § 2.6.3). */
+export async function executeWrite<S extends WriteSource>(
+  spec: WriteSpec,
+  hooks: WriteHooks<S>,
+): Promise<ToolResult<AppliedData | ScheduledData>> {
+  const { ctx, args, planId, toolName, title, action } = spec;
+  // A queued request spends its rate token only when the runner dispatches.
+  if (args.run_at === undefined) {
+    const refused = checkWriteBucket(ctx);
+    if (refused !== undefined) return refused;
+  }
+  const source = await hooks.source();
+  if (!source.ok) return localRefusal(source.error, toolName);
+  const { api } = ctx;
+  let prepared: PreparedWrite;
+  const openId = await writeIdentity(ctx);
+  if (typeof openId !== 'string') return openId;
+  try {
+    // Upload-only grants need no creator-info scope.
+    if (hooks.mode === 'DIRECT_POST') {
+      const creator = await getCreatorInfo(api, signalOpt(ctx));
+      if (hooks.privacy === undefined)
+        return {
+          ok: false,
+          error: invalidParamsError(
+            'privacy_level: required to post — call this tool without plan_id to see the options the account currently allows',
+          ),
+        };
+      prepared = hooks.prepare(source.value, creator, hooks.privacy);
+    } else {
+      prepared = hooks.prepare(source.value);
+    }
+  } catch (cause) {
+    return { ok: false, error: publishToolError(cause) };
+  }
+  const expectation: PlanExpectation = {
+    ...planBinding(prepared.payload),
+    profile: api.profile,
+    openId,
+    tool: toolName,
+    fileIdentity: source.value.fileIdentity,
+  };
+  const declined = await confirmWrite(ctx, planId, expectation, {
+    items: [
+      {
+        action,
+        account: api.profile,
+        text: title,
+        details: consentDetails(source.value.block, prepared.postInfo),
+        ...(hooks.mode === 'DIRECT_POST' ? { privacy: hooks.privacy } : {}),
+      },
+    ],
+    runAt: args.run_at,
+  });
+  if (declined !== undefined) return declined;
+  if (args.run_at !== undefined)
+    return await hooks.schedule(ctx, {
+      toolName,
+      args,
+      runAt: args.run_at,
+      planId,
+      expectation,
+      title,
+    });
+  const guard = await runPlanGuards(ctx, planId, expectation, args.force === true);
+  if (guard !== undefined) return guard;
+  const result = await dispatchWrite(ctx, {
+    toolName,
+    mode: hooks.mode,
+    source: source.value.intent,
+    title,
+    digest: expectation.digest,
+    planId: planId ?? '',
+    openId,
+    send: prepared.send,
+  });
+  const waited = await waitIfAsked(ctx, result, args.wait_for_completion === true);
+  if (hooks.mode === 'MEDIA_UPLOAD' && waited.ok && waited.data.status !== 'FAILED') {
+    waited.hints = [draftInboxHint(), ...waited.hints];
+  }
+  return waited;
 }

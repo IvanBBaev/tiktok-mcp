@@ -53,28 +53,22 @@ import {
   publishRateLimits,
   resolveWriteStep,
 } from '../mcp/plan.js';
-import { PLAN_ID_PATTERN, type PlanExpectation } from '../mcp/plan-store.js';
-import { consentDetails } from '../mcp/consent.js';
+import { PLAN_ID_PATTERN } from '../mcp/plan-store.js';
 import type { Hint, ToolError, ToolResult } from '../mcp/result.js';
 import {
   accountBlock,
   checkMediaUrl,
-  checkWriteBucket,
   choosePrivacyHint,
   checkDisclosure,
   consentLine,
   contentPreview,
   DISCLOSURE_ARG,
   creatorBlock,
-  dispatchWrite,
-  draftInboxHint,
   localRefusal,
   mintPlan,
-  resolveOpenId,
-  confirmWrite,
-  runPlanGuards,
+  executeWrite,
+  writeIdentity,
   signalOpt,
-  waitIfAsked,
   type AppliedData,
   type DispatchOptions,
   type DraftPreview,
@@ -346,6 +340,8 @@ async function previewPhotos(
   // A preview is a read: it makes no init request, spends no publish token and
   // never fails on an empty bucket (§ 2.6.1). The bucket state is reported
   // instead, so the model can see whether the apply will be accepted.
+  const openId = await writeIdentity(ctx);
+  if (typeof openId !== 'string') return openId;
   let creator: CreatorInfo;
   try {
     creator = await getCreatorInfo(api, signalOpt(ctx));
@@ -353,7 +349,6 @@ async function previewPhotos(
     return { ok: false, error: publishToolError(cause) };
   }
 
-  const openId = await resolveOpenId(ctx);
   const restricted = auditRestrictionsActive(creator);
   const shared = {
     account: accountBlock(api.profile, openId, creator.nickname),
@@ -427,93 +422,37 @@ async function executePhotos(
   ctx: ToolCtx,
   planId: string | undefined,
 ): Promise<ToolResult<PostPhotosData>> {
-  const { api } = ctx;
-
-  // Step 2 — an empty bucket refuses before any network; the token is taken at
-  // step 7, once nothing else can still say no.
-  // Scheduling spends no token: the runner takes one when the entry falls due.
-  const refused = args.run_at === undefined ? checkWriteBucket(ctx) : undefined;
-  if (refused !== undefined) return refused;
-
-  // Step 3 — the preview's own code path, against live creator state.
-  let creator: CreatorInfo;
-  let resolved;
-  let openId: string;
-  try {
-    creator = await getCreatorInfo(api, signalOpt(ctx));
-    openId = await resolveOpenId(ctx);
-    if (args.privacy_level === undefined) {
-      return {
-        ok: false,
-        error: invalidParamsError(
-          'privacy_level: required to post — call this tool without plan_id to see the options ' +
-            'the account currently allows',
-        ),
-      };
-    }
-    resolved = resolvePhotoPostInfo(toPhotoPostInput(args, args.privacy_level), creator, {
-      isAigc: api.settings.defaultAigcLabel,
-    });
-  } catch (cause) {
-    return { ok: false, error: publishToolError(cause) };
-  }
-
-  // Step 4.
-  const { digest, fieldDigests } = planBinding(
-    digestedPayload(resolved.postInfo, POST_MODE, args),
-  );
-  const expectation: PlanExpectation = {
-    digest,
-    fieldDigests,
-    profile: api.profile,
-    openId,
-    tool: TOOL_NAME,
-  };
-
-  // § 2.6.6 — the human checkpoint, where the client can show one.
-  const declined = await confirmWrite(ctx, planId, expectation, {
-    items: [
-      {
-        action: 'Publish a photo carousel',
-        details: consentDetails(photoSourceBlock(args), resolved.postInfo),
-        account: api.profile,
-        text: excerptText(args.title, args.description),
-        privacy: args.privacy_level,
-      },
-    ],
-    runAt: args.run_at,
-  });
-  if (declined !== undefined) return declined;
-
-  // Steps 5–7.
-  // § 2.10 — queue the approved request instead of publishing it now.
-  if (args.run_at !== undefined) {
-    return await schedulePlanned(ctx, {
-      toolName: TOOL_NAME,
+  return await executeWrite(
+    {
+      ctx,
       args,
-      runAt: args.run_at,
       planId,
-      expectation,
+      toolName: TOOL_NAME,
       title: excerptText(args.title, args.description),
-    });
-  }
-
-  const guard = await runPlanGuards(ctx, planId, expectation, args.force === true);
-  if (guard !== undefined) return guard;
-
-  // Steps 8–9.
-  const result = await dispatchWrite(ctx, {
-    toolName: TOOL_NAME,
-    mode: POST_MODE,
-    source: INTENT,
-    title: excerptText(args.title, args.description),
-    digest,
-    planId: planId ?? '',
-    openId,
-    send: photoSender(ctx, resolved.postInfo, POST_MODE, args),
-  });
-
-  return await waitIfAsked(ctx, result, args.wait_for_completion === true);
+      action: 'Publish a photo carousel',
+    },
+    {
+      mode: POST_MODE,
+      source: () => ({
+        ok: true,
+        value: { block: photoSourceBlock(args), intent: INTENT },
+      }),
+      schedule: schedulePlanned,
+      privacy: args.privacy_level,
+      prepare: (_source, creator, privacy) => {
+        const { postInfo } = resolvePhotoPostInfo(
+          toPhotoPostInput(args, privacy),
+          creator,
+          { isAigc: ctx.api.settings.defaultAigcLabel },
+        );
+        return {
+          postInfo,
+          payload: digestedPayload(postInfo, POST_MODE, args),
+          send: photoSender(ctx, postInfo, POST_MODE, args),
+        };
+      },
+    },
+  );
 }
 
 export const postPhotosTool = defineTool<PostPhotosInput, PostPhotosData>({
@@ -641,7 +580,8 @@ async function previewPhotosDraft(
   const { api } = ctx;
 
   const postInfo = draftPostInfo(args);
-  const openId = await resolveOpenId(ctx);
+  const openId = await writeIdentity(ctx);
+  if (typeof openId !== 'string') return openId;
   const plan = mintPlan(
     ctx,
     DRAFT_TOOL_NAME,
@@ -676,83 +616,31 @@ async function executePhotosDraft(
   ctx: ToolCtx,
   planId: string | undefined,
 ): Promise<ToolResult<UploadPhotosDraftData>> {
-  const { api } = ctx;
-
-  // Step 2.
-  // Scheduling spends no token: the runner takes one when the entry falls due.
-  const refused = args.run_at === undefined ? checkWriteBucket(ctx) : undefined;
-  if (refused !== undefined) return refused;
-
-  // Step 3 — no `creator_info` to re-read: a `video.upload`-only grant may not
-  // carry the scope for it (§ 3.13).
-  const postInfo = draftPostInfo(args);
-  const openId = await resolveOpenId(ctx);
-
-  // Step 4.
-  const { digest, fieldDigests } = planBinding(
-    digestedPayload(postInfo, DRAFT_POST_MODE, args),
-  );
-  const expectation: PlanExpectation = {
-    digest,
-    fieldDigests,
-    profile: api.profile,
-    openId,
-    tool: DRAFT_TOOL_NAME,
-  };
-
-  // § 2.6.6 — the human checkpoint, where the client can show one.
-  const declined = await confirmWrite(ctx, planId, expectation, {
-    items: [
-      {
-        action: 'Upload a photo carousel to the TikTok inbox as a draft',
-        details: consentDetails(photoSourceBlock(args)),
-        account: api.profile,
-        text: excerptText(args.title, args.description),
-      },
-    ],
-    runAt: args.run_at,
-  });
-  if (declined !== undefined) return declined;
-
-  // Steps 5–7.
-  // § 2.10 — queue the approved request instead of publishing it now.
-  if (args.run_at !== undefined) {
-    return await schedulePlanned(ctx, {
-      toolName: DRAFT_TOOL_NAME,
+  return await executeWrite(
+    {
+      ctx,
       args,
-      runAt: args.run_at,
       planId,
-      expectation,
+      toolName: DRAFT_TOOL_NAME,
       title: excerptText(args.title, args.description),
-    });
-  }
-
-  const guard = await runPlanGuards(ctx, planId, expectation, args.force === true);
-  if (guard !== undefined) return guard;
-
-  // Steps 8–9.
-  const result = await dispatchWrite(ctx, {
-    toolName: DRAFT_TOOL_NAME,
-    mode: DRAFT_POST_MODE,
-    source: INTENT,
-    title: excerptText(args.title, args.description),
-    digest,
-    planId: planId ?? '',
-    openId,
-    send: photoSender(ctx, postInfo, DRAFT_POST_MODE, args),
-  });
-
-  const waited = await waitIfAsked(ctx, result, args.wait_for_completion === true);
-  // § 5.3: the draft only becomes a post if the user opens the app, so that
-  // instruction rides ahead of the poll hint on every success. `WaitedResult` is
-  // what makes `waited.hints` a plain array here: the poll hint is attached on
-  // every exit that returns an applied result, and the type says so.
-  // A draft that TikTok failed never reached the inbox, so there is nothing to
-  // open; the failed write gets no user action (§ 5.3).
-  if (waited.ok && waited.data.status !== 'FAILED') {
-    waited.hints = [draftInboxHint(), ...waited.hints];
-  }
-  return waited;
+      action: 'Upload a photo carousel to the TikTok inbox as a draft',
+    },
+    {
+      mode: DRAFT_POST_MODE,
+      source: () => ({
+        ok: true,
+        value: { block: photoSourceBlock(args), intent: INTENT },
+      }),
+      schedule: schedulePlanned,
+      prepare: () => {
+        const postInfo = draftPostInfo(args);
+        return {
+          payload: digestedPayload(postInfo, DRAFT_POST_MODE, args),
+          send: photoSender(ctx, postInfo, DRAFT_POST_MODE, args),
+        };
+      },
+    },
+  );
 }
 
 export const uploadPhotosDraftTool = defineTool<

@@ -583,6 +583,11 @@ classification are one contract stated four times. Four copies would be four
 places for the guarantee a refused duplicate rests on to drift, so they live
 here and the tool modules read as payload plus glue.
 
+All four publishing tools use `executeWrite` for immediate and scheduled
+applies. Missing profiles and empty account identifiers return
+`profile_not_found` before a plan can be minted or a write dispatched.
+Draft uploads skip creator lookup because they can use an upload-only grant.
+
 **The apply path's step order is contract, not implementation detail**
 (TOOLS.md § 2.6.3): validate locally → **read** the local rate bucket without
 spending (before any network, § 2.8) → re-resolve through the preview's own code

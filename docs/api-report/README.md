@@ -2251,6 +2251,7 @@ import { type ConsentRequest } from "../mcp/consent.js";
 import { type RateBucketSnapshot } from "../mcp/plan.js";
 import { type PlanExpectation, type PlanStoreOptions } from "../mcp/plan-store.js";
 import { type Hint, type ToolError, type ToolResult } from "../mcp/result.js";
+import type { schedulePlanned, ScheduledData } from "./schedule.js";
 export interface AccountBlock {
     profile: string;
     nickname?: string;
@@ -2396,6 +2397,7 @@ export declare function signalOpt(ctx: ToolCtx): {
 };
 export declare function creatorBlock(info: CreatorInfo): CreatorBlock;
 export declare function resolveOpenId(ctx: ToolCtx): Promise<string>;
+export declare function writeIdentity(ctx: ToolCtx): Promise<string | ToolResult<never>>;
 export declare function accountBlock(profile: string, openId: string, nickname?: string): AccountBlock;
 export declare function checkMediaUrl(url: string, field: string, prefixes: readonly string[], fileAlternative?: boolean): ToolError | undefined;
 export declare function checkWriteBucket(ctx: ToolCtx): ToolResult<never> | undefined;
@@ -2439,6 +2441,49 @@ export type WaitedResult = (AppliedResult & {
 }) | FailedDispatch;
 export declare function dispatchWrite(ctx: ToolCtx, opts: DispatchOptions): Promise<DispatchResult>;
 export declare function waitIfAsked(ctx: ToolCtx, result: DispatchResult, waitForCompletion: boolean): Promise<WaitedResult>;
+interface WriteSource {
+    block: SourceBlock;
+    intent: IntentSource;
+    fileIdentity?: string;
+}
+interface WriteSpec {
+    ctx: ToolCtx;
+    args: Record<string, unknown> & {
+        run_at?: string;
+        force?: boolean;
+        wait_for_completion?: boolean;
+    };
+    planId: string | undefined;
+    toolName: string;
+    title: string;
+    action: string;
+}
+interface PreparedWrite {
+    payload: Record<string, unknown>;
+    send: DispatchOptions["send"];
+    postInfo?: Record<string, unknown>;
+}
+type WriteHooks<S extends WriteSource> = {
+    source: () => Promise<{
+        ok: true;
+        value: S;
+    } | {
+        ok: false;
+        error: ToolError;
+    }> | {
+        ok: true;
+        value: S;
+    };
+    schedule: typeof schedulePlanned;
+} & ({
+    mode: "DIRECT_POST";
+    privacy: string | undefined;
+    prepare: (source: S, creator: CreatorInfo, privacy: string) => PreparedWrite;
+} | {
+    mode: "MEDIA_UPLOAD";
+    prepare: (source: S) => PreparedWrite;
+});
+export declare function executeWrite<S extends WriteSource>(spec: WriteSpec, hooks: WriteHooks<S>): Promise<ToolResult<AppliedData | ScheduledData>>;
 ```
 
 ## src-tools-publish-photos

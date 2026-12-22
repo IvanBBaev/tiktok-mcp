@@ -68,29 +68,23 @@ import {
   publishRateLimits,
   resolveWriteStep,
 } from '../mcp/plan.js';
-import { PLAN_ID_PATTERN, type PlanExpectation } from '../mcp/plan-store.js';
-import { consentDetails } from '../mcp/consent.js';
+import { PLAN_ID_PATTERN } from '../mcp/plan-store.js';
 import type { Hint, ToolError, ToolResult } from '../mcp/result.js';
 import {
   accountBlock,
   checkMediaUrl,
-  checkWriteBucket,
   choosePrivacyHint,
   checkDisclosure,
   consentLine,
   contentPreview,
   DISCLOSURE_ARG,
   creatorBlock,
-  dispatchWrite,
-  draftInboxHint,
   localRefusal,
   mediaPreflight,
   mintPlan,
-  resolveOpenId,
-  confirmWrite,
-  runPlanGuards,
+  executeWrite,
+  writeIdentity,
   signalOpt,
-  waitIfAsked,
   type AppliedData,
   type ChunkPosition,
   type DispatchOptions,
@@ -585,6 +579,8 @@ async function previewPost(
   // never spends a publish token and never fails on an empty bucket (§ 2.6.1).
   // The bucket state is *reported* instead, so the model can see whether the
   // apply it is about to ask approval for will be accepted.
+  const openId = await writeIdentity(ctx);
+  if (typeof openId !== 'string') return openId;
   let creator: CreatorInfo;
   try {
     creator = await getCreatorInfo(api, signalOpt(ctx));
@@ -592,7 +588,6 @@ async function previewPost(
     return { ok: false, error: publishToolError(cause) };
   }
 
-  const openId = await resolveOpenId(ctx);
   const restricted = auditRestrictionsActive(creator);
   const media = await previewMedia(source.value, creator.maxVideoPostDurationSec);
   const shared = {
@@ -676,109 +671,36 @@ async function executePost(
   src: CheckedSource,
   planId: string | undefined,
 ): Promise<ToolResult<PostVideoData>> {
-  const { api } = ctx;
-
-  // Step 2 — an empty bucket refuses before any network, and before the plan is
-  // touched; the token itself is only taken at step 7.
-  // Scheduling spends no token: the runner takes one when the entry falls due.
-  const refused = args.run_at === undefined ? checkWriteBucket(ctx) : undefined;
-  if (refused !== undefined) return refused;
-
-  // Step 3 — the same code path the preview ran, against live creator state and
-  // a live re-stat of the file. A network failure here is provably
-  // pre-dispatch: nothing was journaled and no init was sent, so it stays an
-  // ordinary read error rather than becoming `network_unsent` (which promises a
-  // journal entry exists).
-  const source = await resolveSource(ctx, src);
-  if (!source.ok) return localRefusal(source.error, TOOL_NAME);
-
-  let creator: CreatorInfo;
-  let resolved;
-  let openId: string;
-  try {
-    creator = await getCreatorInfo(api, signalOpt(ctx));
-    openId = await resolveOpenId(ctx);
-    // `privacy_level` is optional in the schema but mandatory to execute: the
-    // preview that would have caught it returns `plan_incomplete` instead.
-    if (args.privacy_level === undefined) {
-      return {
-        ok: false,
-        error: invalidParamsError(
-          'privacy_level: required to post — call this tool without plan_id to see the options ' +
-            'the account currently allows',
-        ),
-      };
-    }
-    resolved = resolveVideoPostInfo(toVideoPostInput(args, args.privacy_level), creator, {
-      isAigc: api.settings.defaultAigcLabel,
-    });
-  } catch (cause) {
-    return { ok: false, error: publishToolError(cause) };
-  }
-
-  // Step 4.
-  const { digest, fieldDigests } = planBinding(
-    digestedPayload(resolved.postInfo, source.value),
-  );
-  const expectation: PlanExpectation = {
-    digest,
-    fieldDigests,
-    profile: api.profile,
-    openId,
-    tool: TOOL_NAME,
-    fileIdentity: source.value.fileIdentity,
-  };
-
-  // § 2.6.6 — the human checkpoint, where the client can show one.
-  const declined = await confirmWrite(ctx, planId, expectation, {
-    items: [
-      {
-        action: 'Publish a video',
-        details: consentDetails(source.value.block, resolved.postInfo),
-        account: api.profile,
-        text: args.title ?? '',
-        privacy: args.privacy_level,
-      },
-    ],
-    runAt: args.run_at,
-  });
-  if (declined !== undefined) return declined;
-
-  // Steps 5–7.
-  // § 2.10 — queue the approved request instead of publishing it now.
-  if (args.run_at !== undefined) {
-    return await schedulePlanned(ctx, {
-      toolName: TOOL_NAME,
+  return await executeWrite(
+    {
+      ctx,
       args,
-      runAt: args.run_at,
       planId,
-      expectation,
+      toolName: TOOL_NAME,
       title: args.title ?? '',
-    });
-  }
-
-  const guard = await runPlanGuards(ctx, planId, expectation, args.force === true);
-  if (guard !== undefined) return guard;
-
-  // Steps 8–9.
-  const result = await dispatchWrite(ctx, {
-    toolName: TOOL_NAME,
-    mode: POST_MODE,
-    source: source.value.intent,
-    title: args.title ?? '',
-    digest,
-    planId: planId ?? '',
-    openId,
-    send: videoSender(ctx, source.value, async (videoSource) =>
-      initVideoPost(api, {
-        postInfo: resolved.postInfo,
-        source: videoSource,
-        ...signalOpt(ctx),
-      }),
-    ),
-  });
-
-  return await waitIfAsked(ctx, result, args.wait_for_completion === true);
+      action: 'Publish a video',
+    },
+    {
+      mode: POST_MODE,
+      source: () => resolveSource(ctx, src),
+      schedule: schedulePlanned,
+      privacy: args.privacy_level,
+      prepare: (source, creator, privacy) => {
+        const { postInfo } = resolveVideoPostInfo(
+          toVideoPostInput(args, privacy),
+          creator,
+          { isAigc: ctx.api.settings.defaultAigcLabel },
+        );
+        return {
+          postInfo,
+          payload: digestedPayload(postInfo, source),
+          send: videoSender(ctx, source, async (videoSource) =>
+            initVideoPost(ctx.api, { postInfo, source: videoSource, ...signalOpt(ctx) }),
+          ),
+        };
+      },
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -889,7 +811,8 @@ async function previewDraft(
   const source = await resolveSource(ctx, src);
   if (!source.ok) return localRefusal(source.error, DRAFT_TOOL_NAME);
 
-  const openId = await resolveOpenId(ctx);
+  const openId = await writeIdentity(ctx);
+  if (typeof openId !== 'string') return openId;
   const plan = mintPlan(
     ctx,
     DRAFT_TOOL_NAME,
@@ -929,86 +852,29 @@ async function executeDraft(
   src: CheckedSource,
   planId: string | undefined,
 ): Promise<ToolResult<UploadDraftData>> {
-  const { api } = ctx;
-
-  // Step 2.
-  // Scheduling spends no token: the runner takes one when the entry falls due.
-  const refused = args.run_at === undefined ? checkWriteBucket(ctx) : undefined;
-  if (refused !== undefined) return refused;
-
-  // Step 3 — for a draft the whole of "re-resolve" is the source: there is no
-  // `creator_info` to re-read and no `post_info` to rebuild.
-  const source = await resolveSource(ctx, src);
-  if (!source.ok) return localRefusal(source.error, DRAFT_TOOL_NAME);
-  const openId = await resolveOpenId(ctx);
-
-  // Step 4.
-  const { digest, fieldDigests } = planBinding(draftDigestedPayload(source.value));
-  const expectation: PlanExpectation = {
-    digest,
-    fieldDigests,
-    profile: api.profile,
-    openId,
-    tool: DRAFT_TOOL_NAME,
-    fileIdentity: source.value.fileIdentity,
-  };
-
-  // § 2.6.6 — the human checkpoint, where the client can show one.
-  const declined = await confirmWrite(ctx, planId, expectation, {
-    items: [
-      {
-        action: 'Upload a video to the TikTok inbox as a draft',
-        details: consentDetails(source.value.block),
-        account: api.profile,
-        text: '',
-      },
-    ],
-    runAt: args.run_at,
-  });
-  if (declined !== undefined) return declined;
-
-  // Steps 5–7.
-  // § 2.10 — queue the approved request instead of publishing it now.
-  if (args.run_at !== undefined) {
-    return await schedulePlanned(ctx, {
-      toolName: DRAFT_TOOL_NAME,
+  return await executeWrite(
+    {
+      ctx,
       args,
-      runAt: args.run_at,
       planId,
-      expectation,
+      toolName: DRAFT_TOOL_NAME,
       title: '',
-    });
-  }
-
-  const guard = await runPlanGuards(ctx, planId, expectation, args.force === true);
-  if (guard !== undefined) return guard;
-
-  // Steps 8–9.
-  const result = await dispatchWrite(ctx, {
-    toolName: DRAFT_TOOL_NAME,
-    mode: DRAFT_POST_MODE,
-    source: source.value.intent,
-    title: '',
-    digest,
-    planId: planId ?? '',
-    openId,
-    send: videoSender(ctx, source.value, async (videoSource) =>
-      initDraftUpload(api, { source: videoSource, ...signalOpt(ctx) }),
-    ),
-  });
-
-  const waited = await waitIfAsked(ctx, result, args.wait_for_completion === true);
-  // § 5.3: the draft only becomes a post if the user opens the app, so that
-  // instruction rides on every success — ahead of the poll hint, which is the
-  // less useful of the two once the bytes are upstream. `WaitedResult` is what
-  // makes `waited.hints` a plain array here: the poll hint is attached on every
-  // exit that returns an applied result, and the type says so.
-  // A draft that TikTok failed never reached the inbox, so there is nothing to
-  // open; the failed write gets no user action (§ 5.3).
-  if (waited.ok && waited.data.status !== 'FAILED') {
-    waited.hints = [draftInboxHint(), ...waited.hints];
-  }
-  return waited;
+      action: 'Upload a video to the TikTok inbox as a draft',
+    },
+    {
+      mode: DRAFT_POST_MODE,
+      source: () => resolveSource(ctx, src),
+      schedule: schedulePlanned,
+      prepare: (source) => {
+        return {
+          payload: draftDigestedPayload(source),
+          send: videoSender(ctx, source, async (videoSource) =>
+            initDraftUpload(ctx.api, { source: videoSource, ...signalOpt(ctx) }),
+          ),
+        };
+      },
+    },
+  );
 }
 
 export const uploadVideoDraftTool = defineTool<UploadDraftInput, UploadDraftData>({

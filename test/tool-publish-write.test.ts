@@ -99,6 +99,7 @@ import {
   type PostVideoData,
   type UploadDraftData,
 } from '../src/tools/publish-write.js';
+import { postPhotosTool, uploadPhotosDraftTool } from '../src/tools/publish-photos.js';
 import { failRecovery } from '../src/tools/publish.js';
 import { mp4File, type MovieOpts } from './harness/mp4.js';
 import {
@@ -950,13 +951,8 @@ test('a creator_info with no duration cap omits the field instead of reporting z
   });
 });
 
-test('a credential file with no open_id still previews, masked to the placeholder', async () => {
+test('a credential file with no open_id cannot mint a plan', async () => {
   await withCtx({}, async (ctx, dir) => {
-    // The credential store is re-read per call (TOOLS.md § 6.2), so a file that
-    // carries no `TT_OPEN_ID` — a hand-edited env, or a login that never wrote
-    // one — is what the next preview resolves against. The account block still
-    // has to render, and the empty id has to mask like any other: to the
-    // placeholder, never to a raw value and never to `undefined`.
     await writeFile(
       join(dir, '.tiktok-mcp.env'),
       [
@@ -973,11 +969,50 @@ test('a credential file with no open_id still previews, masked to the placeholde
     const stub = fakeApi();
     const result = await withFetch(stub, async () => run(ctx, previewArgs()));
 
-    const data = previewOf(result);
-    assert.equal(data.account.open_id_masked, '…');
-    assert.equal(data.account.profile, 'DEFAULT');
-    assert.match(data.plan_id ?? '', PLAN_ID_PATTERN);
-    assert.equal(countPath(stub, CREATOR_PATH), 1);
+    assert.equal(result.ok, false);
+    assert.equal(result.error?.code, 'profile_not_found');
+    assert.equal(result.data, undefined);
+  });
+});
+
+test('all four write tools return the same typed error for a missing profile before consent or dispatch', async () => {
+  await withCtx({}, async (ctx) => {
+    let dialogs = 0;
+    const missing: ToolCtx = {
+      ...ctx,
+      api: { ...ctx.api, profile: 'MISSING' },
+      confirm: () => {
+        dialogs++;
+        return Promise.resolve('approved' as const);
+      },
+    };
+    const stub = fakeApi();
+    await withFetch(stub, async () => {
+      for (const controls of [{}, { plan_id: 'plan_' + '0'.repeat(32) }]) {
+        const photos = { photo_urls: [VERIFIED_PREFIX + 'photo.jpg'], ...controls };
+        const results = [
+          await run(missing, previewArgs(controls)),
+          await runDraft(missing, draftArgs(controls)),
+          await postPhotosTool.handler(
+            postPhotosTool.input.parse({ ...photos, privacy_level: 'SELF_ONLY' }),
+            missing,
+          ),
+          await uploadPhotosDraftTool.handler(
+            uploadPhotosDraftTool.input.parse(photos),
+            missing,
+          ),
+        ];
+        for (const result of results) {
+          assert.equal(result.ok, false);
+          assert.equal(result.error?.code, 'profile_not_found');
+          assert.equal(result.error?.retryable, false);
+          assert.deepEqual(result.error, results[0]?.error);
+          assert.equal(result.data, undefined);
+        }
+      }
+    });
+    assert.equal(dialogs, 0);
+    assert.equal(stub.calls.length, 0);
   });
 });
 
