@@ -800,6 +800,16 @@ Deps ARC-R5 · Status done 2026-12-22 · Est 1 h
   src/tools/publish-batch.ts, runtime fixtures in test/ and test/harness/workers/,
   test/{runtime,tool-publish-batch}.test.ts, docs/api-report/README.md and pack-manifest.json.
 
+#### ARC-R10b — Scope in-flight publish guards to a runtime
+Deps ARC-R10a · Status todo · Est 1 h
+
+- **Scope:** make runtime state required for tool calls. Keep duplicate
+  protection across sessions of one runtime and isolate independent runtimes.
+- **Shared:** src/core/runtime-state.ts, src/mcp/define.ts,
+  src/tools/{publish-batch,publish-plan,publish-common}.ts,
+  direct tool fixtures and publish guard tests in test/, docs/ARCHITECTURE.md,
+  docs/TOOLS.md and docs/api-report/README.md.
+
 #### ARC-R10 — Own mutable runtime state in a RuntimeState object
 Deps ARC-R5 · Status todo · Est 6 h
 
