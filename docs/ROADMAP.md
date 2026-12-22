@@ -546,6 +546,10 @@ Deps — · Status todo · Est 3 h
     says what it gives up. Update CONFIGURATION.md, SECURITY.md, the README
     and CHANGELOG.
 - **Acceptance:** see `mcp-ai-dx.md` § DX-R3.
+- **Shared:** src/{core/settings,mcp/consent,tools/auth,tools/publish-common,tools/publish-batch}.ts,
+  test/{settings,tool-auth,tool-publish-*,server,consent}.test.ts, scripts/gen-env-example.ts,
+  .env.example, docs/{CLIENTS,CONFIGURATION,TOOLS,SECURITY,CONTRACTS,api-report/README}.md,
+  README.md and CHANGELOG.md. Live client verification stays with DX-R10.
 
 #### REL-R8 — Skip the Marketplace publish cleanly when VSCE_PAT is unset
 Deps — · Status todo · Est 0.5 h
