@@ -455,7 +455,7 @@ Deps SEC-R1 · Status done 2026-12-22 · Est 5 h
 - **Acceptance:** see `tiktok-platform.md` § PLT-R2.
 
 #### PLT-R3 — Rewrite AUDIT.md against the live guidelines and add the operator compliance guide
-Deps PLT-R2, LGL-R1 · Status todo · Est 6 h
+Deps PLT-R2, LGL-R1 · Status done 2026-12-22 · Est 6 h
 
 - **Absorbs:** LGL-R3.
 - **Scope:** **Release-blocking.**
