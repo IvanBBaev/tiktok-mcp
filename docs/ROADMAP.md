@@ -674,7 +674,7 @@ Deps — · Status done 2026-12-22 · Est 3 h
   `pack-manifest.json`.
 
 #### ARC-R6 — Enforce the tools/ and cli/ boundaries in ESLint
-Deps — · Status todo · Est 2 h
+Deps — · Status done 2026-12-22 · Est 2 h
 
 - **Scope:** add ESLint import zones for `src/tools/` and `src/cli/`.
 - **Owns:** `test/import-boundaries.test.ts`.
