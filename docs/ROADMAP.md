@@ -748,6 +748,10 @@ Deps — · Status todo · Est 2 h
   - timeouts
   - `TT_HTTP_INSECURE` stays, with its hardening (DECISIONS.md, security Q4)
   - `doctor` warns once when an environment proxy disables the DNS pin
+- **Shared:** src/{core/settings,mcp/http,tools/publish-common,cli/doctor}.ts,
+  test/{settings,mcp-http,tool-publish-write,doctor,entry,webhook,tool-webhooks}.test.ts,
+  scripts/gen-env-example.ts, .env.example, docs/{CONFIGURATION,SECURITY,api-report/README}.md,
+  README.md and CHANGELOG.md.
 
 #### PLT-R5 — Fix the photo body shape: top-level is_aigc and mode-specific fields
 Deps QA-R1 · Status todo · Est 2 h
