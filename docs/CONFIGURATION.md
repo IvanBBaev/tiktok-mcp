@@ -333,6 +333,13 @@ file, and expect nothing to post while that machine is off or asleep. An entry
 the runner reaches more than 24 h late expires unposted; at most 50 entries
 may be pending; finished entries are pruned after 30 days.
 
+**Before enabling the runner**, check the directory containing the resolved
+env file, including any custom `TT_ENV_FILE` location. Only trusted publishers
+should be able to write there. Check existing directory permissions separately
+(`0700` on POSIX or an equivalent private ACL on Windows). A private file
+can still be replaced by a directory writer. The runner trusts the stored
+approval and never prompts again. See the [schedule trust boundary](SECURITY.md#scheduled-publishing-and-directory-access).
+
 The runner reads the same env file and settings as the server, but ignores the
 package selection (`TT_TOOL_PACKAGES` usually lives in the MCP client's
 config, which cron never sees); `TT_WRITE_MODE=deny` or `TT_PACKAGES_READONLY`

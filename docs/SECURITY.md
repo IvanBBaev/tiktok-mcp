@@ -33,6 +33,26 @@ files they are entitled to read (a correctness concern for token rotation,
 handled by the env-file lock — not a confidentiality boundary); *proving* a
 human approved a post (see § Prompt-injection surface).
 
+### Scheduled publishing and directory access
+
+**Write access to the env directory equals publish rights.** Treat anyone
+who can replace files beside the resolved env file as a trusted publisher
+for the accounts in that installation. This includes agents with filesystem
+tools and processes running under the same OS identity. Defending against
+writers to this directory is outside the threat model.
+
+`run-queue` treats entries in `schedule.json` as already approved, even with
+`TT_ELICITATION=required`. It builds a fresh preview and compares the payload
+digest, profile, account ID, tool and file identity with the stored entry.
+These checks catch drift relative to that entry. A local writer can replace
+both the request and its reference values. Entries have no signature or MAC.
+The lock and atomic rename coordinate concurrent writers.
+
+Keep the directory private and outside agent-writable workspaces. If the
+queue may have been modified, stop the scheduled runner before investigating.
+Restore exclusive access and verify the queue against independent approvals
+before resuming. See [Schedule](CONFIGURATION.md#schedule) for setup.
+
 ## Controls
 
 ### Secrets & storage

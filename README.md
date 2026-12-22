@@ -100,10 +100,11 @@ other arguments identical. If anything changes, request a new preview.
   one still being sent by another call — is refused (`possible_duplicate`)
   unless you pass `force`.
 - **Local scheduled publishing**: apply an approved preview with `run_at` and
-  the request is queued on this machine instead of sent; `tiktok-mcp-ai
-  run-queue` (cron/launchd) publishes it when due, after checking that nothing
-  changed since the approval. `tiktok_list_scheduled` and
-  `tiktok_cancel_scheduled` manage the queue.
+  this machine queues the request. When due, `tiktok-mcp-ai run-queue`
+  (cron/launchd) publishes it after comparing a fresh
+  preview with the stored entry. [Write access to the env directory grants
+  publish rights](docs/SECURITY.md#scheduled-publishing-and-directory-access).
+  `tiktok_list_scheduled` and `tiktok_cancel_scheduled` manage the queue.
 - **Batch publishing**: `tiktok_publish_batch` previews up to 10 posts —
   across profiles or files — under one approval, then applies each with its
   own plan, checks and rate limit, reporting every item.
