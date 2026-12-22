@@ -580,7 +580,7 @@ const INTERPOLATION_ALLOWANCE = 40;
  */
 const COMPOSED: ReadonlyMap<string, string> = new Map([
   [
-    'src/tools/publish-common.ts: [...existing, consentNote]',
+    'src/tools/publish-plan.ts: [...existing, consentNote]',
     'withConsentNote appends only below MAX_HINTS. A full draft already has a journal note ' +
       'and combines the two messages without growing the array.',
   ],

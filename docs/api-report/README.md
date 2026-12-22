@@ -2586,17 +2586,192 @@ export declare const publishBatchTool: import("../mcp/define.js").ToolSpec<{
 [`src/tools/publish-common.ts`](../../src/tools/publish-common.ts)
 
 ```ts
-import { z } from "zod";
-import { type MediaContainer, type MediaIssue } from "../api/media.js";
-import { type CreatorInfo, type DerivedField } from "../api/publish.js";
+export { type AccountBlock, type CreatorBlock, type ChunkSummary, type SourceBlock, type AppliedData, type WritePreview, type DraftPreview, type MediaCheck, mediaPreflight, mediaPreflightNote, DISCLOSURE_ARG, checkDisclosure, consentLine, contentPreview, signalOpt, creatorBlock, resolveOpenId, writeIdentity, accountBlock, checkMediaUrl, } from "./publish-preview.js";
+export { urlPrefixUnverifiedError, networkUnsentError, networkAmbiguousError, uploadInterruptedError, possibleDuplicateError, pollHint, stillProcessingAfterApplyHint, journalUnavailableNote, choosePrivacyHint, draftInboxHint, moveFileHint, hostMediaHint, userActionHint, localRefusal, inFlightDuplicateError, } from "./publish-errors.js";
+export { planLimits, checkWriteBucket, mintPlan, withConsentNote, confirmWrite, runPlanGuards, } from "./publish-plan.js";
+export { fileChangedError } from "../mcp/errors.js";
+import { type IntentSource } from "../mcp/journal.js";
+import type { ToolResult, Hint, ToolError } from "../mcp/result.js";
+import { type AppliedData, type SourceBlock } from "./publish-preview.js";
 import type { ToolCtx } from "../mcp/define.js";
-import { fileChangedError } from "../mcp/errors.js";
-import { type IntentSource, type JournalAttempt } from "../mcp/journal.js";
-import { type ConsentRequest } from "../mcp/consent.js";
-import { type RateBucketSnapshot } from "../mcp/plan.js";
-import { type PlanExpectation, type PlanStoreOptions } from "../mcp/plan-store.js";
-import { type Hint, type ToolError, type ToolResult } from "../mcp/result.js";
 import type { schedulePlanned, ScheduledData } from "./schedule.js";
+import { type CreatorInfo } from "../api/publish.js";
+export declare function initialStatus(source: IntentSource): string;
+export interface ChunkPosition {
+    chunk: number;
+    total: number;
+}
+export interface InitialisedUpload {
+    publishId: string;
+    position: () => ChunkPosition;
+}
+export interface DispatchOptions {
+    toolName: string;
+    mode: string;
+    source: IntentSource;
+    title: string;
+    digest: string;
+    planId: string;
+    openId: string;
+    send: (report: (started: InitialisedUpload) => void) => Promise<string>;
+}
+export type AppliedResult = ToolResult<AppliedData> & {
+    ok: true;
+    data: AppliedData;
+};
+export type FailedDispatch = ToolResult<AppliedData> & {
+    ok: false;
+    data?: undefined;
+};
+export type DispatchResult = AppliedResult | FailedDispatch;
+export type WaitedResult = (AppliedResult & {
+    hints: Hint[];
+}) | FailedDispatch;
+export declare function dispatchWrite(ctx: ToolCtx, opts: DispatchOptions): Promise<DispatchResult>;
+export declare function waitIfAsked(ctx: ToolCtx, result: DispatchResult, waitForCompletion: boolean): Promise<WaitedResult>;
+interface WriteSource {
+    block: SourceBlock;
+    intent: IntentSource;
+    fileIdentity?: string;
+}
+interface WriteSpec {
+    ctx: ToolCtx;
+    args: Record<string, unknown> & {
+        run_at?: string;
+        force?: boolean;
+        wait_for_completion?: boolean;
+    };
+    planId: string | undefined;
+    toolName: string;
+    title: string;
+    action: string;
+}
+interface PreparedWrite {
+    payload: Record<string, unknown>;
+    send: DispatchOptions["send"];
+    postInfo?: Record<string, unknown>;
+}
+type WriteHooks<S extends WriteSource> = {
+    source: () => Promise<{
+        ok: true;
+        value: S;
+    } | {
+        ok: false;
+        error: ToolError;
+    }> | {
+        ok: true;
+        value: S;
+    };
+    schedule: typeof schedulePlanned;
+} & ({
+    mode: "DIRECT_POST";
+    privacy: string | undefined;
+    prepare: (source: S, creator: CreatorInfo, privacy: string) => PreparedWrite;
+} | {
+    mode: "MEDIA_UPLOAD";
+    prepare: (source: S) => PreparedWrite;
+});
+export declare function executeWrite<S extends WriteSource>(spec: WriteSpec, hooks: WriteHooks<S>): Promise<ToolResult<AppliedData | ScheduledData>>;
+```
+
+## src-tools-publish-errors
+
+[`src/tools/publish-errors.ts`](../../src/tools/publish-errors.ts)
+
+```ts
+import { type ToolError, type Hint, type ToolResult } from "../mcp/result.js";
+import type { JournalAttempt } from "../mcp/journal.js";
+export declare function urlPrefixUnverifiedError(field: string, fileAlternative?: boolean): ToolError;
+export declare function networkUnsentError(): ToolError;
+export declare function networkAmbiguousError(publishId?: string): ToolError;
+export declare function uploadInterruptedError(publishId: string, chunk: number, total: number, detail: string): ToolError;
+export declare function possibleDuplicateError(profile: string, matched: JournalAttempt): ToolError;
+export declare function pollHint(publishId: string, pollAfter: string): Hint;
+export declare function stillProcessingAfterApplyHint(publishId: string, status: string, timeoutS: number, pollAfter: string): Hint;
+export declare function journalUnavailableNote(publishId: string | undefined): Hint;
+export declare function choosePrivacyHint(toolName: string, options: readonly string[]): Hint;
+export declare function draftInboxHint(): Hint;
+export declare function moveFileHint(toolName: string): Hint;
+export declare function hostMediaHint(toolName: string): Hint;
+export declare function userActionHint(error: ToolError, toolName: string): Hint | undefined;
+export declare function localRefusal(error: ToolError, toolName: string): ToolResult<never>;
+export declare function inFlightDuplicateError(profile: string): ToolError;
+```
+
+## src-tools-publish-photos
+
+[`src/tools/publish-photos.ts`](../../src/tools/publish-photos.ts)
+
+```ts
+import { type AppliedData, type DraftPreview, type WritePreview } from "./publish-common.js";
+import { type ScheduledData } from "./schedule.js";
+export type PostPhotosData = WritePreview | AppliedData | ScheduledData;
+export type UploadPhotosDraftData = DraftPreview | AppliedData | ScheduledData;
+export declare const postPhotosTool: import("../mcp/define.js").ToolSpec<{
+    photo_urls: string[];
+    account?: string | undefined;
+    photo_cover_index?: number | undefined;
+    title?: string | undefined;
+    description?: string | undefined;
+    privacy_level?: "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "FOLLOWER_OF_CREATOR" | "SELF_ONLY" | undefined;
+    disable_comment?: boolean | undefined;
+    auto_add_music?: boolean | undefined;
+    commercial_content_disclosure?: boolean | undefined;
+    brand_content_toggle?: boolean | undefined;
+    brand_organic_toggle?: boolean | undefined;
+    is_aigc?: boolean | undefined;
+    wait_for_completion?: boolean | undefined;
+    plan_id?: string | undefined;
+    force?: boolean | undefined;
+    run_at?: string | undefined;
+}, PostPhotosData>;
+export declare const uploadPhotosDraftTool: import("../mcp/define.js").ToolSpec<{
+    photo_urls: string[];
+    account?: string | undefined;
+    photo_cover_index?: number | undefined;
+    title?: string | undefined;
+    description?: string | undefined;
+    wait_for_completion?: boolean | undefined;
+    plan_id?: string | undefined;
+    force?: boolean | undefined;
+    run_at?: string | undefined;
+}, UploadPhotosDraftData>;
+```
+
+## src-tools-publish-plan
+
+[`src/tools/publish-plan.ts`](../../src/tools/publish-plan.ts)
+
+```ts
+import type { ToolCtx } from "../mcp/define.js";
+import { type PlanStoreOptions, type PlanExpectation } from "../mcp/plan-store.js";
+import { type ToolResult, type Hint } from "../mcp/result.js";
+import { type ConsentRequest } from "../mcp/consent.js";
+export declare function planLimits(ctx: ToolCtx): PlanStoreOptions;
+export declare function checkWriteBucket(ctx: ToolCtx): ToolResult<never> | undefined;
+export declare function mintPlan(ctx: ToolCtx, toolName: string, binding: string | Pick<PlanExpectation, "digest" | "fieldDigests">, openId: string, fileIdentity?: string): {
+    planId: string;
+    expiresAt: string;
+    hint: Hint;
+};
+export declare function inFlightKey(profile: string, digest: string): string;
+export declare function releaseInFlight(key: string): void;
+export declare function withConsentNote<T>(ctx: ToolCtx, planId: string | undefined, result: ToolResult<T>, publicPost?: boolean): ToolResult<T>;
+export declare function confirmWrite(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, request: ConsentRequest): Promise<ToolResult<never> | undefined>;
+export declare function runPlanGuards(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, force: boolean): Promise<ToolResult<never> | undefined>;
+```
+
+## src-tools-publish-preview
+
+[`src/tools/publish-preview.ts`](../../src/tools/publish-preview.ts)
+
+```ts
+import type { DerivedField, CreatorInfo } from "../api/publish.js";
+import type { RateBucketSnapshot } from "../mcp/plan.js";
+import { type MediaContainer, type MediaIssue } from "../api/media.js";
+import type { Hint, ToolError, ToolResult } from "../mcp/result.js";
+import { z } from "zod";
+import type { ToolCtx } from "../mcp/define.js";
 export interface AccountBlock {
     profile: string;
     nickname?: string;
@@ -2687,22 +2862,6 @@ export declare function mediaPreflight(path: string, maxDurationSec?: number): P
     hint?: Hint;
 }>;
 export declare function mediaPreflightNote(issues: readonly MediaIssue[]): Hint;
-export declare function initialStatus(source: IntentSource): string;
-export declare function urlPrefixUnverifiedError(field: string, fileAlternative?: boolean): ToolError;
-export declare function networkUnsentError(): ToolError;
-export declare function networkAmbiguousError(publishId?: string): ToolError;
-export { fileChangedError };
-export declare function uploadInterruptedError(publishId: string, chunk: number, total: number, detail: string): ToolError;
-export declare function possibleDuplicateError(profile: string, matched: JournalAttempt): ToolError;
-export declare function pollHint(publishId: string, pollAfter: string): Hint;
-export declare function stillProcessingAfterApplyHint(publishId: string, status: string, timeoutS: number, pollAfter: string): Hint;
-export declare function journalUnavailableNote(publishId: string | undefined): Hint;
-export declare function choosePrivacyHint(toolName: string, options: readonly string[]): Hint;
-export declare function draftInboxHint(): Hint;
-export declare function moveFileHint(toolName: string): Hint;
-export declare function hostMediaHint(toolName: string): Hint;
-export declare function userActionHint(error: ToolError, toolName: string): Hint | undefined;
-export declare function localRefusal(error: ToolError, toolName: string): ToolResult<never>;
 interface Disclosure {
     commercial_content_disclosure?: boolean;
     brand_content_toggle?: boolean;
@@ -2736,7 +2895,6 @@ export declare function contentPreview(source: SourceBlock, info?: Record<string
     caption?: string | undefined;
     title?: string | undefined;
 };
-export declare function planLimits(ctx: ToolCtx): PlanStoreOptions;
 export declare function signalOpt(ctx: ToolCtx): {
     signal?: AbortSignal;
 };
@@ -2745,131 +2903,7 @@ export declare function resolveOpenId(ctx: ToolCtx): Promise<string>;
 export declare function writeIdentity(ctx: ToolCtx): Promise<string | ToolResult<never>>;
 export declare function accountBlock(profile: string, openId: string, nickname?: string): AccountBlock;
 export declare function checkMediaUrl(url: string, field: string, prefixes: readonly string[], fileAlternative?: boolean): ToolError | undefined;
-export declare function checkWriteBucket(ctx: ToolCtx): ToolResult<never> | undefined;
-export declare function mintPlan(ctx: ToolCtx, toolName: string, binding: string | Pick<PlanExpectation, "digest" | "fieldDigests">, openId: string, fileIdentity?: string): {
-    planId: string;
-    expiresAt: string;
-    hint: Hint;
-};
-export declare function inFlightDuplicateError(profile: string): ToolError;
-export declare function withConsentNote<T>(ctx: ToolCtx, planId: string | undefined, result: ToolResult<T>, publicPost?: boolean): ToolResult<T>;
-export declare function confirmWrite(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, request: ConsentRequest): Promise<ToolResult<never> | undefined>;
-export declare function runPlanGuards(ctx: ToolCtx, planId: string | undefined, expectation: PlanExpectation, force: boolean): Promise<ToolResult<never> | undefined>;
-export interface ChunkPosition {
-    chunk: number;
-    total: number;
-}
-export interface InitialisedUpload {
-    publishId: string;
-    position: () => ChunkPosition;
-}
-export interface DispatchOptions {
-    toolName: string;
-    mode: string;
-    source: IntentSource;
-    title: string;
-    digest: string;
-    planId: string;
-    openId: string;
-    send: (report: (started: InitialisedUpload) => void) => Promise<string>;
-}
-export type AppliedResult = ToolResult<AppliedData> & {
-    ok: true;
-    data: AppliedData;
-};
-export type FailedDispatch = ToolResult<AppliedData> & {
-    ok: false;
-    data?: undefined;
-};
-export type DispatchResult = AppliedResult | FailedDispatch;
-export type WaitedResult = (AppliedResult & {
-    hints: Hint[];
-}) | FailedDispatch;
-export declare function dispatchWrite(ctx: ToolCtx, opts: DispatchOptions): Promise<DispatchResult>;
-export declare function waitIfAsked(ctx: ToolCtx, result: DispatchResult, waitForCompletion: boolean): Promise<WaitedResult>;
-interface WriteSource {
-    block: SourceBlock;
-    intent: IntentSource;
-    fileIdentity?: string;
-}
-interface WriteSpec {
-    ctx: ToolCtx;
-    args: Record<string, unknown> & {
-        run_at?: string;
-        force?: boolean;
-        wait_for_completion?: boolean;
-    };
-    planId: string | undefined;
-    toolName: string;
-    title: string;
-    action: string;
-}
-interface PreparedWrite {
-    payload: Record<string, unknown>;
-    send: DispatchOptions["send"];
-    postInfo?: Record<string, unknown>;
-}
-type WriteHooks<S extends WriteSource> = {
-    source: () => Promise<{
-        ok: true;
-        value: S;
-    } | {
-        ok: false;
-        error: ToolError;
-    }> | {
-        ok: true;
-        value: S;
-    };
-    schedule: typeof schedulePlanned;
-} & ({
-    mode: "DIRECT_POST";
-    privacy: string | undefined;
-    prepare: (source: S, creator: CreatorInfo, privacy: string) => PreparedWrite;
-} | {
-    mode: "MEDIA_UPLOAD";
-    prepare: (source: S) => PreparedWrite;
-});
-export declare function executeWrite<S extends WriteSource>(spec: WriteSpec, hooks: WriteHooks<S>): Promise<ToolResult<AppliedData | ScheduledData>>;
-```
-
-## src-tools-publish-photos
-
-[`src/tools/publish-photos.ts`](../../src/tools/publish-photos.ts)
-
-```ts
-import { type AppliedData, type DraftPreview, type WritePreview } from "./publish-common.js";
-import { type ScheduledData } from "./schedule.js";
-export type PostPhotosData = WritePreview | AppliedData | ScheduledData;
-export type UploadPhotosDraftData = DraftPreview | AppliedData | ScheduledData;
-export declare const postPhotosTool: import("../mcp/define.js").ToolSpec<{
-    photo_urls: string[];
-    account?: string | undefined;
-    photo_cover_index?: number | undefined;
-    title?: string | undefined;
-    description?: string | undefined;
-    privacy_level?: "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "FOLLOWER_OF_CREATOR" | "SELF_ONLY" | undefined;
-    disable_comment?: boolean | undefined;
-    auto_add_music?: boolean | undefined;
-    commercial_content_disclosure?: boolean | undefined;
-    brand_content_toggle?: boolean | undefined;
-    brand_organic_toggle?: boolean | undefined;
-    is_aigc?: boolean | undefined;
-    wait_for_completion?: boolean | undefined;
-    plan_id?: string | undefined;
-    force?: boolean | undefined;
-    run_at?: string | undefined;
-}, PostPhotosData>;
-export declare const uploadPhotosDraftTool: import("../mcp/define.js").ToolSpec<{
-    photo_urls: string[];
-    account?: string | undefined;
-    photo_cover_index?: number | undefined;
-    title?: string | undefined;
-    description?: string | undefined;
-    wait_for_completion?: boolean | undefined;
-    plan_id?: string | undefined;
-    force?: boolean | undefined;
-    run_at?: string | undefined;
-}, UploadPhotosDraftData>;
+export {};
 ```
 
 ## src-tools-publish-write
