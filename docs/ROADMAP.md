@@ -419,6 +419,7 @@ Deps — · Status todo · Est 3 h
   - Fix the stale version wording.
   - Extend `scripts/site-sync.ts` so that `npm run sync` fails when a persisted
     file or an egress host is missing from the policy.
+- **Also owns:** `test/site-sync.test.ts` (privacy inventory and drift tests).
 - **Acceptance:** see `legal-compliance.md` § LGL-R1.
 
 #### LGL-R5 — Remove TikTok trade dress and third-party fonts from the site and extension
