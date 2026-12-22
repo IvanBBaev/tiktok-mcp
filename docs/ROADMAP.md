@@ -734,6 +734,16 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 2 h
 - **Shared:** src/tools/publish-common.ts, test/result.test.ts (hint location),
   docs/api-report/README.md and pack-manifest.json.
 
+#### ARC-R9e — Separate OAuth authorization from session management
+Deps ARC-R9b · Status todo · Est 1 h
+
+- **Scope:** preserve the public OAuth entry point, move authorization and
+  code exchange into a focused module and keep refresh and revocation
+  together with their cache. Preserve coverage and import restrictions.
+- **Owns:** src/core/oauth/authorization.ts.
+- **Shared:** src/core/oauth.ts, eslint.config.js, test/import-boundaries.test.ts,
+  scripts/coverage-floors.json, docs/{TESTING,api-report/README}.md and pack-manifest.json.
+
 #### ARC-R9 — Split core/http.ts and cli/doctor.ts along their sections
 Deps ARC-R1 · Status todo · Est 5 h
 
