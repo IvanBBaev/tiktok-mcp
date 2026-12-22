@@ -210,3 +210,52 @@ test('isKnownEvent: every listed event, and nothing else', () => {
   assert.equal(isKnownEvent('post.publish.unknown'), false);
   assert.ok(Object.isFrozen(WEBHOOK_EVENTS));
 });
+
+test('legacy video events map share_id to the publish ID only when necessary', () => {
+  for (const event of ['video.upload.failed', 'video.publish.completed']) {
+    const parsed = parseWebhookEvent(
+      body({
+        client_key: 'k',
+        event,
+        create_time: NOW_S,
+        user_openid: 'o',
+        content: JSON.stringify({ share_id: 'legacy' }),
+      }),
+    );
+    assert.ok(parsed);
+    assert.equal(eventPublishId(parsed), 'legacy');
+    assert.equal(
+      eventPublishId({
+        ...parsed,
+        content: { share_id: 'legacy', publish_id: 'modern' },
+      }),
+      'modern',
+    );
+    assert.equal(eventPublishId({ ...parsed, event: 'unrelated' }), undefined);
+    assert.equal(eventPublishId({ ...parsed, content: { share_id: 123 } }), undefined);
+  }
+});
+
+test('missing user IDs are allowed for portability and future events, never revocation', () => {
+  const base = {
+    client_key: 'k',
+    create_time: NOW_S,
+    content: JSON.stringify({ request_id: 27 }),
+  };
+  const parsed = parseWebhookEvent(
+    body({ ...base, event: 'portability.download.ready' }),
+  );
+  assert.deepEqual(parsed, {
+    ...base,
+    event: 'portability.download.ready',
+    content: { request_id: 27 },
+  });
+  assert.equal(
+    parseWebhookEvent(body({ ...base, event: 'authorization.removed' })),
+    undefined,
+  );
+  assert.equal(
+    parseWebhookEvent(body({ ...base, event: 'future.update' }))?.event,
+    'future.update',
+  );
+});

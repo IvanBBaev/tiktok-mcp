@@ -204,3 +204,60 @@ test('without TT_ENV_FILE in settings the default env file location is used', as
     assert.equal(data.meta.log_path, displayPath(join(dir, 'webhooks.ndjson')));
   });
 });
+
+test('unscoped events omit open_id and stay out of profile results', async () => {
+  const delivery = record(0, { event: 'portability.download.ready' });
+  delete delivery.profile;
+  delete delivery.user_openid;
+  await withLog([delivery], async (env) => {
+    const ctx = toolCtx(env);
+    const all = dataOf(await listWebhookEventsTool.handler({}, ctx));
+    assert.equal(all.events.length, 1);
+    assert.ok(!('open_id' in (all.events[0] ?? {})));
+    assert.equal(
+      dataOf(await listWebhookEventsTool.handler({ account: 'DEFAULT' }, ctx)).events
+        .length,
+      0,
+    );
+    const locked = {
+      ...ctx,
+      api: { ...ctx.api, settings: { ...ctx.api.settings, lockProfile: 'DEFAULT' } },
+    };
+    assert.equal(
+      dataOf(await listWebhookEventsTool.handler({}, locked)).events.length,
+      0,
+    );
+  });
+});
+
+test('both event spellings find historical webhook records', async () => {
+  const alias = 'post.publish.no_longer_publicaly_available';
+  const canonical = 'post.publish.no_longer_publicly_available';
+  await withLog(
+    [record(0, { event: alias }), record(1, { event: canonical })],
+    async (env) => {
+      for (const event of [alias, canonical]) {
+        const result = dataOf(
+          await listWebhookEventsTool.handler({ event }, toolCtx(env)),
+        );
+        assert.deepEqual(
+          result.events.map((row) => row.event),
+          [canonical, canonical],
+        );
+      }
+    },
+  );
+});
+
+test('legacy share IDs are searchable in existing log files', async () => {
+  const legacy = record(0, {
+    event: 'video.upload.failed',
+    content: { share_id: 'legacy' },
+  });
+  await withLog([legacy], async (env) => {
+    const result = dataOf(
+      await listWebhookEventsTool.handler({ publish_id: 'legacy' }, toolCtx(env)),
+    );
+    assert.equal(result.events[0]?.publish_id, 'legacy');
+  });
+});

@@ -139,6 +139,9 @@ plumbing stay in the commit history where they belong.
   in `tiktok_get_auth_status`. Applying without a dialog now returns a note.
 - Local video uploads now stop before initialization for files over 4 GB
   (4,000,000,000 bytes). Shorten or re-encode larger videos before retrying.
+- Webhooks now accept portability and unknown events without a user ID.
+  The event list recognizes legacy video share IDs and both spellings of
+  the post visibility removal event.
 
 ## [1.0.0] - 2026-10-23
 

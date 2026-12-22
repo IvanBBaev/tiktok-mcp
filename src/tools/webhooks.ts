@@ -12,6 +12,7 @@
 
 import { z } from 'zod';
 
+import { canonicalWebhookEvent } from '../api/webhook.js';
 import { displayPath, canonicalProfileName, resolveEnvFilePath } from '../core/config.js';
 import { UPSTREAM_NOTICE, defineTool, toolInput } from '../mcp/define.js';
 import type { Hint, ToolResult } from '../mcp/result.js';
@@ -27,7 +28,7 @@ export interface WebhookEventEntry {
   /** TikTok's event time, as ISO-8601 UTC. */
   created_at: string;
   account?: string;
-  open_id: string;
+  open_id?: string;
   publish_id?: string;
   content: Record<string, unknown>;
 }
@@ -80,7 +81,7 @@ function toEntry(record: WebhookRecord): WebhookEventEntry {
     received_at: record.received_at,
     event: record.event,
     created_at: new Date(record.create_time * 1000).toISOString(),
-    open_id: record.user_openid,
+    ...(record.user_openid === undefined ? {} : { open_id: record.user_openid }),
     content: record.content,
   };
   if (record.profile !== undefined) entry.account = record.profile;
@@ -142,10 +143,12 @@ export const listWebhookEventsTool = defineTool<
         ? undefined
         : canonicalProfileName(args.account) || undefined;
     const locked = settings.lockProfile;
+    const event =
+      args.event === undefined ? undefined : canonicalWebhookEvent(args.event);
     const matching = records.filter((record) => {
       if (locked !== undefined && record.profile !== locked) return false;
       if (account !== undefined && record.profile !== account) return false;
-      if (args.event !== undefined && record.event !== args.event) return false;
+      if (event !== undefined && record.event !== event) return false;
       return args.publish_id === undefined || record.publish_id === args.publish_id;
     });
 

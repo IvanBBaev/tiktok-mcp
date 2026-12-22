@@ -23,7 +23,7 @@ export const SIGNATURE_HEADER = 'tiktok-signature';
 /** Default replay window: a signature older (or newer) than this is refused. */
 export const DEFAULT_SIGNATURE_TOLERANCE_S = 300;
 
-/** The events this build understands; anything else is kept as `other`. */
+/** The events this build understands; unknown names are preserved. */
 export const WEBHOOK_EVENTS = Object.freeze([
   'authorization.removed',
   'post.publish.failed',
@@ -43,16 +43,22 @@ const KNOWN_EVENTS: ReadonlySet<string> = new Set(WEBHOOK_EVENTS);
 /** One decoded event. `content` is TikTok's JSON-in-a-string, parsed. */
 export interface WebhookEvent {
   client_key: string;
-  /** The event name as sent; {@link isKnownEvent} says whether this build knows it. */
+  /** The canonical event name; {@link isKnownEvent} says whether this build knows it. */
   event: string;
   /** Unix seconds, as TikTok reports when the event happened. */
   create_time: number;
-  user_openid: string;
+  user_openid?: string;
   content: Record<string, unknown>;
 }
 
 export type SignatureCheck =
   { ok: true } | { ok: false; reason: 'missing' | 'malformed' | 'stale' | 'mismatch' };
+
+export function canonicalWebhookEvent(name: string): string {
+  return name === 'post.publish.no_longer_publicaly_available'
+    ? 'post.publish.no_longer_publicly_available'
+    : name;
+}
 
 export function isKnownEvent(name: string): name is WebhookEventName {
   return KNOWN_EVENTS.has(name);
@@ -108,6 +114,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+export function allowsMissingWebhookUser(event: string): boolean {
+  const name = canonicalWebhookEvent(event);
+  return !isKnownEvent(name) || name === 'portability.download.ready';
+}
+
 /**
  * Decode a verified body. `content` arrives as a JSON string; a string that is
  * not a JSON object decodes to `{}` rather than failing the event, because the
@@ -127,12 +138,15 @@ export function parseWebhookEvent(rawBody: Buffer): WebhookEvent | undefined {
   if (typeof client_key !== 'string' || client_key === '') return undefined;
   if (typeof event !== 'string' || event === '') return undefined;
   if (typeof create_time !== 'number' || !Number.isFinite(create_time)) return undefined;
-  if (typeof user_openid !== 'string') return undefined;
+  const name = canonicalWebhookEvent(event);
+  if (user_openid === undefined) {
+    if (!allowsMissingWebhookUser(name)) return undefined;
+  } else if (typeof user_openid !== 'string' || user_openid === '') return undefined;
   return {
     client_key,
-    event,
+    event: name,
     create_time,
-    user_openid,
+    ...(user_openid === undefined ? {} : { user_openid }),
     content: decodeContent(content),
   };
 }
@@ -157,8 +171,14 @@ export function eventDigest(rawBody: Buffer): string {
   return createHash('sha256').update(rawBody).digest('hex');
 }
 
-/** `content.publish_id` when the event concerns one publish, else `undefined`. */
-export function eventPublishId(event: WebhookEvent): string | undefined {
+/** Legacy video events used share_id before publish_id. */
+export function eventPublishId(
+  event: WebhookEvent | Pick<WebhookEvent, 'event' | 'content'>,
+): string | undefined {
   const id = event.content['publish_id'];
-  return typeof id === 'string' && id !== '' ? id : undefined;
+  if (typeof id === 'string' && id !== '') return id;
+  if (event.event !== 'video.upload.failed' && event.event !== 'video.publish.completed')
+    return undefined;
+  const legacy = event.content['share_id'];
+  return typeof legacy === 'string' && legacy !== '' ? legacy : undefined;
 }

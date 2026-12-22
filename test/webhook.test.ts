@@ -754,3 +754,44 @@ test('revocation: by default the env file the process names is cleared', async (
     await cleanup();
   }
 });
+
+test('receiver: signed events without a user survive the log without an account', async () => {
+  const { receive, events, path, cleanup } = await receiver();
+  try {
+    for (const event of ['portability.download.ready', 'future.event']) {
+      const delivery = signed(
+        eventBody({
+          event,
+          user_openid: undefined,
+          content: JSON.stringify({ request_id: 27 }),
+        }),
+      );
+      assert.equal(await receive(delivery), 200);
+    }
+    const log = await readWebhookLog(path);
+    assert.equal(log.skippedLines, 0);
+    assert.deepEqual(log.records, events);
+    assert.equal(events.length, 2);
+    for (const row of events) {
+      assert.ok(!('profile' in row));
+      assert.ok(!('user_openid' in row));
+    }
+    assert.equal(
+      await receive(
+        signed(eventBody({ event: 'post.publish.no_longer_publicaly_available' })),
+      ),
+      200,
+    );
+    assert.equal(events[2]?.event, 'post.publish.no_longer_publicly_available');
+  } finally {
+    await cleanup();
+  }
+});
+
+test('revocation ignores a record without the original user ID', async () => {
+  const { forgets, onEvent } = listener('cleared');
+  const removal = revoked();
+  delete removal.user_openid;
+  await onEvent(removal);
+  assert.deepEqual(forgets, []);
+});

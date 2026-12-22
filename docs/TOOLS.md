@@ -951,10 +951,13 @@ Notes:
   | `limit` | integer | no | 1–200, default 20 | "Newest events to return." |
 
 - **Output:** `{ events: [{ received_at, event, created_at, account?,
-  open_id, publish_id?, content }], meta: { log_path, total_matching,
+  open_id?, publish_id?, content }], meta: { log_path, total_matching,
   skipped_lines } }` — `created_at` is TikTok's `create_time` as ISO-8601 UTC,
   `content` the decoded event content (TIKTOK-API.md § 10), `skipped_lines` the
-  torn or unknown-version log lines the reader ignored.
+  torn or unknown-version log lines the reader ignored. Events without a
+  user ID omit both `open_id` and `account`. Both spellings of
+  `post.publish.no_longer_publicly_available` (including `publicaly`) match
+  the same event. Legacy video events use `share_id` when `publish_id` is absent.
 - **Source:** the receiver of `TT_WEBHOOK_PATH` (CONFIGURATION.md § Transport)
   appends each verified event to `webhooks.ndjson` beside the env file (mode
   `0600`, rotated to `webhooks.ndjson.1` past 1 MiB; both generations are read, redeliveries logged once). With no log yet the

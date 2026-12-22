@@ -35,6 +35,8 @@ import { mkdir, open, readFile, rename, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import {
+  allowsMissingWebhookUser,
+  canonicalWebhookEvent,
   eventDigest,
   eventPublishId,
   parseWebhookEvent,
@@ -78,7 +80,7 @@ export interface WebhookRecord {
   event: string;
   /** Unix seconds, TikTok's time of the event. */
   create_time: number;
-  user_openid: string;
+  user_openid?: string;
   /** The local profile whose `open_id` matches, when one does. */
   profile?: string;
   publish_id?: string;
@@ -146,7 +148,10 @@ function isRecordShape(value: unknown): value is WebhookRecord {
     typeof r['digest'] === 'string' &&
     typeof r['event'] === 'string' &&
     typeof r['create_time'] === 'number' &&
-    typeof r['user_openid'] === 'string' &&
+    (typeof r['user_openid'] === 'string' ||
+      (r['user_openid'] === undefined &&
+        r['profile'] === undefined &&
+        allowsMissingWebhookUser(r['event']))) &&
     typeof r['content'] === 'object' &&
     r['content'] !== null &&
     !Array.isArray(r['content'])
@@ -200,6 +205,9 @@ export async function readWebhookLog(path: string): Promise<WebhookLogRead> {
     }
     if (seen.has(parsed.digest)) continue;
     seen.add(parsed.digest);
+    parsed.event = canonicalWebhookEvent(parsed.event);
+    const publishId = parsed.publish_id ?? eventPublishId(parsed);
+    if (publishId !== undefined) parsed.publish_id = publishId;
     records.push(parsed);
   }
   return {
@@ -392,7 +400,10 @@ export function createWebhookReceiver(opts: WebhookReceiverOptions): WebhookRece
       return 400;
     }
     const digest = eventDigest(rawBody);
-    const profile = identity.profiles.get(event.user_openid);
+    const profile =
+      event.user_openid === undefined
+        ? undefined
+        : identity.profiles.get(event.user_openid);
     const publishId = eventPublishId(event);
     const record: WebhookRecord = {
       v: WEBHOOK_LOG_VERSION,
@@ -400,7 +411,7 @@ export function createWebhookReceiver(opts: WebhookReceiverOptions): WebhookRece
       digest,
       event: event.event,
       create_time: event.create_time,
-      user_openid: event.user_openid,
+      ...(event.user_openid === undefined ? {} : { user_openid: event.user_openid }),
       ...(profile === undefined ? {} : { profile }),
       ...(publishId === undefined ? {} : { publish_id: publishId }),
       content: event.content,
@@ -509,7 +520,12 @@ export function revocationListener(
     ((profile: string, openId: string) =>
       forgetRevokedProfile(profile, openId, { logger: log }));
   return async (record) => {
-    if (record.event !== AUTHORIZATION_REMOVED || record.profile === undefined) return;
+    if (
+      record.event !== AUTHORIZATION_REMOVED ||
+      record.profile === undefined ||
+      !record.user_openid
+    )
+      return;
     const profile = record.profile;
     try {
       const outcome = await forget(profile, record.user_openid);

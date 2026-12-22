@@ -460,7 +460,7 @@ export interface WebhookEvent {
     client_key: string;
     event: string;
     create_time: number;
-    user_openid: string;
+    user_openid?: string;
     content: Record<string, unknown>;
 }
 export type SignatureCheck = {
@@ -469,6 +469,7 @@ export type SignatureCheck = {
     ok: false;
     reason: "missing" | "malformed" | "stale" | "mismatch";
 };
+export declare function canonicalWebhookEvent(name: string): string;
 export declare function isKnownEvent(name: string): name is WebhookEventName;
 export declare function verifyWebhookSignature(input: {
     header: string | undefined;
@@ -477,9 +478,10 @@ export declare function verifyWebhookSignature(input: {
     nowMs: number;
     toleranceS?: number;
 }): SignatureCheck;
+export declare function allowsMissingWebhookUser(event: string): boolean;
 export declare function parseWebhookEvent(rawBody: Buffer): WebhookEvent | undefined;
 export declare function eventDigest(rawBody: Buffer): string;
-export declare function eventPublishId(event: WebhookEvent): string | undefined;
+export declare function eventPublishId(event: WebhookEvent | Pick<WebhookEvent, "event" | "content">): string | undefined;
 ```
 
 ## src-cli-doctor
@@ -1943,7 +1945,7 @@ export interface WebhookRecord {
     digest: string;
     event: string;
     create_time: number;
-    user_openid: string;
+    user_openid?: string;
     profile?: string;
     publish_id?: string;
     content: Record<string, unknown>;
@@ -2859,7 +2861,7 @@ export interface WebhookEventEntry {
     event: string;
     created_at: string;
     account?: string;
-    open_id: string;
+    open_id?: string;
     publish_id?: string;
     content: Record<string, unknown>;
 }

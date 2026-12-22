@@ -738,10 +738,13 @@ contracts are designed so a compliant UX is the natural path:
 
 TikTok pushes events to the app's **callback URL**, registered per app in the
 developer portal (one URL for all events). This server receives them on
-`TT_WEBHOOK_PATH` under the HTTP transport.
+`TT_WEBHOOK_PATH` under the HTTP transport. For a local listener, forward
+the exact path through a public HTTPS tunnel or reverse proxy. Preserve the
+raw request body and signature header and rewrite Host for the loopback
+listener. Keep the MCP endpoint private.
 
 - **Request:** `POST`, `Content-Type: application/json`, body
-  `{ client_key, event, create_time, user_openid, content }` — `create_time` in
+  `{ client_key, event, create_time, user_openid?, content }` — `create_time` in
   Unix seconds; `content` is a **JSON-encoded string** (e.g.
   `"{\"publish_id\":\"v_pub_file~v2.123\"}"`), decoded by
   `parseWebhookEvent`. A body that names another `client_key` is refused `400`.
@@ -759,8 +762,13 @@ developer portal (one URL for all events). This server receives them on
   the legacy `video.upload.failed` / `video.publish.completed`, and
   `portability.download.ready`. The `post.publish.*` content
   carries `publish_id` (plus `post_id` once public, `reason` on failure);
-  `authorization.removed` carries a `reason` code. An unnamed event is still
-  logged.
+  `authorization.removed` carries a `reason` code. The receiver normalizes
+  `post.publish.no_longer_publicaly_available` to the spelling above.
+  The two [legacy video events](https://developers.tiktok.com/docs/en/webhooks-events)
+  may carry `share_id` instead of `publish_id`. Portability and unknown
+  events may omit `user_openid`. A valid signed event of an unknown type
+  is logged and acknowledged with HTTP 200. Events without a user ID
+  cannot revoke a profile or appear in an account-specific result.
 - **Revocation:** `authorization.removed` for an `open_id` a profile holds
   clears that profile's tokens from the env file at once — nothing is sent
   upstream, since the grant is already gone — and clients are told to re-list
