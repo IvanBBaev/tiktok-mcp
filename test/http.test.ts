@@ -1876,9 +1876,11 @@ test('ttRequest blocks a DNS answer that points at a non-routable address', asyn
     '127.0.0.1',
     '10.0.0.7',
     '172.16.4.1',
+    '172.31.255.255', // last address of the private /12
     '192.168.1.10',
     '169.254.169.254', // the cloud metadata service
     '100.64.0.1',
+    '100.127.255.255', // last address of the shared /10
     '0.0.0.0',
     '224.0.0.1',
     '::1',
@@ -1923,6 +1925,9 @@ test('ttRequest blocks a DNS answer that points at a non-routable address', asyn
     'ff::1', // top of 0000::/8
     '::ffff:0:7f00:1', // SIIT ::ffff:0:0:0/96 translating 127.0.0.1
     '::ffff:0:10.0.0.1', // the same prefix, dotted, translating 10.0.0.1
+    '0:0:0:1:ffff:0:808:808', // outside SIIT despite a public IPv4 tail
+    '64:abcd::808:808', // only the first group matches the NAT64 prefix
+    '1:ff9b::808:808', // only the second group matches the NAT64 prefix
     '::ffff:1:808:808', // h4 ffff but h5 set: neither mapped nor SIIT, in 0000::/8
     '2001:20::1', // ORCHIDv2 inside IETF protocol assignments 2001::/23
     '2001:1ff::1', // top of 2001::/23
@@ -1948,7 +1953,9 @@ test('ttRequest blocks a DNS answer that points at a non-routable address', asyn
   ];
 
   for (const address of nonRoutable) {
-    const play = playFetch([]);
+    // If the guard regresses, let the stub succeed so an unexpected fetch
+    // fails the assertion immediately instead of waiting on virtual backoff.
+    const play = playFetch([ttEnvelope({ ok: true })]);
     const { logger, records } = recordingLogger();
     const dns = fakeLookup([{ address, family: address.includes(':') ? 6 : 4 }]);
     const err = ttError(

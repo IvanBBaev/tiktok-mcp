@@ -20,6 +20,7 @@ const modules = {
   'http-index': ['core/http/index', 'http', 'embed'],
   'http-transport': ['core/http/transport', 'http', 'embed'],
   'http-egress': ['core/http/egress', 'http', 'embed'],
+  'http-dns': ['core/http/dns', 'http', 'dns-pin'],
 } as const;
 if (!Object.hasOwn(modules, name))
   throw new Error('Expected one of ' + Object.keys(modules).join(', '));

@@ -1225,6 +1225,8 @@ timeouts (2026-12-22).
 | `http/index.ts` | `http-index` | 42/51 (82.4%) | 9 | 0 |
 | `http/transport.ts` | `http-transport` | 10/19 (52.6%) | 8 | 1 |
 | `http/egress.ts` | `http-egress` | 21/24 (87.5%) | 3 | 0 |
+| `http/dns.ts` | `http-dns` | 107/108 (99.1%) | 1 | 0 |
+| **HTTP total** | | **261/288 (90.6%)** | **25** | **2** |
 
 All four timed-out retry mutations had already failed a deadline or attempt
 limit assertion. The passing mutation changes the HTTP-date delay check
@@ -1242,3 +1244,13 @@ changed timeout classification. The passing transport mutation grows
 the buffer when an incoming fragment exactly fills it. This can cause an
 unnecessary allocation, but preserves the bytes and the response cap.
 The probe measures observable behavior and does not count allocations.
+
+The DNS probe includes the pinning suite, which requires permission to
+listen on loopback. Its timed-out mutation had already failed tests.
+The HTTP total covers all eight implementation modules. The re-export
+file itself contains no matching operators.
+
+Across HTTP, OAuth, upload and plan storage, 387 of 430 operator changes
+(90.0%) completed with failing tests. Another 40 timed out. The three
+passing changes are explained above. These counts describe the focused
+suites and operator set on the measurement date.
