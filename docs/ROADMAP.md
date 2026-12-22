@@ -968,6 +968,17 @@ Deps LGL-R1 · Status done 2026-12-22 · Est 1 h
 - **Shared:** src/cli/doctor.ts, test/doctor.test.ts,
   docs/{TROUBLESHOOTING,CONFIGURATION,api-report/README}.md and CHANGELOG.md.
 
+#### LGL-R2c — Preview local data by profile before deletion
+Deps LGL-R2b · Status todo · Est 1 h
+
+- **Scope:** add a read-only purge preview with explicit --dry-run and
+  --profile or --all. Count local credential assignments, journal attempts,
+  queue entries and distinct webhook events without printing record data.
+  Flag unreadable data and leave every file untouched.
+- **Owns:** src/cli/purge.ts and test/cli/purge.test.ts.
+- **Shared:** src/cli/index.ts, docs/CONFIGURATION.md, docs/api-report/README.md,
+  site/privacy.html and pack-manifest.json.
+
 #### LGL-R2 — Complete the data-deletion story
 Deps LGL-R1 · Status todo · Est 4 h
 
