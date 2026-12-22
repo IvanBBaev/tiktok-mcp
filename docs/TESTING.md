@@ -1221,8 +1221,15 @@ timeouts (2026-12-22).
 | `http/retry.ts` | `http-retry` | 13/18 (72.2%) | 4 | 1 |
 | `http/errors.ts` | `http-errors` | 20/20 (100%) | 0 | 0 |
 | `http/helpers.ts` | `http-helpers` | 14/14 (100%) | 0 | 0 |
+| `http/envelope.ts` | `http-envelope` | 34/34 (100%) | 0 | 0 |
+| `http/index.ts` | `http-index` | 42/51 (82.4%) | 9 | 0 |
 
 All four timed-out retry mutations had already failed a deadline or attempt
 limit assertion. The passing mutation changes the HTTP-date delay check
 from `delta > 0` to `delta >= 0`. At equality both branches return zero
 milliseconds, so the change has no observable effect on the wait.
+
+The index probe also loads the oEmbed suite to cover the public endpoint's
+bearer guard. Eight of its nine timed-out runs reported failures before the
+deadline. The remaining change dropped the caller signal during a request
+that waits for cancellation, leaving the stub pending.

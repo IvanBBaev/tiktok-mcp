@@ -925,6 +925,76 @@ test('cc-b1 ttRequest treats error.code "ok" with a non-2xx status as a failure'
   assert.match(err.message, /HTTP 500/);
 });
 
+test('HTTP 300 is outside the success range for both data and token endpoints', async () => {
+  const stub = scriptFetch([
+    jsonResponse({ data: {}, error: { code: 'ok' } }, 300),
+    jsonResponse({}, 300),
+  ]);
+  await withFetch(stub, async () => {
+    const clock = mockClock();
+    const data = ttError(
+      await rejection(
+        ttRequest({
+          method: 'GET',
+          url: API_URL,
+          retryClass: 'read',
+          maxAttempts: 1,
+          clock,
+        }),
+      ),
+    );
+    const token = ttError(
+      await rejection(oauthRequest({ method: 'POST', url: OAUTH_URL, clock })),
+    );
+    for (const error of [data, token]) {
+      assert.equal(error.code, 'upstream_error');
+      assert.match(error.message, /HTTP 300/);
+      assert.equal(error.retryable, false);
+    }
+  });
+});
+
+test('a malformed HTTP 400 body remains terminal for a read', async () => {
+  const stub = scriptFetch([new Response('bad request', { status: 400 })]);
+  const error = ttError(
+    await withFetch(stub, () =>
+      rejection(
+        ttRequest({
+          method: 'GET',
+          url: API_URL,
+          retryClass: 'read',
+          maxAttempts: 1,
+          clock: mockClock(),
+        }),
+      ),
+    ),
+  );
+  assert.equal(error.retryable, false);
+  assert.match(error.message, /HTTP 400/);
+});
+
+test('an internal_error envelope on HTTP 200 retries a read', async () => {
+  const clock = mockClock();
+  const play = playFetch([
+    ttEnvelope({}, { code: 'internal_error', message: 'try again' }),
+    ttEnvelope({ ready: true }),
+  ]);
+  const result = await withFetch(play.fetch, () =>
+    drive(
+      clock,
+      ttRequest({
+        method: 'GET',
+        url: API_URL,
+        retryClass: 'read',
+        clock,
+        random: () => 0,
+      }),
+    ),
+  );
+  assert.deepEqual(result, { ready: true });
+  assert.equal(play.calls.length, 2);
+});
+
 test('cc-b2 ttRequest reports a non-JSON body instead of crashing on it', async () => {
   const html = '<html>\n  <body>502 Bad Gateway</body>\n</html>';
   const stub = scriptFetch([new Response(html, { status: 502 })]);
@@ -2350,7 +2420,59 @@ test('putChunk registers the upload_token and never quotes the query string', as
   assert.equal(err.message.includes(UPLOAD_URL_SHOWN), true);
 });
 
+for (const kind of ['read', 'chunk']) {
+  test(`${kind} cancellation interrupts the retry sleep before another request`, async () => {
+    const controller = new AbortController();
+    const reason = new Error('cancel during backoff');
+    const play = playFetch([new Response('busy', { status: 503 })]);
+    const clock = mockClock();
+    const sleep = clock.sleep.bind(clock);
+    let backoff = false;
+    const { logger } = recordingLogger();
+    logger.warn = (message) => {
+      if (message === 'tiktok request retry') backoff = true;
+    };
+    clock.sleep = (ms, signal) => {
+      if (backoff) assert.equal(signal, controller.signal);
+      const pending = sleep(ms, signal);
+      if (backoff) controller.abort(reason);
+      return pending;
+    };
+    const options = { clock, logger, signal: controller.signal, random: () => 0 };
+    const err = await withFetch(play.fetch, () =>
+      rejection(
+        drive(
+          clock,
+          kind === 'read'
+            ? ttRequest({ method: 'GET', url: API_URL, retryClass: 'read', ...options })
+            : putChunk(chunkOptions({ ...options, chunkRetries: 1 })),
+        ),
+      ),
+    );
+    assert.equal(err, reason);
+    assert.equal(play.calls.length, 1);
+    assert.equal(clock.pending(), 0);
+  });
+}
+
+test('the last 5xx status retries a chunk once with the same range', async () => {
+  const clock = mockClock();
+  const play = playFetch([
+    new Response('', { status: 599 }),
+    new Response('', { status: 201 }),
+  ]);
+  const result = await withFetch(play.fetch, () =>
+    drive(clock, putChunk(chunkOptions({ clock, chunkRetries: 1, random: () => 0 }))),
+  );
+  assert.equal(result.status, 201);
+  assert.deepEqual(
+    play.calls.map((call) => call.headers['content-range']),
+    [CHUNK_RANGE, CHUNK_RANGE],
+  );
+});
+
 test('putChunk exposes uploaded_bytes from the response Content-Range', async () => {
+  const { logger, records } = recordingLogger();
   const clock = mockClock();
   const play = playFetch([
     new Response('', {
@@ -2359,7 +2481,11 @@ test('putChunk exposes uploaded_bytes from the response Content-Range', async ()
     }),
   ]);
   const result = await withFetch(play.fetch, () =>
-    drive(clock, putChunk(chunkOptions({ clock }))),
+    drive(clock, putChunk(chunkOptions({ clock, logger }))),
+  );
+  assert.equal(
+    logsLike(records, 'chunk put response')[0]?.fields?.['uploaded_bytes'],
+    4_194_303,
   );
   // 416 resolves — it is the resync source, not a failure (CC-D6).
   assert.deepEqual(result, { status: 416, uploadedBytes: 4_194_303 });

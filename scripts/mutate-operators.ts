@@ -16,6 +16,8 @@ const modules = {
   'http-retry': ['core/http/retry', 'http'],
   'http-errors': ['core/http/errors', 'http'],
   'http-helpers': ['core/http/helpers', 'http'],
+  'http-envelope': ['core/http/envelope', 'http'],
+  'http-index': ['core/http/index', 'http', 'embed'],
 } as const;
 if (!Object.hasOwn(modules, name))
   throw new Error('Expected one of ' + Object.keys(modules).join(', '));
