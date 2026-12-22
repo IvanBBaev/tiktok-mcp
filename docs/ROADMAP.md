@@ -806,6 +806,15 @@ Deps LGL-R1 · Status done 2026-12-22 · Est 1 h
   test/{login,schedule,webhook}.test.ts, docs/{AUTH,CONFIGURATION,CONTRACTS,api-report/README}.md
   and CHANGELOG.md.
 
+#### LGL-R2b — Inventory local data files in doctor
+Deps LGL-R1 · Status todo · Est 1 h
+
+- **Scope:** report file names and byte counts for the active env file,
+  schema backups, schedule and both generations of journal and webhook data.
+  Inspect metadata only and ignore unrelated files.
+- **Shared:** src/cli/doctor.ts, test/doctor.test.ts,
+  docs/{TROUBLESHOOTING,CONFIGURATION,api-report/README}.md and CHANGELOG.md.
+
 #### LGL-R2 — Complete the data-deletion story
 Deps LGL-R1 · Status todo · Est 4 h
 
