@@ -2213,7 +2213,6 @@ export declare function parseRunAt(runAt: string, now: number): {
 
 ```ts
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { type CallToolResult, type Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ApiContext } from "../api/context.js";
 import type { Clock } from "../core/clock.js";
@@ -2268,6 +2267,17 @@ export interface McpServerHandle {
     notifyResourcesUpdated(predicate: (match: ResourceMatch) => boolean): Promise<number>;
 }
 export declare function createServer(opts: ServerOptions): McpServerHandle;
+export { connectStdio, type StdioSession } from "./stdio.js";
+```
+
+## src-mcp-stdio
+
+[`src/mcp/stdio.ts`](../../src/mcp/stdio.ts)
+
+```ts
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import type { Clock } from "../core/clock.js";
+import type { McpServerHandle } from "./server.js";
 export declare function connectStdio(handle: McpServerHandle): Promise<StdioSession>;
 export interface StdioSession {
     readonly transport: StdioServerTransport;
@@ -3001,7 +3011,7 @@ export {};
 [`src/tools/publish-write.ts`](../../src/tools/publish-write.ts)
 
 ```ts
-import { type AppliedData, type DraftPreview, type WritePreview } from "./publish-common.js";
+import { type WritePreview, type AppliedData, type DraftPreview } from "./publish-common.js";
 import { type ScheduledData } from "./schedule.js";
 export type PostVideoData = WritePreview | AppliedData | ScheduledData;
 export type UploadDraftData = DraftPreview | AppliedData | ScheduledData;
@@ -3221,6 +3231,70 @@ export declare const getUserInfoTool: import("../mcp/define.js").ToolSpec<{
     account?: string | undefined;
     fields?: ("display_name" | "username" | "avatar_url" | "bio_description" | "follower_count" | "following_count" | "likes_count" | "video_count" | "profile_web_link")[] | undefined;
 }, UserInfoData>;
+```
+
+## src-tools-video-source
+
+[`src/tools/video-source.ts`](../../src/tools/video-source.ts)
+
+```ts
+import { type SourceBlock, mediaPreflight, type DispatchOptions } from "./publish-common.js";
+import type { IntentSource } from "../mcp/journal.js";
+import type { PullFromUrlSource, FileUploadSource, VideoSource, PublishInitResult } from "../api/publish.js";
+import { type MediaFile, type ChunkPlan } from "../api/upload.js";
+import type { ToolError } from "../mcp/result.js";
+import type { ToolCtx } from "../mcp/define.js";
+interface SourceArgs {
+    source: "file" | "url";
+    file_path?: string;
+    video_url?: string;
+}
+export type ResolvedSource = ResolvedUrlSource | ResolvedFileSource;
+interface ResolvedSourceBase {
+    block: SourceBlock;
+    digestSource: Record<string, unknown>;
+    intent: IntentSource;
+    fileIdentity?: string;
+}
+interface ResolvedUrlSource extends ResolvedSourceBase {
+    init: PullFromUrlSource;
+    intent: "PULL_FROM_URL";
+}
+interface ResolvedFileSource extends ResolvedSourceBase {
+    init: FileUploadSource;
+    intent: "FILE_UPLOAD";
+    file: {
+        media: MediaFile;
+        plan: ChunkPlan;
+    };
+}
+export declare const SOURCE_DESCRIPTION: string;
+export declare const FILE_PATH_DESCRIPTION: string;
+export declare const VIDEO_URL_DESCRIPTION: string;
+export type CheckedSource = {
+    source: "url";
+    url: string;
+} | {
+    source: "file";
+    path: string;
+};
+export declare function checkSourceArgs(args: SourceArgs, prefixes: readonly string[]): {
+    ok: true;
+    value: CheckedSource;
+} | {
+    ok: false;
+    error: ToolError;
+};
+export declare function resolveSource(ctx: ToolCtx, src: CheckedSource): Promise<{
+    ok: true;
+    value: ResolvedSource;
+} | {
+    ok: false;
+    error: ToolError;
+}>;
+export declare function previewMedia(source: ResolvedSource, maxDurationSec?: number): Promise<Awaited<ReturnType<typeof mediaPreflight>>>;
+export declare function videoSender(ctx: ToolCtx, src: ResolvedSource, init: <S extends VideoSource>(source: S) => Promise<PublishInitResult<S>>): DispatchOptions["send"];
+export {};
 ```
 
 ## src-tools-video
