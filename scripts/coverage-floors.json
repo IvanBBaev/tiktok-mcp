@@ -80,6 +80,12 @@
       "functions": 100
     },
     {
+      "path": "src/mcp/journal/**",
+      "lines": 98,
+      "branches": 98,
+      "functions": 100
+    },
+    {
       "path": "src/api/**",
       "lines": 98,
       "branches": 98,

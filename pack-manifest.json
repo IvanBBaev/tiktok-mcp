@@ -105,6 +105,8 @@
     "build/src/mcp/http.js",
     "build/src/mcp/journal.d.ts",
     "build/src/mcp/journal.js",
+    "build/src/mcp/journal/records.d.ts",
+    "build/src/mcp/journal/records.js",
     "build/src/mcp/lifecycle.d.ts",
     "build/src/mcp/lifecycle.js",
     "build/src/mcp/plan-store.d.ts",

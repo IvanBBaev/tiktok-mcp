@@ -1728,10 +1728,71 @@ export declare function startHttpTransport(opts: HttpTransportOptions): Promise<
 import type { Clock } from "../core/clock.js";
 import { type Logger } from "../core/log.js";
 import type { Settings } from "../core/settings.js";
-export declare const JOURNAL_VERSION = 1;
+import { type IntentRecord, type OutcomeRecord, type IntentSource, type OutcomeResult, type JournalRecord } from "./journal/records.js";
+export { type IntentRecord, type OutcomeRecord, type HeaderRecord, type IntentSource, type OutcomeResult, type JournalRecord, JOURNAL_VERSION, TITLE_EXCERPT_MAX, titleExcerpt, } from "./journal/records.js";
 export declare const DEFAULT_JOURNAL_MAX_BYTES = 5242880;
-export declare const TITLE_EXCERPT_MAX = 48;
 export declare const DUPLICATE_WINDOW_MS = 600000;
+export type FoldedOutcome = OutcomeResult | "unknown";
+export interface JournalAttempt {
+    attempt_id: string;
+    ts: string;
+    tool: string;
+    profile: string;
+    open_id: string;
+    plan_id: string;
+    payload_digest: string;
+    title_excerpt: string;
+    source: IntentSource;
+    mode: string;
+    outcome: FoldedOutcome;
+    outcome_ts?: string;
+    publish_id?: string;
+    error_code?: string;
+    fail_reason?: string;
+    chunk?: number;
+}
+export interface JournalOptions {
+    path?: string;
+    maxBytes?: number;
+    envFile?: string;
+    env?: NodeJS.ProcessEnv;
+    logger?: Logger;
+    createdBy?: string;
+}
+export declare function journalOptionsFor(settings: Settings, logger: Logger): JournalOptions;
+export declare function resolveJournalPath(opts?: JournalOptions): string;
+export declare function mintAttemptId(clock: Clock): string;
+export declare function journalTimestamp(clock: Clock): string;
+export declare function journalExists(opts?: JournalOptions): Promise<boolean>;
+export declare function readMerged(opts?: JournalOptions & {
+    limit?: number;
+}): Promise<{
+    records: JournalRecord[];
+    skippedLines: number;
+}>;
+export declare function foldedAttemptsCached(opts?: JournalOptions): Promise<readonly JournalAttempt[]>;
+export declare function foldAttempts(records: readonly JournalRecord[]): JournalAttempt[];
+export declare function appendIntent(rec: IntentRecord, opts?: JournalOptions): Promise<{
+    ok: boolean;
+}>;
+export declare function appendOutcome(rec: OutcomeRecord, opts?: JournalOptions): Promise<{
+    ok: boolean;
+}>;
+export interface DuplicateCheck {
+    duplicate: boolean;
+    matchedAttemptId?: string;
+    matched?: JournalAttempt;
+}
+export declare function checkDuplicate(payloadDigest: string, profile: string, clock: Clock, opts?: JournalOptions): Promise<DuplicateCheck>;
+```
+
+## src-mcp-journal-records
+
+[`src/mcp/journal/records.ts`](../../src/mcp/journal/records.ts)
+
+```ts
+export declare const JOURNAL_VERSION = 1;
+export declare const TITLE_EXCERPT_MAX = 48;
 export type IntentSource = "FILE_UPLOAD" | "PULL_FROM_URL";
 export type OutcomeResult = "ok" | "error" | "upload_failed" | "send_ambiguous";
 export interface IntentRecord {
@@ -1765,59 +1826,16 @@ export interface HeaderRecord {
     created_by: string;
 }
 export type JournalRecord = IntentRecord | OutcomeRecord | HeaderRecord;
-export type FoldedOutcome = OutcomeResult | "unknown";
-export interface JournalAttempt {
-    attempt_id: string;
-    ts: string;
-    tool: string;
-    profile: string;
-    open_id: string;
-    plan_id: string;
-    payload_digest: string;
-    title_excerpt: string;
-    source: IntentSource;
-    mode: string;
-    outcome: FoldedOutcome;
-    outcome_ts?: string;
-    publish_id?: string;
-    error_code?: string;
-    fail_reason?: string;
-    chunk?: number;
-}
-export interface JournalOptions {
-    path?: string;
-    maxBytes?: number;
-    envFile?: string;
-    env?: NodeJS.ProcessEnv;
-    logger?: Logger;
-    createdBy?: string;
-}
-export declare function journalOptionsFor(settings: Settings, logger: Logger): JournalOptions;
-export declare function resolveJournalPath(opts?: JournalOptions): string;
-export declare function mintAttemptId(clock: Clock): string;
-export declare function journalTimestamp(clock: Clock): string;
 export declare function titleExcerpt(title: string): string;
-export declare function journalExists(opts?: JournalOptions): Promise<boolean>;
-export declare function readMerged(opts?: JournalOptions & {
-    limit?: number;
-}): Promise<{
+export declare function headerLine(createdBy: string): string;
+export declare function intentLine(rec: IntentRecord): string;
+export declare function outcomeLine(rec: OutcomeRecord): string;
+interface ParsedLines {
     records: JournalRecord[];
-    skippedLines: number;
-}>;
-export declare function foldedAttemptsCached(opts?: JournalOptions): Promise<readonly JournalAttempt[]>;
-export declare function foldAttempts(records: readonly JournalRecord[]): JournalAttempt[];
-export declare function appendIntent(rec: IntentRecord, opts?: JournalOptions): Promise<{
-    ok: boolean;
-}>;
-export declare function appendOutcome(rec: OutcomeRecord, opts?: JournalOptions): Promise<{
-    ok: boolean;
-}>;
-export interface DuplicateCheck {
-    duplicate: boolean;
-    matchedAttemptId?: string;
-    matched?: JournalAttempt;
+    skipped: number;
 }
-export declare function checkDuplicate(payloadDigest: string, profile: string, clock: Clock, opts?: JournalOptions): Promise<DuplicateCheck>;
+export declare function parseLines(text: string): ParsedLines;
+export {};
 ```
 
 ## src-mcp-lifecycle
