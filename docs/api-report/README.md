@@ -704,6 +704,68 @@ export declare function packageVersion(): Promise<string>;
 export declare function runCli(argv: readonly string[], deps?: CliDeps): Promise<number>;
 ```
 
+## src-cli-login-browser
+
+[`src/cli/login-browser.ts`](../../src/cli/login-browser.ts)
+
+```ts
+import type { CliDeps } from "./index.js";
+export declare function browserCommand(url: string, platform: NodeJS.Platform): {
+    command: string;
+    args: string[];
+};
+export declare function spawnDetached(opener: {
+    readonly command: string;
+    readonly args: readonly string[];
+}): Promise<void>;
+export declare const defaultOpenBrowser: (url: string) => Promise<void>;
+export declare function openBrowserOf(deps: CliDeps): (url: string) => Promise<void>;
+```
+
+## src-cli-login-callback
+
+[`src/cli/login-callback.ts`](../../src/cli/login-callback.ts)
+
+```ts
+import type { Settings } from "../core/settings.js";
+import { type CallbackHandler, type CallbackRequest, type CliDeps, type CliIo, type ListenFn, type LoopbackServer } from "./index.js";
+export declare const LOOPBACK_HOST = "127.0.0.1";
+export declare const CALLBACK_PATH = "/callback/";
+type CallbackResult = {
+    readonly ok: true;
+    readonly code: string;
+} | {
+    readonly ok: false;
+    readonly message: string;
+};
+export declare function constantTimeEquals(a: string, b: string): boolean;
+export declare function parseCallbackQuery(params: URLSearchParams, expectedState: string, requireState: boolean): CallbackResult;
+interface CallbackSink {
+    readonly handler: CallbackHandler;
+    readonly received: Promise<CallbackResult>;
+    arm(state: string): void;
+}
+export declare function createCallbackSink(): CallbackSink;
+export declare function callbackRequest(method: string | undefined, url: string | undefined): CallbackRequest;
+export declare function nodeListen(): ListenFn;
+type BindOutcome = {
+    readonly kind: "bound";
+    readonly server: LoopbackServer;
+} | {
+    readonly kind: "manual";
+    readonly message: string;
+} | {
+    readonly kind: "failed";
+    readonly message: string;
+};
+export declare function bindCallback(deps: CliDeps, settings: Settings, handler: CallbackHandler): Promise<BindOutcome>;
+export declare function decodeOnce(raw: string): string;
+export declare function parsePastedRedirect(input: string, expectedState: string): CallbackResult;
+export declare function errorMessage(error: unknown): string;
+export declare function waitForCallback(io: CliIo, redirectUri: string, received: Promise<CallbackResult>): Promise<CallbackResult>;
+export {};
+```
+
 ## src-cli-login
 
 [`src/cli/login.ts`](../../src/cli/login.ts)
@@ -711,7 +773,9 @@ export declare function runCli(argv: readonly string[], deps?: CliDeps): Promise
 ```ts
 import { type LookupFn } from "../runtime.js";
 import { type Settings, type ToolPackage } from "../core/settings.js";
-import { type CallbackHandler, type CallbackRequest, type CliDeps, type ListenFn } from "./index.js";
+import { type CliDeps } from "./index.js";
+export { browserCommand, spawnDetached, defaultOpenBrowser, openBrowserOf, } from "./login-browser.js";
+export { constantTimeEquals, parseCallbackQuery, createCallbackSink, callbackRequest, nodeListen, decodeOnce, parsePastedRedirect, } from "./login-callback.js";
 export declare const PACKAGE_SCOPES: Readonly<Record<ToolPackage, readonly string[]>>;
 export declare const SCOPE_ORDER: readonly string[];
 interface LoginFlags {
@@ -734,35 +798,6 @@ type ParseResult = {
 export declare function loginUsage(): string;
 export declare function parseLoginArgs(argv: readonly string[]): ParseResult;
 export declare function resolveScopes(flags: Pick<LoginFlags, "scopes">, settings: Settings): string[];
-type CallbackResult = {
-    readonly ok: true;
-    readonly code: string;
-} | {
-    readonly ok: false;
-    readonly message: string;
-};
-export declare function constantTimeEquals(a: string, b: string): boolean;
-export declare function parseCallbackQuery(params: URLSearchParams, expectedState: string, requireState: boolean): CallbackResult;
-interface CallbackSink {
-    readonly handler: CallbackHandler;
-    readonly received: Promise<CallbackResult>;
-    arm(state: string): void;
-}
-export declare function createCallbackSink(): CallbackSink;
-export declare function callbackRequest(method: string | undefined, url: string | undefined): CallbackRequest;
-export declare function nodeListen(): ListenFn;
-export declare function decodeOnce(raw: string): string;
-export declare function parsePastedRedirect(input: string, expectedState: string): CallbackResult;
-export declare function browserCommand(url: string, platform: NodeJS.Platform): {
-    command: string;
-    args: string[];
-};
-export declare function spawnDetached(opener: {
-    readonly command: string;
-    readonly args: readonly string[];
-}): Promise<void>;
-export declare const defaultOpenBrowser: (url: string) => Promise<void>;
-export declare function openBrowserOf(deps: CliDeps): (url: string) => Promise<void>;
 export declare function journalPaths(envFilePath: string): readonly [
     string,
     string
@@ -771,7 +806,6 @@ export interface LoginDeps extends CliDeps {
     lookup?: LookupFn;
 }
 export declare function runLogin(deps?: LoginDeps): Promise<number>;
-export {};
 ```
 
 ## src-cli-prompt
