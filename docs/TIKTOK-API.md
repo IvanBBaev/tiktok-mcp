@@ -767,6 +767,15 @@ developer portal (one URL for all events). This server receives them on
   tools and resources. A profile re-logged into another account in the
   meantime is left alone; the publish journal is kept (AUTH.md § 4.2).
 
+## 11. Public video embeds
+
+TikTok [plans to deprecate Embed Videos](https://developers.tiktok.com/docs/en/embed-videos).
+For new integrations, use the [Embed Player](https://developers.tiktok.com/docs/en/embed-player).
+The tool keeps the oEmbed response for compatibility, including optional string
+fields `embed_product_id` and `embed_type`. It builds `player_url` locally as
+`https://www.tiktok.com/player/v1/{video_id}` from the validated input URL.
+No extra request is made. The returned HTML remains untrusted.
+
 ## Appendix A — sandbox probe index
 
 Every empirical unknown referenced above resolves to one of these probes.

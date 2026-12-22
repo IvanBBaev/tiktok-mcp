@@ -64,6 +64,8 @@ export interface VideoRef {
 /** The members of TikTok's oEmbed answer this server passes on. */
 export interface EmbedAnswer {
   html: string;
+  embed_product_id?: string;
+  embed_type?: string;
   title?: string;
   author_name?: string;
   author_url?: string;
@@ -149,6 +151,8 @@ function pickAnswer(raw: unknown): EmbedAnswer {
   }
   const answer: EmbedAnswer = { html };
   for (const key of [
+    'embed_product_id',
+    'embed_type',
     'title',
     'author_name',
     'author_url',

@@ -91,8 +91,14 @@ test('only oEmbed extends the shared envelope and marks its raw HTML as non-rend
     if (tool.name === 'tiktok_get_embed') {
       assert.deepEqual(tool.outputSchema?.properties?.['data'], {
         properties: {
+          player_url: {
+            type: 'string',
+            description: 'Embed Player URL derived from the validated video ID.',
+          },
           embed: {
             properties: {
+              embed_product_id: { type: 'string' },
+              embed_type: { type: 'string' },
               html: {
                 type: 'string',
                 description: 'Never render or execute the raw embed HTML.',

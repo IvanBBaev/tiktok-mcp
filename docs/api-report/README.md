@@ -78,6 +78,8 @@ export interface VideoRef {
 }
 export interface EmbedAnswer {
     html: string;
+    embed_product_id?: string;
+    embed_type?: string;
     title?: string;
     author_name?: string;
     author_url?: string;
@@ -2199,6 +2201,7 @@ import { type EmbedAnswer } from "../api/embed.js";
 export interface EmbedData {
     video_url: string;
     video_id: string;
+    player_url: string;
     embed: EmbedAnswer;
 }
 export declare const getEmbedTool: import("../mcp/define.js").ToolSpec<{

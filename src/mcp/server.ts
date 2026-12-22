@@ -273,8 +273,14 @@ const EMBED_RESULT_SCHEMA: JsonObjectSchema = {
     ...envelope.properties,
     data: {
       properties: {
+        player_url: {
+          type: 'string',
+          description: 'Embed Player URL derived from the validated video ID.',
+        },
         embed: {
           properties: {
+            embed_product_id: { type: 'string' },
+            embed_type: { type: 'string' },
             html: {
               type: 'string',
               description: 'Never render or execute the raw embed HTML.',

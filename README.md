@@ -489,7 +489,7 @@ summarized to their first sentence; the full text an agent sees is in
 | `publish-write` | `tiktok_cancel_scheduled` | no | Experimental: Cancel a pending scheduled publish (from tiktok_list_scheduled) before the runner reaches it. |
 | `publish-write` | `tiktok_publish_batch` | no | Experimental: Publish up to 10 videos/photo posts in one approval — across several profiles or files. |
 | `analytics` | `tiktok_get_video_analytics` | yes | Compute engagement analytics over the authenticated user's PUBLIC videos. |
-| `embed` | `tiktok_get_embed` | yes | Experimental: Get TikTok's official embed snippet for a public TikTok video: the embed HTML, title, author and thumbnail, from TikTok oEmbed. |
+| `embed` | `tiktok_get_embed` | yes | Experimental: Get an Embed Player URL and oEmbed metadata for a public TikTok video. |
 
 <!-- GENERATED:TOOLS:END -->
 
