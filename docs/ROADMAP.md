@@ -718,7 +718,7 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 3 h
   docs/{TESTING,api-report/README}.md and pack-manifest.json.
 
 #### ARC-R9c — Separate the login callback and browser adapters
-Deps ARC-R1 · Status todo · Est 1 h
+Deps ARC-R1 · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** extract loopback and manual redirect handling plus browser
   launch adapters, preserving the original login exports and behaviour.
