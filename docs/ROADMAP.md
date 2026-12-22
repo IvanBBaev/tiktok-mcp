@@ -650,6 +650,9 @@ Deps ARC-R2 · Status todo · Est 6 h
 - **Scope:** CONTRACTS.md is 3616 lines and has drifted. Shrink it to the
   invariants plus signatures generated from the exported types, and fail a
   gate when they drift (DECISIONS.md, architecture Q2).
+- **Owns:** `scripts/contracts-sync.ts`, `test/contracts-sync.test.ts` and
+  `docs/api-report/README.md` generated from TypeScript declarations.
+- **Shared:** `scripts/sync.ts` and `docs/CONTRACTS.md`.
 
 #### ARC-R4 — Extract one executeWrite pipeline for the write tools
 Deps PLT-R2 · Status todo · Est 5 h
