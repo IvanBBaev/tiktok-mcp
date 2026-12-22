@@ -836,6 +836,38 @@ export declare function promptOf(deps: CliDeps): (question: string) => Promise<s
 export declare function ask(deps: CliDeps, question: string): Promise<string>;
 ```
 
+## src-cli-purge-logs
+
+[`src/cli/purge-logs.ts`](../../src/cli/purge-logs.ts)
+
+```ts
+interface Generations {
+    rotated: string;
+    active: string;
+}
+export declare function readGenerations(path: string): Promise<Generations>;
+export declare function planJournal(files: Generations, profile?: string): {
+    orphaned: number;
+    attempts: number;
+    retained: {
+        rotated: string;
+        active: string;
+    } | undefined;
+    skipped: number;
+    selected: number;
+};
+export declare function planWebhooks(files: Generations, profile?: string): {
+    distinct: number;
+    retained: {
+        rotated: string;
+        active: string;
+    } | undefined;
+    skipped: number;
+    selected: number;
+};
+export {};
+```
+
 ## src-cli-purge
 
 [`src/cli/purge.ts`](../../src/cli/purge.ts)
@@ -1949,6 +1981,7 @@ export declare function titleExcerpt(title: string): string;
 export declare function headerLine(createdBy: string): string;
 export declare function intentLine(rec: IntentRecord): string;
 export declare function outcomeLine(rec: OutcomeRecord): string;
+export declare function asJournalRecord(value: unknown): JournalRecord | undefined;
 interface ParsedLines {
     records: JournalRecord[];
     skipped: number;
@@ -2435,6 +2468,7 @@ export interface WebhookRecord {
 }
 export declare function resolveWebhookLogPath(envFile?: string): string;
 export declare function appendWebhookRecord(path: string, record: WebhookRecord, maxBytes?: number): Promise<void>;
+export declare function isWebhookRecord(value: unknown): value is WebhookRecord;
 export interface WebhookLogRead {
     records: WebhookRecord[];
     skippedLines: number;

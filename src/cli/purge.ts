@@ -1,3 +1,4 @@
+import { planJournal, planWebhooks, readGenerations } from './purge-logs.js';
 import { lstat } from 'node:fs/promises';
 import {
   canonicalProfileName,
@@ -7,9 +8,9 @@ import {
   readEnvFile,
   resolveEnvFilePath,
 } from '../core/config.js';
-import { readMerged, resolveJournalPath } from '../mcp/journal.js';
+import { resolveJournalPath } from '../mcp/journal.js';
 import { readSchedule, resolveSchedulePath } from '../mcp/schedule.js';
-import { readWebhookLog, resolveWebhookLogPath } from '../mcp/webhook.js';
+import { resolveWebhookLogPath } from '../mcp/webhook.js';
 import {
   CLI_NAME,
   EXIT_FAILURE,
@@ -79,31 +80,23 @@ async function preview(envFile: string, profile: string | undefined) {
     profile === undefined ||
     (name !== undefined && canonicalProfileName(name) === profile);
 
-  const log = await readMerged({ envFile });
-  const owners = new Map<string, string>();
-  for (const record of log.records) {
-    if (record.type !== 'intent') continue;
-    if (owners.has(record.attempt_id)) throw new Error();
-    owners.set(record.attempt_id, normalizeProfileName(record.profile));
-  }
-  const orphaned = log.records.filter(
-    (row) => row.type === 'outcome' && !owners.has(row.attempt_id),
-  );
+  const log = planJournal(await readGenerations(journal), profile);
   const queue = await readSchedule({ envFile });
-  const events = await readWebhookLog(webhook);
-  const skipped = log.skippedLines + events.skippedLines;
+  const events = planWebhooks(await readGenerations(webhook), profile);
+  const skipped = log.skipped + events.skipped;
   return {
     skipped,
     text: [
       'Dry run. Nothing was deleted or revoked.',
       'Scope: ' + (profile === undefined ? 'all profiles' : 'one profile'),
       'Local credential assignments: ' + String(assignments.length),
-      'Journal attempts: ' + String([...owners.values()].filter(matches).length),
+      'Journal attempts: ' + String(log.attempts),
       'Schedule entries: ' +
         String(queue.filter((entry) => matches(entry.profile)).length),
-      'Distinct webhook events: ' +
-        String(events.records.filter((event) => matches(event.profile)).length),
-      'Unattributed journal outcomes across both generations: ' + String(orphaned.length),
+      'Distinct webhook events: ' + String(events.distinct),
+      'Journal records: ' + String(log.selected),
+      'Webhook deliveries: ' + String(events.selected),
+      'Unattributed journal outcomes across both generations: ' + String(log.orphaned),
       'Unreadable log lines across both generations: ' + String(skipped),
       'Check environment overrides, backups, locks and scheduler logs separately.',
       '',

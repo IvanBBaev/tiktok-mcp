@@ -202,7 +202,7 @@ function asOutcome(source: Record<string, unknown>): OutcomeRecord | undefined {
  * required. Every `undefined` is counted, never silently dropped — a reader
  * that hides lines is worse than one that admits it skipped them.
  */
-function asRecord(value: unknown): JournalRecord | undefined {
+export function asJournalRecord(value: unknown): JournalRecord | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     return undefined;
   const source = value as Record<string, unknown>;
@@ -240,7 +240,7 @@ export function parseLines(text: string): ParsedLines {
       skipped += 1;
       continue;
     }
-    const record = asRecord(parsed);
+    const record = asJournalRecord(parsed);
     if (record === undefined) {
       skipped += 1;
       continue;

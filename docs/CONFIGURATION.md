@@ -41,7 +41,10 @@ Run `tiktok-mcp-ai purge --dry-run --profile WORK` to count local credential
 assignments, journal attempts, queue entries and distinct webhook events
 for one profile. Use `--all` in place of `--profile WORK` to include every
 profile and events without a profile. Both generations of each log are read.
-Unattributed outcomes and unreadable lines are reported across all profiles.
+Journal record counts include outcomes linked to the selected attempts, even
+across a rotation. Only `--all` includes outcomes with no surviving intent.
+Webhook deliveries count repeated events before deduplication. Unattributed
+outcomes and unreadable lines are reported across all profiles.
 An incomplete read returns exit code 1. This preview requires `--dry-run`.
 It makes no network requests and changes no files. Review backups, locks,
 scheduler logs and credentials set outside the file separately.

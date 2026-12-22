@@ -144,7 +144,7 @@ export async function appendWebhookRecord(
 
 // reading ---------------------------------------------------------------
 
-function isRecordShape(value: unknown): value is WebhookRecord {
+export function isWebhookRecord(value: unknown): value is WebhookRecord {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
   return (
@@ -204,7 +204,7 @@ export async function readWebhookLog(path: string): Promise<WebhookLogRead> {
       skippedLines += 1;
       continue;
     }
-    if (!isRecordShape(parsed)) {
+    if (!isWebhookRecord(parsed)) {
       skippedLines += 1;
       continue;
     }

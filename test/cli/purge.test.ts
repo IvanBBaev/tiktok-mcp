@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { EXIT_FAILURE, EXIT_OK, EXIT_USAGE, runCli } from '../../src/cli/index.js';
+import { planJournal, planWebhooks } from '../../src/cli/purge-logs.js';
 import { fsSandbox } from '../helpers.js';
 
 async function run(path: string, ...args: string[]) {
@@ -130,6 +131,8 @@ test('preview filters both generations and leaves all local data byte-identical'
     assert.doesNotMatch(result.out, /private-|external|work/i);
     assert.match(result.out, /Unattributed journal outcomes across both generations: 1/);
   }
+  assert.match(one.out, /Journal records: 2\nWebhook deliveries: 2/);
+  assert.match(all.out, /Journal records: 4\nWebhook deliveries: 4/);
   assert.match(
     one.out,
     /Local credential assignments: 2\nJournal attempts: 1\nSchedule entries: 1\nDistinct webhook events: 1/,
@@ -162,4 +165,57 @@ test('incomplete previews fail without disclosing file contents', async (t) => {
   assert.equal(failed.code, EXIT_FAILURE);
   assert.match(failed.err, /Nothing was changed/);
   assert.equal(failed.out, '');
+});
+
+test('profile selection preserves raw lines and matches outcomes across rotation', () => {
+  const header = '{"v":1,"type":"header","created_by":"test"}\r\n';
+  const keep = '  ' + intent('BRAND').replace(/\}$/u, ',"future":true}') + '\r\n';
+  const orphan = outcome('absent');
+  const files = {
+    rotated: header + keep + intent('work') + '\n',
+    active: outcome('work') + '\n\n' + outcome('BRAND') + '\r\n' + orphan,
+  };
+  const selected = planJournal(files, ' Work ');
+  assert.equal(selected.selected, 2);
+  assert.equal(selected.orphaned, 1);
+  assert.deepEqual(selected.retained, {
+    rotated: header + keep,
+    active: '\n' + outcome('BRAND') + '\r\n' + orphan,
+  });
+  assert.deepEqual(planJournal(files).retained, { rotated: header, active: '\n' });
+  assert.equal(planJournal(files, 'missing').selected, 0);
+  assert.throws(() => planJournal({ ...files, active: intent('work') }), /Ambiguous/);
+});
+
+test('delivery selection preserves nonmatching and unassigned events', () => {
+  const unknown = event('unassigned');
+  const keep = event('b', 'BRAND');
+  const delivery = event('a', 'work');
+  const files = { rotated: delivery + '\r\n' + keep, active: unknown + '\n' + delivery };
+  const selected = planWebhooks(files, 'WORK');
+  assert.equal(selected.distinct, 1);
+  assert.equal(selected.selected, 2);
+  assert.deepEqual(selected.retained, { rotated: keep, active: unknown + '\n' });
+  assert.deepEqual(planWebhooks(files).retained, { rotated: '', active: '' });
+});
+
+test('malformed lines prevent rewriting either generation, even for an unrelated profile', () => {
+  const files = { rotated: '{}\n', active: '{"torn":' };
+  for (const plan of [planJournal, planWebhooks]) {
+    const report = plan(files, 'WORK');
+    assert.equal(report.skipped, 2);
+    assert.equal(report.retained, undefined);
+  }
+});
+
+test('a preview refuses invalid UTF-8 rather than replacing bytes', async (t) => {
+  const box = await fsSandbox();
+  t.after(() => box.cleanup());
+  const path = join(box.dir, 'webhooks.ndjson.1');
+  const bytes = Buffer.from([0xff, 0x0a]);
+  await writeFile(path, bytes);
+  const result = await run(join(box.dir, 'local.env'), '--dry-run', '--all');
+  assert.equal(result.code, EXIT_FAILURE);
+  assert.equal(result.out, '');
+  assert.deepEqual(await readFile(path), bytes);
 });
