@@ -829,6 +829,16 @@ Deps ARC-R10c · Status done 2026-12-22 · Est 1 h
   test/{plan-store,hint-guard,schedule,tool-publish*}.test.ts,
   docs/{CONTRACTS,ARCHITECTURE,TOOLS}.md and docs/api-report/README.md.
 
+#### ARC-R10e — Isolate completion journal caches
+Deps ARC-R10a · Status todo · Est 1 h
+
+- **Scope:** keep folded journal attempts per runtime and path. Preserve
+  cache hits within one runtime and invalidation on rotation or append.
+- **Owns:** src/core/journal-types.ts.
+- **Shared:** src/core/runtime-state.ts, src/mcp/{completions,journal,journal/records}.ts,
+  test/{journal,mcp-completions}.test.ts, docs/CONTRACTS.md,
+  docs/api-report/README.md and pack-manifest.json.
+
 #### ARC-R10 — Own mutable runtime state in a RuntimeState object
 Deps ARC-R5 · Status todo · Est 6 h
 
