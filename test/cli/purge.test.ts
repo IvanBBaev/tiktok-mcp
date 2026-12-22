@@ -1,11 +1,12 @@
 import { writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { link, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { link, mkdir, utimes, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { EXIT_FAILURE, EXIT_OK, EXIT_USAGE, runCli } from '../../src/cli/index.js';
-import { applyChanges, readLocal } from '../../src/cli/purge-files.js';
+import { inspectLock, applyChanges, readLocal } from '../../src/cli/purge-files.js';
 import { planJournal, planWebhooks } from '../../src/cli/purge-logs.js';
+import { systemClock } from '../../src/core/clock.js';
 import { fsSandbox } from '../helpers.js';
 
 async function run(path: string, ...args: string[]) {
@@ -373,4 +374,87 @@ test('a late conflict reports only completed files and cleans up the private tem
   assert.deepEqual(done, ['Updated first']);
   assert.equal(await readFile(b, 'utf8'), 'changed');
   assert.deepEqual((await readdir(box.dir)).sort(), ['one', 'two']);
+});
+
+test('only full offline cleanup reclaims stale locks, even with no other data left', async (t) => {
+  const box = await fsSandbox();
+  t.after(() => box.cleanup());
+  const file = join(box.dir, 'local.env');
+  const locks = [
+    file + '.lock',
+    join(box.dir, 'schedule.json.lock'),
+    join(box.dir, 'journal.ndjson.lock'),
+  ];
+  for (const path of locks) {
+    await mkdir(path);
+    if (path === file + '.lock') {
+      await writeFile(
+        join(path, 'holder.json'),
+        JSON.stringify({
+          pid: 42,
+          hostname: 'local',
+          createdAt: '2000-01-01T00:00:00Z',
+          token: '00000000-0000-4000-8000-000000000000',
+        }),
+      );
+    }
+    await utimes(path, 1000000000, 1000000000);
+  }
+  const preview = await run(file, '--dry-run', '--all');
+  assert.match(preview.out, /Stale writer locks: 3/);
+  assert.equal((await run(file, '--apply', '--profile', 'DEFAULT')).code, EXIT_FAILURE);
+  assert.equal((await readdir(box.dir)).length, 3);
+  const applied = await run(file, '--all', '--apply');
+  assert.equal(applied.code, EXIT_OK, applied.err);
+  assert.equal(applied.out.match(/^Reclaimed stale /gmu)?.length, 3);
+  assert.deepEqual(await readdir(box.dir), []);
+});
+
+test('unrecognized stale lock contents are never removed', async (t) => {
+  const box = await fsSandbox();
+  t.after(() => box.cleanup());
+  const file = join(box.dir, 'local.env');
+  const lock = file + '.lock';
+  await mkdir(lock);
+  const holder = join(lock, 'holder.json');
+  await writeFile(holder, '{}');
+  await utimes(lock, 1000000000, 1000000000);
+  assert.equal((await run(file, '--all', '--apply')).code, EXIT_FAILURE);
+  await writeFile(join(lock, 'keep'), 'private-data');
+  await utimes(lock, 1000000000, 1000000000);
+  assert.equal((await run(file, '--all', '--apply')).code, EXIT_FAILURE);
+  assert.equal(await readFile(join(lock, 'keep'), 'utf8'), 'private-data');
+});
+
+test('a lock that changed after preview is preserved', async (t) => {
+  const box = await fsSandbox();
+  t.after(() => box.cleanup());
+  const file = join(box.dir, 'local.env');
+  const lock = file + '.lock';
+  await mkdir(lock);
+  await utimes(lock, 1000000000, 1000000000);
+  const prior = await inspectLock(file, 'credentials', 1000000100000, 15000);
+  assert.ok(prior && prior !== 'busy');
+  await utimes(lock, 1000000001, 1000000001);
+  await assert.rejects(
+    applyChanges([], [], [file], () => assert.fail(), new Map([[file, prior]])),
+    /Lock changed/,
+  );
+  assert.deepEqual(await readdir(lock), []);
+});
+
+test('a configured credential lock threshold protects an older active writer', async (t) => {
+  const box = await fsSandbox();
+  t.after(() => box.cleanup());
+  const file = join(box.dir, 'local.env');
+  const lock = file + '.lock';
+  await writeFile(file, 'TT_ENV_LOCK_STALE_MS=3600000\nTT_SCOPES=keep');
+  await mkdir(lock);
+  const touched = new Date(systemClock.now() - 60000);
+  await utimes(lock, touched, touched);
+  const result = await run(file, '--all', '--apply');
+  assert.equal(result.code, EXIT_FAILURE);
+  assert.match(result.out, /Busy writer locks: 1/);
+  assert.deepEqual(await readdir(lock), []);
+  assert.match(await readFile(file, 'utf8'), /TT_SCOPES=keep/);
 });

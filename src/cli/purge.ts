@@ -1,10 +1,21 @@
 import { planJournal, planWebhooks } from './purge-logs.js';
-import { applyChanges, readLocal, type Change, type LocalFile } from './purge-files.js';
+import { systemClock } from '../core/clock.js';
+import { DEFAULT_STALE_MS } from '../core/env-lock.js';
+import { loadSettings } from '../core/settings.js';
+import {
+  inspectLock,
+  type StaleLock,
+  applyChanges,
+  readLocal,
+  type Change,
+  type LocalFile,
+} from './purge-files.js';
 import {
   CONFIG_SCHEMA_VERSION,
   envKeyFor,
   listProfiles,
   normalizeProfileName,
+  overlayEnvFile,
   readEnvFile,
   resolveEnvFilePath,
 } from '../core/config.js';
@@ -45,7 +56,7 @@ function scope(args: readonly string[]) {
   throw new Error();
 }
 
-async function preview(envFile: string, profile: string | undefined) {
+async function preview(envFile: string, profile: string | undefined, deps: CliDeps) {
   const journal = resolveJournalPath({ envFile });
   const webhook = resolveWebhookLogPath(envFile);
   const schedule = resolveSchedulePath({ envFile });
@@ -73,6 +84,24 @@ async function preview(envFile: string, profile: string | undefined) {
   const original = config.lines.map((line) => line.text + line.eol).join('');
   if (config.schema > CONFIG_SCHEMA_VERSION || original !== (credentials.text ?? ''))
     throw new Error();
+  // The schedule and journal use the default. Never shorten the default
+  // for credential cleanup, even when a writer is configured more aggressively.
+  const env = overlayEnvFile(deps.env ?? process.env, config, deps.platform);
+  const timers = loadSettings({
+    TT_ENV_LOCK_STALE_MS: env['TT_ENV_LOCK_STALE_MS'],
+    TT_ENV_LOCK_HEARTBEAT_MS: env['TT_ENV_LOCK_HEARTBEAT_MS'],
+  });
+  const stale = new Map<string, StaleLock>();
+  let busy = 0;
+  for (const file of [credentials, queue, active]) {
+    const age =
+      file === credentials
+        ? Math.max(DEFAULT_STALE_MS, timers.envLockStaleMs)
+        : DEFAULT_STALE_MS;
+    const lock = await inspectLock(file.path, file.label, systemClock.now(), age);
+    if (lock === 'busy') busy++;
+    else if (lock) stale.set(file.path, lock);
+  }
   const profiles = profile === undefined ? listProfiles(config, {}) : [profile];
   const keys = new Set(
     profiles.flatMap((name) => fields.map((field) => envKeyFor(name, field))),
@@ -124,6 +153,8 @@ async function preview(envFile: string, profile: string | undefined) {
     locks,
     skipped,
     running,
+    stale,
+    busy,
     text: [
       'Scope: ' + (profile === undefined ? 'all profiles' : 'one profile'),
       'Local credential assignments: ' + String(assignments),
@@ -134,7 +165,9 @@ async function preview(envFile: string, profile: string | undefined) {
       'Webhook deliveries: ' + String(events.selected),
       'Unattributed journal outcomes across both generations: ' + String(log.orphaned),
       'Unreadable log lines across both generations: ' + String(skipped),
-      'Check environment overrides, backups, locks and scheduler logs separately.',
+      'Busy writer locks: ' + String(busy),
+      'Stale writer locks: ' + String(stale.size),
+      'Check environment overrides, backups and scheduler logs separately.',
       '',
     ].join('\n'),
   };
@@ -159,17 +192,26 @@ export async function runPurge(deps: CliDeps): Promise<number> {
     const report = await preview(
       resolveEnvFilePath(deps.env, deps.platform),
       options.profile,
+      deps,
     );
     if (!options.apply) io.out('Dry run. Nothing was deleted or revoked.\n');
     if (report.running)
       io.err('Stop the queue runner and resolve running jobs before cleanup.\n');
-    if (report.skipped || report.running) {
+    const blocked =
+      report.busy > 0 || (options.profile !== undefined && report.stale.size > 0);
+    if (blocked)
+      io.err('Cleanup blocked by writer locks. Only --all can reclaim stale locks.\n');
+    if (report.skipped || report.running || blocked) {
       io.out(report.text);
       return EXIT_FAILURE;
     }
     if (options.apply) {
-      await applyChanges(report.files, report.changes, report.locks, (msg) =>
-        done.push(msg),
+      await applyChanges(
+        report.files,
+        report.changes,
+        report.locks,
+        (msg) => done.push(msg),
+        report.stale,
       );
       io.out(
         done.length ? done.join('\n') + '\n' : 'No matching local data to remove.\n',

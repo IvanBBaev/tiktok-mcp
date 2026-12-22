@@ -851,7 +851,13 @@ export interface Change {
     replacement: string;
 }
 export declare function readLocal(path: string, label: string): Promise<LocalFile>;
-export declare function applyChanges(files: readonly LocalFile[], changes: readonly Change[], locks: readonly string[], completed: (message: string) => void): Promise<void>;
+export interface StaleLock {
+    label: string;
+    staleMs: number;
+    identity: string;
+}
+export declare function inspectLock(path: string, label: string, now: number, staleMs: number): Promise<StaleLock | "busy" | undefined>;
+export declare function applyChanges(files: readonly LocalFile[], changes: readonly Change[], locks: readonly string[], completed: (message: string) => void, stale?: ReadonlyMap<string, StaleLock>): Promise<void>;
 ```
 
 ## src-cli-purge-logs

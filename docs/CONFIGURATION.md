@@ -63,8 +63,12 @@ Each file is replaced or removed separately, starting with the queue and
 ending with the credential file. A failure can leave completed changes in
 place. Review the reported files and preview again before retrying. Do not
 restart writers until cleanup is complete. Resolve running jobs, inaccessible
-files and outstanding locks first. The command refuses linked files and
-does not break locks.
+files and active locks first. The command refuses linked files. Only
+`--apply --all` can reclaim stale credential, queue and journal locks.
+A lock must be older than 15 seconds and the credential lock must also
+exceed the configured stale threshold. Only empty directories and those
+containing just a recognized holder record are eligible. The preview
+reports busy and stale locks without removing them.
 
 On Windows the location is `%LOCALAPPDATA%`, **never** `%APPDATA%` (Roaming):
 roaming profiles replicate to other machines, and tokens must not roam.

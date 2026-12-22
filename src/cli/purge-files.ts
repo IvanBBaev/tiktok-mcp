@@ -1,7 +1,9 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
-import { lstat, open, readFile, rename, unlink } from 'node:fs/promises';
-import { withEnvLock } from '../core/env-lock.js';
+import { lstat, open, readFile, readdir, rename, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { envLockDir, withEnvLock } from '../core/env-lock.js';
+import { systemClock } from '../core/clock.js';
 import { silentLogger } from '../core/log.js';
 
 export interface LocalFile {
@@ -59,6 +61,54 @@ async function replace({ file, replacement }: Change) {
   }
 }
 
+export interface StaleLock {
+  label: string;
+  staleMs: number;
+  identity: string;
+}
+
+/** Reject arbitrary directories before the lock protocol can reclaim them. */
+export async function inspectLock(
+  path: string,
+  label: string,
+  now: number,
+  staleMs: number,
+): Promise<StaleLock | 'busy' | undefined> {
+  const dir = envLockDir(path);
+  const info = await lstat(dir).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+    return undefined;
+  });
+  if (!info) return undefined;
+  if (!info.isDirectory()) throw new Error('Expected a writer lock directory');
+  if (now - info.mtimeMs <= staleMs) return 'busy';
+  const names = await readdir(dir);
+  let owner = '';
+  if (names.length) {
+    if (names.length !== 1 || names[0] !== 'holder.json')
+      throw new Error('Unrecognized lock contents');
+    const holder = await readLocal(join(dir, 'holder.json'), label);
+    const record = JSON.parse(holder.text ?? '') as Record<string, unknown>;
+    if (
+      !Number.isInteger(record['pid']) ||
+      typeof record['hostname'] !== 'string' ||
+      typeof record['createdAt'] !== 'string' ||
+      typeof record['token'] !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(
+        record['token'],
+      ) ||
+      Object.keys(record).length !== 4
+    )
+      throw new Error('Unrecognized lock holder');
+    owner = record['token'];
+  }
+  return {
+    label,
+    staleMs,
+    identity: [info.dev, info.ino, info.birthtimeMs, info.mtimeMs, owner].join(':'),
+  };
+}
+
 /**
  * The caller stops all writers first. Journal appends and webhook writes
  * can bypass locks. Recheck every input under the existing writer locks and
@@ -69,16 +119,35 @@ export async function applyChanges(
   changes: readonly Change[],
   locks: readonly string[],
   completed: (message: string) => void,
+  stale: ReadonlyMap<string, StaleLock> = new Map(),
 ): Promise<void> {
-  if (!changes.length) return;
+  if (!changes.length && !stale.size) return;
   async function locked(index: number): Promise<void> {
     const path = locks[index];
     if (path !== undefined) {
-      await withEnvLock(path, () => locked(index + 1), {
-        waitMs: 0,
-        staleMs: Number.MAX_SAFE_INTEGER,
-        logger: silentLogger,
-      });
+      const prior = stale.get(path);
+      if (prior) {
+        const current = await inspectLock(
+          path,
+          prior.label,
+          systemClock.now(),
+          prior.staleMs,
+        );
+        if (!current || current === 'busy' || current.identity !== prior.identity)
+          throw new Error('Lock changed');
+      }
+      await withEnvLock(
+        path,
+        () => {
+          if (prior) completed('Reclaimed stale ' + prior.label + ' lock');
+          return locked(index + 1);
+        },
+        {
+          waitMs: 0,
+          staleMs: prior?.staleMs ?? Number.MAX_SAFE_INTEGER,
+          logger: silentLogger,
+        },
+      );
       return;
     }
     await Promise.all(files.map(unchanged));
