@@ -770,7 +770,7 @@ Deps SEC-R5 · Status todo · Est 2 h
   the `no_longer_publicaly_available` spelling.
 
 #### PLT-R7 — Mark oEmbed as deprecated upstream and add an Embed Player option
-Deps — · Status todo · Est 2 h
+Deps — · Status done 2026-12-22 · Est 2 h
 
 - **Scope:** mark oEmbed as deprecated upstream and add an Embed Player option.
 - **Shared:** src/{api,tools}/embed.ts, src/mcp/server.ts, test/{embed,manifest}.test.ts,
