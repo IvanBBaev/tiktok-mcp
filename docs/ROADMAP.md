@@ -717,6 +717,14 @@ Deps ARC-R1 · Status done 2026-12-22 · Est 3 h
 - **Shared:** src/core/http.ts, eslint.config.js, scripts/coverage-floors.json,
   docs/{TESTING,api-report/README}.md and pack-manifest.json.
 
+#### ARC-R9c — Separate the login callback and browser adapters
+Deps ARC-R1 · Status todo · Est 1 h
+
+- **Scope:** extract loopback and manual redirect handling plus browser
+  launch adapters, preserving the original login exports and behaviour.
+- **Owns:** src/cli/login-callback.ts and src/cli/login-browser.ts.
+- **Shared:** src/cli/login.ts, docs/api-report/README.md and pack-manifest.json.
+
 #### ARC-R9 — Split core/http.ts and cli/doctor.ts along their sections
 Deps ARC-R1 · Status todo · Est 5 h
 
