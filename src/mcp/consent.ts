@@ -14,6 +14,7 @@
  * Layering: `core ← api ← mcp ← tools`.
  */
 
+import type { ConsentDetails } from '../core/runtime-state.js';
 import type {
   ClientCapabilities,
   ElicitRequestFormParams,
@@ -26,12 +27,6 @@ type ConsentSource =
   | { type: 'file'; resolved_path: string; file_size: number }
   | { type: 'url'; url: string }
   | { type: 'url'; urls: readonly string[]; photo_cover_index: number };
-
-interface ConsentDetails {
-  sources: readonly string[];
-  size?: number;
-  settings: readonly string[];
-}
 
 // Only display resolved switches, never arbitrary keys or text from a preview.
 const switches = [

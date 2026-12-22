@@ -14,6 +14,7 @@
  * Layering: `core ← api ← mcp ← tools`.
  */
 
+import type { BatchPlan, RuntimeState } from '../core/runtime-state.js';
 import { z } from 'zod';
 
 import { canonicalProfileName } from '../core/config.js';
@@ -63,15 +64,13 @@ const ITEM_TOOLS: readonly AnyToolSpec[] = [
 
 const ITEM_TOOL_NAMES = ITEM_TOOLS.map((spec) => spec.name) as [string, ...string[]];
 
-/** Batch plan → its items' plans, in item order. Bounded like the plan store. */
-interface BatchPlan {
-  ids: readonly string[];
-  details: readonly ReturnType<typeof consentDetails>[];
-}
-const itemPlans = new Map<string, BatchPlan>();
 const MAX_REMEMBERED_BATCHES = 64;
 
-function rememberItemPlans(batchPlanId: string, plan: BatchPlan): void {
+function rememberItemPlans(
+  itemPlans: RuntimeState['itemPlans'],
+  batchPlanId: string,
+  plan: BatchPlan,
+): void {
   itemPlans.set(batchPlanId, plan);
   // A batch that is never applied leaves its entry behind; its plans expire in
   // the plan store anyway, so the oldest entry is the one to forget.
@@ -79,11 +78,6 @@ function rememberItemPlans(batchPlanId: string, plan: BatchPlan): void {
     const oldest = itemPlans.keys().next().value as string;
     itemPlans.delete(oldest);
   }
-}
-
-/** Test seam: forget every remembered batch. */
-export function resetBatchPlans(): void {
-  itemPlans.clear();
 }
 
 const DESCRIPTION =
@@ -234,12 +228,14 @@ function consentItems(items: readonly ResolvedItem[], plan: BatchPlan): ConsentI
   });
 }
 
-function callerOf(ctx: ToolCtx): NonNullable<ToolCtx['call']> {
+function batchContext(ctx: ToolCtx) {
   const { call } = ctx;
-  if (call === undefined) {
-    throw new Error(`${TOOL_NAME} needs ToolCtx.call — run it through callTool`);
+  if (call === undefined || ctx.state === undefined) {
+    throw new Error(
+      `${TOOL_NAME} needs ToolCtx.call and runtime state — run it through callTool`,
+    );
   }
-  return call;
+  return { call, itemPlans: ctx.state.itemPlans };
 }
 
 function accountOf(result: ToolResult<unknown>): string | undefined {
@@ -285,7 +281,7 @@ async function previewBatch(
   items: readonly ResolvedItem[],
   ctx: ToolCtx,
 ): Promise<ToolResult<PublishBatchData>> {
-  const call = callerOf(ctx);
+  const { call, itemPlans } = batchContext(ctx);
   const previews: BatchPreviewItem[] = [];
   const planIds: string[] = [];
   const details: ReturnType<typeof consentDetails>[] = [];
@@ -332,7 +328,7 @@ async function previewBatch(
   }
 
   const plan = mintPlan(ctx, TOOL_NAME, batchExpectation(items, ctx), '');
-  rememberItemPlans(plan.planId, { ids: planIds, details });
+  rememberItemPlans(itemPlans, plan.planId, { ids: planIds, details });
   const note = rateNote(previews, ctx);
   return {
     ok: true,
@@ -353,7 +349,7 @@ async function applyBatch(
   planId: string | undefined,
 ): Promise<ToolResult<PublishBatchData>> {
   const { api } = ctx;
-  const call = callerOf(ctx);
+  const { call, itemPlans } = batchContext(ctx);
 
   // Validate once before the shared consent dialog spends the batch plan.
   if (args.run_at !== undefined) {

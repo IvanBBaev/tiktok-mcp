@@ -18,6 +18,7 @@
  * and a test may only take an ephemeral bind.
  */
 
+import { RuntimeState } from '../../../src/core/runtime-state.js';
 import { z } from 'zod';
 
 import { systemClock } from '../../../src/core/clock.js';
@@ -61,6 +62,7 @@ const runtime: ServerRuntime = {
   settings,
   log,
   profiles: () => Promise.resolve([{ name: 'DEFAULT', scopes: [] }]),
+  state: new RuntimeState(),
   createContext: (profile: string) =>
     Promise.resolve({
       profile,

@@ -4,6 +4,7 @@
  * by `ctx.call` — the same `callTool` path an MCP request takes.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -20,7 +21,6 @@ import { callTool, type ServerRuntime } from '../src/mcp/server.js';
 import {
   BATCH_MAX_ITEMS,
   publishBatchTool,
-  resetBatchPlans,
   type PublishBatchData,
 } from '../src/tools/publish-batch.js';
 import {
@@ -55,7 +55,6 @@ async function withHarness<T>(
 ): Promise<T> {
   resetPlanStore();
   resetRateBuckets();
-  resetBatchPlans();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -105,6 +104,7 @@ async function withHarness<T>(
             authorized: true,
           })),
         ),
+      state: new RuntimeState(),
       createContext: (profile) => Promise.resolve(apiFor(profile)),
     };
     const inits = new Map<string, number>();
@@ -144,7 +144,6 @@ async function withHarness<T>(
   } finally {
     resetPlanStore();
     resetRateBuckets();
-    resetBatchPlans();
     await sandbox.cleanup();
   }
 }
@@ -259,16 +258,16 @@ test('a changed item list does not apply, and the plan survives for the right on
   });
 });
 
-test('a plan the batch no longer remembers is plan_not_found', async () => {
+test('a second runtime cannot prompt for or consume another runtime’s batch', async () => {
   await withHarness({}, async (h) => {
     const preview = dataOf(await batch(h, { items: TWO_PROFILES }));
     if (preview.mode !== 'plan') return assert.fail('expected a plan');
-    resetBatchPlans();
+    const other = { ...h.runtime, state: new RuntimeState() };
     let asked = false;
     const applied = await callTool(
       publishBatchTool,
       { items: TWO_PROFILES, plan_id: preview.plan_id },
-      h.runtime,
+      other,
       {
         confirm: () => {
           asked = true;
@@ -278,6 +277,11 @@ test('a plan the batch no longer remembers is plan_not_found', async () => {
     );
     assert.equal(errorCode(applied), 'plan_not_found');
     assert.equal(asked, false);
+    assert.equal(h.inits.size, 0);
+    const original = dataOf(
+      await batch(h, { items: TWO_PROFILES, plan_id: preview.plan_id }),
+    );
+    assert.equal(original.mode, 'applied');
   });
 });
 

@@ -45,6 +45,7 @@
  * with fixtures.
  */
 
+import type { RuntimeState } from '../core/runtime-state.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
   CallToolRequestSchema,
@@ -139,6 +140,9 @@ export interface ProfileInfo {
  * in a tool description may be stale, the call-time check may not (§ 6).
  */
 export interface ServerRuntime {
+  /** Runtime shared by all dispatched tool calls. */
+  readonly state: RuntimeState;
+
   settings: Settings;
   log: Logger;
   profiles(): Promise<readonly ProfileInfo[]>;
@@ -496,7 +500,7 @@ export async function callTool(
   const log = runtime.log.child({ tool: spec.name, profile });
   try {
     const api = await runtime.createContext(profile);
-    const ctx: ToolCtx = { api, log };
+    const ctx: ToolCtx = { api, log, state: runtime.state };
     if (opts.signal !== undefined) ctx.signal = opts.signal;
     if (opts.progress !== undefined) ctx.progress = opts.progress;
     if (opts.confirm !== undefined) ctx.confirm = opts.confirm;

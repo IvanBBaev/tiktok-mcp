@@ -1,3 +1,4 @@
+import { RuntimeState } from '../src/core/runtime-state.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
@@ -104,6 +105,7 @@ function runtimeOf(opts: RuntimeOptions = {}): ServerRuntime {
     settings: set,
     log: opts.log ?? NOOP_LOGGER,
     profiles: () => Promise.resolve(profiles),
+    state: new RuntimeState(),
     createContext: (profile: string) => {
       opts.onContext?.(profile);
       return Promise.resolve(apiContext(profile, set));

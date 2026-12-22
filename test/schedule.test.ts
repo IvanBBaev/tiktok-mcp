@@ -16,6 +16,7 @@
  * `creator_info` and no file, so the only upstream call is the inbox init.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import { displayPath } from '../src/core/config.js';
 import assert from 'node:assert/strict';
 import { readFile, stat, writeFile } from 'node:fs/promises';
@@ -127,6 +128,7 @@ async function withHarness<T>(
         Promise.resolve([
           { name: 'DEFAULT', scopes: BASELINE_SCOPES.split(','), authorized: true },
         ]),
+      state: new RuntimeState(),
       createContext: (profile) => Promise.resolve(apiFor(profile)),
     };
     let inits = 0;

@@ -25,6 +25,11 @@ test('runtime reloads credentials while keeping process overrides and the origin
       writeMode: 'plan',
     },
   );
+  const other = await buildServerRuntime(
+    { ...env, TT_ENV_FILE: path },
+    { clock, logger: silentLogger },
+  );
+  assert.notEqual(startup.runtime.state.itemPlans, other.runtime.state.itemPlans);
   assert.equal(startup.settings.writeMode, 'deny');
   assert.equal(startup.runtime.settings.writeMode, 'plan');
   const api = await startup.runtime.createContext('DEFAULT');

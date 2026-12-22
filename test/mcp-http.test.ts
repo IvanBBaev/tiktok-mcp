@@ -17,6 +17,7 @@
  * server may not trust them.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import http, {
@@ -153,6 +154,7 @@ function serverRuntime(settings: Settings, log: Logger): ServerRuntime {
     settings,
     log,
     profiles: () => Promise.resolve([{ name: 'DEFAULT', scopes: ['video.list'] }]),
+    state: new RuntimeState(),
     createContext: (profile: string) =>
       Promise.resolve(apiContext(profile, settings, log)),
   };

@@ -16,6 +16,7 @@
  * Layering: `core ← api ← mcp ← tools`. This file may import from `core`/`api`.
  */
 
+import type { RuntimeState } from '../core/runtime-state.js';
 import { z } from 'zod';
 
 import type { ApiContext } from '../api/context.js';
@@ -33,6 +34,9 @@ import type { ToolResult } from './result.js';
 export type PackageName = ToolPackage;
 
 export interface ToolCtx {
+  /** Runtime shared by all dispatched tool calls. */
+  readonly state?: RuntimeState;
+
   /** Resolved api context for the profile this call runs against. */
   api: ApiContext;
 

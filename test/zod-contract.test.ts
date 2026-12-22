@@ -8,6 +8,7 @@
  * file pins the observable result rather than the implementation.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -330,6 +331,7 @@ function validationOnlyRuntime(): ServerRuntime {
     settings: loadSettings(baselineEnv()),
     log: createLogger({ level: 'error' }),
     profiles: () => Promise.resolve([{ name: 'DEFAULT', scopes: ['video.publish'] }]),
+    state: new RuntimeState(),
     createContext: () =>
       Promise.reject(new Error('validation must fail before any context')),
   };

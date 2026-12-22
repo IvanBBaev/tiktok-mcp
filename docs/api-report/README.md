@@ -1414,6 +1414,25 @@ export declare function redactValue(value: unknown): unknown;
 export declare function redactRecord(record: Record<string, unknown>): Record<string, unknown>;
 ```
 
+## src-core-runtime-state
+
+[`src/core/runtime-state.ts`](../../src/core/runtime-state.ts)
+
+```ts
+export interface ConsentDetails {
+    sources: readonly string[];
+    size?: number;
+    settings: readonly string[];
+}
+export interface BatchPlan {
+    ids: readonly string[];
+    details: readonly ConsentDetails[];
+}
+export declare class RuntimeState {
+    readonly itemPlans: Map<string, BatchPlan>;
+}
+```
+
 ## src-core-settings
 
 [`src/core/settings.ts`](../../src/core/settings.ts)
@@ -1565,6 +1584,7 @@ export declare function complete(source: CompletionSource | undefined, runtime: 
 [`src/mcp/consent.ts`](../../src/mcp/consent.ts)
 
 ```ts
+import type { ConsentDetails } from "../core/runtime-state.js";
 import type { ClientCapabilities, ElicitRequestFormParams } from "@modelcontextprotocol/sdk/types.js";
 import type { ToolError } from "./result.js";
 type ConsentSource = {
@@ -1579,11 +1599,6 @@ type ConsentSource = {
     urls: readonly string[];
     photo_cover_index: number;
 };
-interface ConsentDetails {
-    sources: readonly string[];
-    size?: number;
-    settings: readonly string[];
-}
 export declare function consentDetails(source: ConsentSource, info?: Record<string, unknown>): ConsentDetails;
 export interface ConsentItem {
     action: string;
@@ -1617,6 +1632,7 @@ export {};
 [`src/mcp/define.ts`](../../src/mcp/define.ts)
 
 ```ts
+import type { RuntimeState } from "../core/runtime-state.js";
 import { z } from "zod";
 import type { ApiContext } from "../api/context.js";
 import type { Logger } from "../core/log.js";
@@ -1625,6 +1641,7 @@ import type { ConsentAsk } from "./consent.js";
 import type { ToolResult } from "./result.js";
 export type PackageName = ToolPackage;
 export interface ToolCtx {
+    readonly state?: RuntimeState;
     api: ApiContext;
     log: Logger;
     signal?: AbortSignal;
@@ -2212,6 +2229,7 @@ export declare function parseRunAt(runAt: string, now: number): {
 [`src/mcp/server.ts`](../../src/mcp/server.ts)
 
 ```ts
+import type { RuntimeState } from "../core/runtime-state.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { type CallToolResult, type Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ApiContext } from "../api/context.js";
@@ -2228,6 +2246,7 @@ export interface ProfileInfo {
     authorized?: boolean;
 }
 export interface ServerRuntime {
+    readonly state: RuntimeState;
     settings: Settings;
     log: Logger;
     profiles(): Promise<readonly ProfileInfo[]>;
@@ -2639,7 +2658,6 @@ export declare const PROMPTS: readonly PromptSpec[];
 ```ts
 import type { ToolError } from "../mcp/result.js";
 export declare const BATCH_MAX_ITEMS = 10;
-export declare function resetBatchPlans(): void;
 export interface BatchPreviewItem {
     index: number;
     tool: string;

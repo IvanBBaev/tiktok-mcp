@@ -1,3 +1,4 @@
+import { RuntimeState } from './core/runtime-state.js';
 import { lookup as dnsLookup } from 'node:dns';
 
 import { createApiContext } from './api/context.js';
@@ -87,6 +88,7 @@ export async function buildServerRuntime(
   // let its stale tokens mask login, rotation or revocation in another process.
   const readProfiles = () => readCredentialProfiles({ envFilePath, env: processEnv });
   const runtime: ServerRuntime = {
+    state: new RuntimeState(),
     settings: effective,
     log,
     // Listings hide unavailable credentials. The watcher and queue must see

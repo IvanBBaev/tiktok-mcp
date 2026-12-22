@@ -29,6 +29,7 @@
  *   the drain — it answers nothing, so it must not settle the drain.
  */
 
+import { RuntimeState } from '../../../src/core/runtime-state.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
@@ -145,6 +146,7 @@ const runtime: ServerRuntime = {
   settings,
   log,
   profiles: () => Promise.resolve([{ name: 'DEFAULT', scopes: [] }]),
+  state: new RuntimeState(),
   createContext: (profile: string) =>
     Promise.resolve({
       profile,
