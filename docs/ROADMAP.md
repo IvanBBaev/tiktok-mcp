@@ -781,7 +781,7 @@ Deps ARC-R9b · Status done 2026-12-22 · Est 1 h
   docs/{TESTING,api-report/README}.md and pack-manifest.json.
 
 #### ARC-R9 — Split core/http.ts and cli/doctor.ts along their sections
-Deps ARC-R1 · Status todo · Est 5 h
+Deps ARC-R1 · Status done 2026-12-22 · Est 5 h
 
 - **Scope:** split both files along their existing sections.
   ARC-R9a through ARC-R9i cover the earlier splits. Finish the 900-line
