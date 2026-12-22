@@ -850,7 +850,7 @@ Deps ARC-R10a · Status done 2026-12-22 · Est 1 h
   and docs/api-report/README.md.
 
 #### ARC-R10 — Own mutable runtime state in a RuntimeState object
-Deps ARC-R5 · Status todo · Est 6 h
+Deps ARC-R5 · Status done 2026-12-22 · Est 6 h
 
 - **Scope:** move the mutable runtime state into one `RuntimeState` object.
   ARC-R10a through ARC-R10f cover publishing, completion and HTTP state.
