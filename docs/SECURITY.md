@@ -404,13 +404,18 @@ other than the one previewed.
   shorthands such as `127.1` expanded to `127.0.0.1`), so no spelling of a
   listed name slips past or is refused by accident; an IPv6 zone id
   (`fe80::1%eth0`) is rejected in the allowlist, since no URL can carry one. The
-  same
-  Origin/Host and `state` discipline applies to the one-shot OAuth callback
-  listener. A `Host` whose port is not a decimal 1–65535 cannot be parsed into
-  an authority, so the gate refuses it `403` like any other bad `Host`, not
+  HTTP transport checks the port too. A `Host` whose port is not a decimal
+  1–65535 cannot be parsed into an authority, so the gate refuses it `403` like any other bad `Host`, not
   with a bare SDK `400`. A port with leading zeros is the same port — `:080`
   is re-spelled `:80` before it is compared with the bound port — so a valid
   spelling is not refused by accident.
+- The one-shot OAuth listener requires the exact `127.0.0.1` authority on the
+  bound port and accepts only its own HTTP origin when `Origin` is present.
+  Requests marked cross-site must be top-level document navigations with one
+  matching OAuth `state`, so a browser can return from the provider. Rejected
+  headers or cross-site state checks return 403 without consuming the login.
+  Clients without fetch metadata still use the one-shot state check. A local
+  process can send matching headers and spend the attempt with a bad state.
 - Bearer comparison is constant-time over fixed-length SHA-256 digests of
   provided vs expected token (no `RangeError`, no length oracle); sessions
   use `randomUUID`.

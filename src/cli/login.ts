@@ -16,7 +16,7 @@
  *   another shape — an unregistered `redirect_uri` fails on TikTok's screen,
  *   minutes after the mistake was made (CC-A8).
  * - **Exactly one authorization response is consumed.** The callback server
- *   flips a latch on the first hit to `/callback/`; every later hit gets a
+ *   flips a latch on the first eligible hit to `/callback/`; every later hit gets a
  *   static "already handled" page and is never exchanged — including when the
  *   first exchange failed. A replayed `code` is a spent `code` (CC-A9).
  * - **`state` is compared in constant time**, length-safely, with
@@ -341,7 +341,7 @@ function page(status: number, title: string, text: string): CallbackReply {
 }
 
 /**
- * The four pages the callback server can answer with. All four are static: an
+ * The callback server only serves static pages: an
  * upstream `error` or a mismatched `state` is *described in the terminal*, never
  * echoed into a page, so nothing under TikTok's (or an attacker's) control is
  * ever reflected into the browser.
@@ -362,6 +362,7 @@ const PAGE_FAILED = page(
   'Authorization failed. Return to the terminal for the reason.',
 );
 const PAGE_NOT_FOUND = page(404, 'Not found', 'Nothing is served here.');
+const PAGE_FORBIDDEN = page(403, 'Forbidden', 'This request cannot complete login.');
 const PAGE_BAD_METHOD = page(405, 'Method not allowed', 'Use a GET request.');
 
 /** Constant-time, length-safe comparison of two UTF-8 strings. */
@@ -447,7 +448,7 @@ interface CallbackSink {
 /**
  * The single-accept redirect handler (CC-A9).
  *
- * The latch is flipped *before* the query is parsed, so a callback that fails
+ * After the navigation gate, the latch flips before the exchange. A callback that fails
  * validation still consumes the attempt: an authorization code that reached this
  * process is spent whether or not the exchange succeeded.
  */
@@ -471,6 +472,15 @@ export function createCallbackSink(): CallbackSink {
     }
     if (req.method !== 'GET') return PAGE_BAD_METHOD;
     if (consumed) return PAGE_ALREADY;
+    if (req.crossSiteNavigation === true) {
+      const states = target.searchParams.getAll('state');
+      if (
+        expectedState === undefined ||
+        states.length !== 1 ||
+        !constantTimeEquals(states[0] ?? '', expectedState)
+      )
+        return PAGE_FORBIDDEN;
+    }
     consumed = true;
 
     const result: CallbackResult =
@@ -518,7 +528,33 @@ export function callbackRequest(
 export function nodeListen(): ListenFn {
   return async (handler, opts) => {
     const server = createServer((req, res) => {
-      const reply = handler(callbackRequest(req.method, req.url));
+      // Use the actual socket port even when the caller requested port zero.
+      const port = req.socket.localPort;
+      const authority = port === 80 ? LOOPBACK_HOST : LOOPBACK_HOST + ':' + String(port);
+      const hosts = req.headersDistinct['host'];
+      const origins = req.headersDistinct['origin'];
+      const site = req.headers['sec-fetch-site'];
+      const crossSite = site === 'cross-site';
+      // A real OAuth redirect can be a cross-site document navigation. Its
+      // state is checked in the sink before consuming the login attempt.
+      const allowed =
+        port !== undefined &&
+        hosts?.length === 1 &&
+        (hosts[0] === authority || (port === 80 && hosts[0] === LOOPBACK_HOST + ':80')) &&
+        (origins === undefined ||
+          (origins.length === 1 && origins[0] === 'http://' + authority)) &&
+        (site === undefined ||
+          site === 'none' ||
+          site === 'same-origin' ||
+          (crossSite &&
+            req.headers['sec-fetch-mode'] === 'navigate' &&
+            req.headers['sec-fetch-dest'] === 'document'));
+      const reply = allowed
+        ? handler({
+            ...callbackRequest(req.method, req.url),
+            crossSiteNavigation: crossSite,
+          })
+        : PAGE_FORBIDDEN;
       res.writeHead(reply.status, {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',

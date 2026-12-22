@@ -253,9 +253,12 @@ function fakeListen(port = 45_678): {
  * The tests that need it run inside `withFetch`, where the global `fetch` is a
  * scripted stub that would answer the callback with a token response.
  */
-async function loopbackGet(url: string): Promise<number> {
+async function loopbackGet(
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<number> {
   return await new Promise<number>((resolve, reject) => {
-    const req = httpGet(url, (res) => {
+    const req = httpGet(url, { headers }, (res) => {
       res.resume();
       res.once('end', () => {
         resolve(res.statusCode ?? 0);
@@ -707,6 +710,56 @@ test('cc-a8: the default listener binds an ephemeral loopback port and serves th
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type') ?? '', /text\/html/);
     assert.deepEqual(await sink.received, { ok: true, code: 'abc' });
+  } finally {
+    await server.close();
+  }
+});
+
+test('the callback accepts its own origin on the actual bound port', async () => {
+  const sink = createCallbackSink();
+  sink.arm('expected');
+  const server = await nodeListen()(sink.handler, { host: '127.0.0.1', port: 0 });
+  try {
+    const origin = 'http://127.0.0.1:' + String(server.port);
+    const url = origin + '/callback/?code=accepted&state=expected';
+    assert.equal(await loopbackGet(url, { origin: 'http://127.0.0.1:0' }), 403);
+    assert.equal(
+      await loopbackGet(url, { origin, 'sec-fetch-site': 'same-origin' }),
+      200,
+    );
+    assert.deepEqual(await sink.received, { ok: true, code: 'accepted' });
+  } finally {
+    await server.close();
+  }
+});
+
+test('the callback listener rejects foreign authorities and subrequests without spending the login', async () => {
+  const sink = createCallbackSink();
+  sink.arm('expected');
+  const server = await nodeListen()(sink.handler, { host: '127.0.0.1', port: 0 });
+  try {
+    const port = String(server.port);
+    const origin = 'http://127.0.0.1:' + port;
+    const url = origin + '/callback/?code=accepted&state=expected';
+    const navigation = {
+      'sec-fetch-site': 'cross-site',
+      'sec-fetch-mode': 'navigate',
+      'sec-fetch-dest': 'document',
+    };
+    assert.equal(await loopbackGet(url, { host: 'other.example:' + port }), 403);
+    assert.equal(await loopbackGet(url, { host: '127.0.0.1:0' }), 403);
+    assert.equal(await loopbackGet(url, { origin: 'https://evil.example' }), 403);
+    assert.equal(await loopbackGet(url, { origin: 'null' }), 403);
+    assert.equal(await loopbackGet(url, { origin: origin + '/' }), 403);
+    assert.equal(await loopbackGet(url, { 'sec-fetch-site': 'cross-site' }), 403);
+    assert.equal(
+      await loopbackGet(url, { ...navigation, 'sec-fetch-dest': 'iframe' }),
+      403,
+    );
+    assert.equal(await loopbackGet(origin + '/callback/?state=wrong', navigation), 403);
+    assert.equal(await loopbackGet(url + '&state=other', navigation), 403);
+    assert.equal(await loopbackGet(url, navigation), 200);
+    assert.deepEqual(await sink.received, { ok: true, code: 'accepted' });
   } finally {
     await server.close();
   }

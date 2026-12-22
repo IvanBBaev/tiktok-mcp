@@ -53,6 +53,8 @@ export interface CallbackRequest {
   readonly method: string;
   /** Request target as sent, e.g. `/callback/?code=…&state=…`. */
   readonly url: string;
+  /** A provider navigation must prove its state before taking the one-shot slot. */
+  readonly crossSiteNavigation?: boolean;
 }
 
 /** The page the callback server answers with. Always static HTML (no echo). */

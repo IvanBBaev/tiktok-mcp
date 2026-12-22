@@ -115,6 +115,8 @@ plumbing stay in the commit history where they belong.
   refresh that `getAccessToken` triggers in the server and `run-queue` now
   gets the same resolve-and-pin seam as the API requests it guards, under the
   same `TT_DNS_PIN` switch. See SECURITY.md § DNS resolve-and-pin.
+- The login callback now rejects foreign hosts, origins and cross-site
+  subrequests before they can consume a pending login.
 
 ### Changed
 

@@ -579,6 +579,7 @@ export declare const CLI_NAME = "tiktok-mcp-ai";
 export interface CallbackRequest {
     readonly method: string;
     readonly url: string;
+    readonly crossSiteNavigation?: boolean;
 }
 export interface CallbackReply {
     readonly status: number;
