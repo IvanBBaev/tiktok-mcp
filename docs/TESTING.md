@@ -1198,3 +1198,15 @@ The other seven also produced failing tests before the five-second timeout
 and are counted separately. No mutant passed. The six regression cases
 exercise each missing token or expiry, the exact refresh boundary and the
 error returned when a retry fails after a concurrent credential rotation.
+
+For `src/api/upload.ts`, run `node build/scripts/mutate-operators.js upload`
+after the build. Both upload suites run with local fixtures and stubbed PUTs.
+On 2026-12-22, 67 of 75 mutations (89.3%) completed with test failures.
+Seven hit the five-second timeout in the file identity, cancellation, retry
+and stream read paths. Two of those runs had already reported failed tests.
+
+One mutation passed. In `resyncIndex`, changing `uploadedBytes >= chunk.end`
+to a strict comparison gives the same cursor for valid plans. At equality
+on a non-final chunk, the following chunk starts at `uploadedBytes + 1`,
+so the boundary search returns the same next index. Final-chunk equality
+already takes the ambiguous-outcome branch before either comparison.

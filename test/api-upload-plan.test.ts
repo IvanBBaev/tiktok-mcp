@@ -904,23 +904,26 @@ test(
   },
 );
 
-test('cc-d1 a file over 4 GB is file_too_large at resolve time (injected size)', async () => {
+test('cc-d1 resolution accepts exactly 4 GB and refuses one more byte (injected size)', async () => {
   // The sparse fixture above is skipped on win32; reporting the size from
   // `stat` reaches the same guard on every platform.
   const box = await mediaBox();
   await writeFile(path.join(box.root, 'huge.mp4'), 'x');
   const realStat = fsp.stat;
+  let size = MAX_FILE_BYTES;
   const oversized = mock.method(
     fsp,
     'stat',
     async (...args: Parameters<typeof fsp.stat>) => {
       const stats = await realStat(...args);
-      if (typeof stats.size === 'bigint') stats.size = BigInt(MAX_FILE_BYTES + 1);
+      if (typeof stats.size === 'bigint') stats.size = BigInt(size);
       return stats;
     },
   );
   syncBuiltinESMExports();
   try {
+    assert.equal((await resolveMediaFile('huge.mp4', box.root)).size, MAX_FILE_BYTES);
+    size += 1;
     await assert.rejects(resolveMediaFile('huge.mp4', box.root), (error: unknown) => {
       assert.ok(isTikTokError(error));
       assert.equal(error.kind, 'validation');

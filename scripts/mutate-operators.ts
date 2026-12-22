@@ -9,11 +9,15 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const name = process.argv[2] ?? 'plan-store';
-if (name !== 'plan-store' && name !== 'oauth')
-  throw new Error('Expected plan-store or oauth');
-const modulePath = name === 'oauth' ? 'core/oauth' : 'mcp/plan-store';
+const modules = {
+  'plan-store': ['mcp/plan-store', 'plan-store'],
+  oauth: ['core/oauth', 'oauth'],
+  upload: ['api/upload', 'api-upload-plan', 'api-upload'],
+} as const;
+if (name !== 'plan-store' && name !== 'oauth' && name !== 'upload')
+  throw new Error('Expected plan-store, oauth or upload');
+const [modulePath, ...suites] = modules[name];
 const target = new URL(`../src/${modulePath}.js`, import.meta.url);
-const suite = new URL(`../test/${name}.test.js`, import.meta.url);
 const source = readFileSync(target, 'utf8');
 const tree = ts.createSourceFile(target.pathname, source, ts.ScriptTarget.Latest, true);
 const swaps = new Map([
@@ -51,7 +55,11 @@ if (process.argv[3] !== undefined) {
       return { format: 'module', source: code, shortCircuit: true };
     },
   });
-  await import(suite.href);
+  await Promise.all(
+    suites.map(
+      (suite) => import(new URL(`../test/${suite}.test.js`, import.meta.url).href),
+    ),
+  );
 } else {
   let killed = 0;
   let timedOut = 0;

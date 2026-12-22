@@ -1285,6 +1285,23 @@ test('cc-d6 a 416 ping-pong is failed once the resync budget is spent, not spun 
 // completion signalling (§ 4.8)
 // ---------------------------------------------------------------------------
 
+test('a 201 on the last chunk emits no early completion warning', async () => {
+  await withMedia({ size: 25000 }, async (media) => {
+    const warnings: string[] = [];
+    const ctx = apiCtx();
+    ctx.log = { ...ctx.log, child: () => ctx.log, warn: (msg) => warnings.push(msg) };
+    const stub = putStub(() => bare(201));
+    await withFetch(stub.fetch, () =>
+      uploadFile(ctx, {
+        filePath: media.path,
+        plan: planChunks(media.bytes.length),
+        uploadUrl: UPLOAD_URL,
+      }),
+    );
+    assert.deepEqual(warnings, []);
+  });
+});
+
 test('a 201 before the last chunk ends the upload instead of writing to a closed one', async () => {
   await withMedia({ size: 25_000 }, async (media) => {
     const stub = putStub(() => bare(201));
@@ -1399,7 +1416,12 @@ test('cc-g4 an abort during a chunk PUT is not re-labelled as an upload failure'
       return reason;
     });
 
-    const error = await withFetch(stub.fetch, () =>
+    let transportSignal: AbortSignal | null | undefined;
+    const fetch: FetchStub = async (input, init) => {
+      transportSignal = init?.signal;
+      return stub.fetch(input, init);
+    };
+    const error = await withFetch(fetch, () =>
       rejection(
         uploadFile(apiCtx(), {
           filePath: media.path,
@@ -1411,6 +1433,7 @@ test('cc-g4 an abort during a chunk PUT is not re-labelled as an upload failure'
       ),
     );
 
+    assert.equal(transportSignal?.reason, reason);
     assert.equal(error, reason);
     assert.equal(isTikTokError(error), false, 'an abort is not an outcome to wrap');
     assert.equal(stub.puts.length, 1);
@@ -1763,6 +1786,42 @@ test('cc-g4 a same-size rewrite before a 416 that completes the upload is networ
     );
     assert.equal(stub.puts.length, 3, 'nothing is re-sent after the resync');
     assert.deepEqual(progress, [0]);
+  });
+});
+
+test('a non-routable upload host is refused without attempting a PUT or retrying DNS', async () => {
+  await withMedia({ size: 25000 }, async (media) => {
+    const clock = mockClock();
+    const ctx = apiCtx({ TT_CHUNK_RETRIES: '2' }, clock);
+    const hosts: string[] = [];
+    const lookup = (
+      host: string,
+      _opts: unknown,
+      done: (error: null, addresses: { address: string; family: number }[]) => void,
+    ) => {
+      hosts.push(host);
+      done(null, [{ address: '127.0.0.1', family: 4 }]);
+    };
+    ctx.lookup = lookup as unknown as ApiContext['lookup'];
+    const stub = putStub(() => bare(201));
+    const error = ttError(
+      await withFetch(stub.fetch, () =>
+        rejection(
+          runVirtual(
+            clock,
+            uploadFile(ctx, {
+              filePath: media.path,
+              plan: planChunks(media.bytes.length),
+              uploadUrl: UPLOAD_URL,
+              random: () => 0,
+            }),
+          ),
+        ),
+      ),
+    );
+    assert.equal(ttError(error.cause).code, 'egress_blocked');
+    assert.deepEqual(hosts, ['open-upload.tiktokapis.com']);
+    assert.equal(stub.puts.length, 0);
   });
 });
 
