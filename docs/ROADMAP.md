@@ -980,7 +980,7 @@ Deps LGL-R2b · Status done 2026-12-22 · Est 1 h
   site/privacy.html and pack-manifest.json.
 
 #### LGL-R2d — Match profile data across rotated log files
-Deps LGL-R2c · Status todo · Est 1 h
+Deps LGL-R2c · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** plan exact log-line removals in memory. Associate split
   intent/outcome pairs and count duplicate webhook deliveries separately
