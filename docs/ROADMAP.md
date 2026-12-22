@@ -988,6 +988,13 @@ Deps REL-R3 · Status blocked: owner (client accounts and machines) · Est 2 h
 - **Scope:** smoke-test the server in each live client. This feeds the DX-R3
   matrix.
 
+#### QA-R4a — Synchronize the no-browser test with login output
+Deps — · Status todo · Est 0.5 h
+
+- **Scope:** replace event-loop polling with a callback on URL output and
+  keep the fetch stub scoped to the login test.
+- **Owns:** test/login.test.ts.
+
 #### QA-R4 — Harden CI hygiene and cut its cost
 Deps REL-R2 · Status todo · Est 3 h
 
