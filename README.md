@@ -477,16 +477,16 @@ summarized to their first sentence; the full text an agent sees is in
 | `publish` | `tiktok_get_creator_info` | yes | Fetch the creator's live posting state: nickname, the privacy_level options currently available, whether comments/duets/stitch are disabled account-wide, and the maximum allowed video duration. |
 | `publish` | `tiktok_get_publish_status` | yes | Check — and by default briefly wait on — the status of a publish attempt by publish_id. |
 | `publish` | `tiktok_list_publish_journal` | yes | Read this server's local, append-only journal of publish attempts: timestamp, account, tool, title excerpt, publish_id, and outcome. |
-| `publish` | `tiktok_list_webhook_events` | yes | Read the events TikTok pushed to this server's webhook receiver, newest first: event name (e.g. |
-| `publish` | `tiktok_list_scheduled` | yes | List this server's local publish schedule: publishes queued with run_at, newest run_at last. |
+| `publish` | `tiktok_list_webhook_events` | yes | Experimental: Read the events TikTok pushed to this server's webhook receiver, newest first: event name (e.g. |
+| `publish` | `tiktok_list_scheduled` | yes | Experimental: List this server's local publish schedule: publishes queued with run_at, newest run_at last. |
 | `publish-write` | `tiktok_post_video` | no | Post a video DIRECTLY to the authenticated account's TikTok profile — it goes live without further user action once TikTok finishes processing. |
 | `publish-write` | `tiktok_upload_video_draft` | no | Upload a video to the user's TikTok INBOX as a draft — the user must open the TikTok app notification, edit, and publish it themselves; nothing goes live from this call. |
 | `publish-write` | `tiktok_post_photos` | no | Post a photo carousel DIRECTLY to the user's TikTok profile — it goes live once processing completes. |
 | `publish-write` | `tiktok_upload_photos_draft` | no | Send a photo carousel to the user's TikTok INBOX as a draft — the user finishes and publishes it in the TikTok app; nothing goes live from this call. |
-| `publish-write` | `tiktok_cancel_scheduled` | no | Cancel a pending scheduled publish (from tiktok_list_scheduled) before the runner reaches it. |
-| `publish-write` | `tiktok_publish_batch` | no | Publish up to 10 videos/photo posts in one approval — across several profiles or files. |
+| `publish-write` | `tiktok_cancel_scheduled` | no | Experimental: Cancel a pending scheduled publish (from tiktok_list_scheduled) before the runner reaches it. |
+| `publish-write` | `tiktok_publish_batch` | no | Experimental: Publish up to 10 videos/photo posts in one approval — across several profiles or files. |
 | `analytics` | `tiktok_get_video_analytics` | yes | Compute engagement analytics over the authenticated user's PUBLIC videos. |
-| `embed` | `tiktok_get_embed` | yes | Get TikTok's official embed snippet for a public TikTok video: the embed HTML, title, author and thumbnail, from TikTok oEmbed. |
+| `embed` | `tiktok_get_embed` | yes | Experimental: Get TikTok's official embed snippet for a public TikTok video: the embed HTML, title, author and thumbnail, from TikTok oEmbed. |
 
 <!-- GENERATED:TOOLS:END -->
 

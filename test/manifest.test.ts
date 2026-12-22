@@ -20,6 +20,7 @@ import { PACKAGE_SCOPES, SCOPE_ORDER } from '../src/cli/login.js';
 import { TOOL_PACKAGES } from '../src/core/settings.js';
 import { RESULT_JSON_SCHEMA } from '../src/mcp/result.js';
 import { PACKAGES, allTools, describeAllTools } from '../src/tools/index.js';
+import { publishStatusResource } from '../src/tools/resources.js';
 import { evaluate, matches, percent } from '../scripts/coverage-gate.js';
 import { renderDefault, specCoverage } from '../scripts/gen-env-example.js';
 import { renderManifest } from '../scripts/gen-manifest.js';
@@ -457,4 +458,31 @@ test('a drift report points at the first differing line', () => {
 
 test('a file that is only truncated still reports a difference', () => {
   assert.match(firstDifference('a\nb', 'a'), /end of file/);
+});
+
+test('experimental labels distinguish scheduling and subscriptions from stable calls', () => {
+  const tools = describeAllTools().map((entry) => entry.tool);
+  assert.deepEqual(
+    tools
+      .filter((tool) => tool.description?.startsWith('Experimental:'))
+      .map((tool) => tool.name)
+      .sort(),
+    [
+      'tiktok_cancel_scheduled',
+      'tiktok_get_embed',
+      'tiktok_list_scheduled',
+      'tiktok_list_webhook_events',
+      'tiktok_publish_batch',
+    ],
+  );
+  for (const name of [
+    'tiktok_post_video',
+    'tiktok_post_photos',
+    'tiktok_upload_video_draft',
+    'tiktok_upload_photos_draft',
+  ]) {
+    const tool = tools.find((item) => item.name === name);
+    assert.match(tool?.description ?? '', /run_at is Experimental/);
+  }
+  assert.match(publishStatusResource.description, /subscriptions are Experimental/);
 });

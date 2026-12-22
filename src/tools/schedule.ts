@@ -43,7 +43,7 @@ export const RUN_AT_ARG = z
   .string()
   .optional()
   .describe(
-    'Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 30 ' +
+    'Experimental: Schedule instead of publishing now: an ISO-8601 date-time with Z or an offset, up to 30 ' +
       'days ahead. Only on the apply call (with plan_id). The approved request is queued ' +
       'locally and published by `tiktok-mcp-ai run-queue`, which must run on THIS machine at ' +
       'or after that time (cron/launchd) — TikTok has no scheduling of its own.',
@@ -215,7 +215,7 @@ export interface ListScheduledData {
 }
 
 const LIST_DESCRIPTION =
-  "List this server's local publish schedule: publishes queued with run_at, newest run_at " +
+  "Experimental: List this server's local publish schedule: publishes queued with run_at, newest run_at " +
   'last. Statuses: "pending" (waiting for its time), "running" (a runner is applying it — if ' +
   'it stays there, check tiktok_list_publish_journal), "done" (publish_id set), "failed" ' +
   '(error says why; nothing was retried), "cancelled", "expired" (the runner reached it more ' +
@@ -301,7 +301,7 @@ export interface CancelScheduledData {
 }
 
 const CANCEL_DESCRIPTION =
-  'Cancel a pending scheduled publish (from tiktok_list_scheduled) before the runner reaches ' +
+  'Experimental: Cancel a pending scheduled publish (from tiktok_list_scheduled) before the runner reaches ' +
   'it. Local only: nothing was sent to TikTok, so nothing is undone there. An entry that is ' +
   'already running, done or failed cannot be cancelled — a post that exists stays.';
 

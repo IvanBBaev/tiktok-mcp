@@ -166,7 +166,7 @@ export const publishStatusResource = defineResource({
   name: 'tiktok_publish_status',
   title: 'TikTok publish status',
   description:
-    'The current status of one publish attempt by publish_id — status, fail_reason with ' +
+    'Publish-status subscriptions are Experimental. The current status of one publish attempt by publish_id — status, fail_reason with ' +
     'its fail_recovery, public_post_id once live, uploaded and downloaded byte counters ' +
     'and checked_at — exactly as tiktok_get_publish_status returns it with ' +
     'wait_for_completion: false: one status request, no polling, so a client polls by ' +

@@ -116,6 +116,13 @@ plumbing stay in the commit history where they belong.
   gets the same resolve-and-pin seam as the API requests it guards, under the
   same `TT_DNS_PIN` switch. See SECURITY.md § DNS resolve-and-pin.
 
+### Changed
+
+- Marked scheduling (`run_at`, `run-queue`, list and cancel), batch publishing,
+  webhook reception and event listing, publish-status subscriptions and
+  `tiktok_get_embed` **Experimental**. These features remain available with
+  the same configuration, outside the compatibility policy until promoted.
+
 ## [1.0.0] - 2026-10-23
 
 The first version published to npm, and the first stable one: from here on

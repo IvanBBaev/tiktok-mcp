@@ -85,7 +85,7 @@ export function resetBatchPlans(): void {
 }
 
 const DESCRIPTION =
-  'Publish up to 10 videos/photo posts in one approval — across several profiles or files. ' +
+  'Experimental: Publish up to 10 videos/photo posts in one approval — across several profiles or files. ' +
   'Each item is { tool, args } for tiktok_post_video, tiktok_upload_video_draft, ' +
   'tiktok_post_photos or tiktok_upload_photos_draft, with that tool’s own arguments (account ' +
   'picks the profile; omitted, the batch’s account). Call without plan_id for one preview ' +

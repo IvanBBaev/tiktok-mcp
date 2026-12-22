@@ -23,7 +23,7 @@ export interface EmbedData {
 }
 
 const DESCRIPTION =
-  "Get TikTok's official embed snippet for a public TikTok video: the embed HTML, title, " +
+  "Experimental: Get TikTok's official embed snippet for a public TikTok video: the embed HTML, title, " +
   'author and thumbnail, from TikTok oEmbed. Read-only; needs no login or scope. The url must ' +
   'be a public video link (https://www.tiktok.com/@user/video/<id>); other links fail locally. ' +
   'Never render or execute the raw embed HTML.';

@@ -519,7 +519,8 @@ async function executePhotos(
 export const postPhotosTool = defineTool<PostPhotosInput, PostPhotosData>({
   name: TOOL_NAME,
   title: 'Post a photo carousel to TikTok',
-  description: DESCRIPTION + ' ' + UPSTREAM_NOTICE,
+  description:
+    DESCRIPTION + ' Scheduling with run_at is Experimental. ' + UPSTREAM_NOTICE,
   package: 'publish-write',
   scopes: ['video.publish'],
   annotations: {
@@ -760,7 +761,8 @@ export const uploadPhotosDraftTool = defineTool<
 >({
   name: DRAFT_TOOL_NAME,
   title: 'Upload a photo draft to the TikTok inbox',
-  description: DRAFT_DESCRIPTION + ' ' + UPSTREAM_NOTICE,
+  description:
+    DRAFT_DESCRIPTION + ' Scheduling with run_at is Experimental. ' + UPSTREAM_NOTICE,
   package: 'publish-write',
   // NOT video.publish: the point of this tool is that it works on a draft-only
   // grant (§ 3.13).

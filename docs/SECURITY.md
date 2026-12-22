@@ -628,9 +628,17 @@ return inside it, the **error-code catalog** (`docs/TOOLS.md` § 3.0), the
 **closed `hints` vocabularies** — the hint types and the `user_action` list,
 both enumerable at runtime from `src/mcp/result.ts` — the **`TT_*` environment
 variables** and the **CLI**. Not the module layout, not the shape of an internal
-type. Everything on that surface follows SemVer, and every change to it lands
+type. The stable surface follows SemVer, and every change to it lands
 in [CHANGELOG.md](../CHANGELOG.md) under `Added`, `Changed`, `Deprecated`,
 `Removed`, `Fixed` or `Security` (G-10).
+
+**Experimental** features are excluded from this compatibility and deprecation
+policy until explicitly promoted. They can change or disappear in a minor or
+patch release. This covers scheduling (`run_at`, `run-queue`,
+`tiktok_list_scheduled`, `tiktok_cancel_scheduled`), `tiktok_publish_batch`,
+the webhook receiver and `tiktok_list_webhook_events`, publish-status
+subscriptions and `tiktok_get_embed`. Immediate single-post calls and ordinary
+publish-status reads retain their compatibility guarantees.
 
 The catalog and the vocabularies are on that list for the same reason the tool
 names are: a model *branches* on `error.code` and on `hint.type`. Renaming

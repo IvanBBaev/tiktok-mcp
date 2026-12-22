@@ -47,7 +47,7 @@ const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 200;
 
 const DESCRIPTION =
-  "Read the events TikTok pushed to this server's webhook receiver, newest first: event name " +
+  "Experimental: Read the events TikTok pushed to this server's webhook receiver, newest first: event name " +
   '(e.g. "post.publish.complete", "post.publish.failed", "authorization.removed"), receipt and ' +
   'event time, account, publish_id and the event content. Filter by event, publish_id or ' +
   'account. Local file read; no network, no scopes required. Events arrive only while the ' +
