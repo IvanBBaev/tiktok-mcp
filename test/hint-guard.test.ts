@@ -45,7 +45,6 @@ import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
 import type { JournalAttempt } from '../src/mcp/journal.js';
-import { resetRateBuckets } from '../src/mcp/plan.js';
 import { resetPlanStore } from '../src/mcp/plan-store.js';
 import {
   HINT_TYPES,
@@ -440,7 +439,6 @@ function readCtx(env: Record<string, string> = {}): ToolCtx {
  */
 async function withWriteCtx<T>(fn: (ctx: ToolCtx) => Promise<T>): Promise<T> {
   resetPlanStore();
-  resetRateBuckets();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -473,7 +471,6 @@ async function withWriteCtx<T>(fn: (ctx: ToolCtx) => Promise<T>): Promise<T> {
     return await fn({ state: new RuntimeState(), api, log: NOOP_LOGGER });
   } finally {
     resetPlanStore();
-    resetRateBuckets();
     await sandbox.cleanup();
   }
 }

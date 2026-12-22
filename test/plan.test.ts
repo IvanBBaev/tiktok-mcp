@@ -13,6 +13,7 @@
  * virtual throughout, so "10 seconds later" is exact rather than approximate.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -28,7 +29,6 @@ import {
   planExpiresAt,
   planFailureError,
   publishRateLimits,
-  resetRateBuckets,
   resolvePublishBucket,
   resolveWriteStep,
   takePublishToken,
@@ -155,33 +155,39 @@ test('the bucket defaults are the TT_PUBLISH_RPM default — six inits, one per 
 });
 
 test('a fresh bucket is full and has nothing to wait for', () => {
-  resetRateBuckets();
-  assert.deepEqual(peekPublishBucket('DEFAULT', mockClock()), {
+  const state = new RuntimeState();
+  assert.deepEqual(peekPublishBucket(state, 'DEFAULT', mockClock()), {
     tokens_available: DEFAULT_CAPACITY,
   });
 });
 
 test('peeking never consumes — a preview costs no publish budget', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
-  for (let i = 0; i < 10; i += 1) peekPublishBucket('DEFAULT', clock);
-  assert.equal(peekPublishBucket('DEFAULT', clock).tokens_available, DEFAULT_CAPACITY);
+  for (let i = 0; i < 10; i += 1) peekPublishBucket(state, 'DEFAULT', clock);
+  assert.equal(
+    peekPublishBucket(state, 'DEFAULT', clock).tokens_available,
+    DEFAULT_CAPACITY,
+  );
 });
 
 test('peeking a token gives the take verdict and spends nothing', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
   for (let i = 0; i < 10; i += 1) {
-    assert.equal(peekPublishToken('DEFAULT', clock), undefined);
+    assert.equal(peekPublishToken(state, 'DEFAULT', clock), undefined);
   }
   // The budget is still whole after ten asks: this is what lets the execute
   // pipeline refuse an empty bucket before any network (§ 2.6.3 step 2) and
   // still charge the token only once an init is about to go out (step 7).
-  assert.equal(peekPublishBucket('DEFAULT', clock).tokens_available, DEFAULT_CAPACITY);
+  assert.equal(
+    peekPublishBucket(state, 'DEFAULT', clock).tokens_available,
+    DEFAULT_CAPACITY,
+  );
 
-  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken('DEFAULT', clock);
-  const peeked = peekPublishToken('DEFAULT', clock);
-  const refused = takePublishToken('DEFAULT', clock);
+  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken(state, 'DEFAULT', clock);
+  const peeked = peekPublishToken(state, 'DEFAULT', clock);
+  const refused = takePublishToken(state, 'DEFAULT', clock);
   assert.equal(refused.ok, false);
   if (refused.ok) return;
   // One verdict, not two: a peek that refused on different terms than the take
@@ -191,23 +197,23 @@ test('peeking a token gives the take verdict and spends nothing', () => {
 });
 
 test('the bucket allows six inits, then refuses the seventh', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
   for (let i = DEFAULT_CAPACITY - 1; i >= 0; i -= 1) {
-    const take = takePublishToken('DEFAULT', clock);
+    const take = takePublishToken(state, 'DEFAULT', clock);
     assert.ok(take.ok);
     assert.equal(take.bucket.tokens_available, i);
   }
-  const refused = takePublishToken('DEFAULT', clock);
+  const refused = takePublishToken(state, 'DEFAULT', clock);
   assert.equal(refused.ok, false);
 });
 
 test('the refusal is immediate and says when to come back, absolutely', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
-  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken('DEFAULT', clock);
+  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken(state, 'DEFAULT', clock);
 
-  const refused = takePublishToken('DEFAULT', clock);
+  const refused = takePublishToken(state, 'DEFAULT', clock);
   assert.equal(refused.ok, false);
   if (refused.ok) return;
   assert.equal(refused.refusal.retry_after_s, DEFAULT_REFILL_MS / 1000);
@@ -217,57 +223,57 @@ test('the refusal is immediate and says when to come back, absolutely', () => {
 });
 
 test('one token returns per refill interval, and the remainder is banked', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
-  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken('DEFAULT', clock);
+  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken(state, 'DEFAULT', clock);
 
   // 15 s grants one token and carries 5 s forward.
   clock.setNow(BASELINE_NOW_MS + 15_000);
-  const first = takePublishToken('DEFAULT', clock);
+  const first = takePublishToken(state, 'DEFAULT', clock);
   assert.ok(first.ok);
   assert.equal(first.bucket.tokens_available, 0);
 
   // 5 s later the banked remainder completes the next interval.
   clock.setNow(BASELINE_NOW_MS + 20_000);
-  const second = takePublishToken('DEFAULT', clock);
+  const second = takePublishToken(state, 'DEFAULT', clock);
   assert.ok(second.ok);
 });
 
 test('a drained bucket refills to the brim and no further', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
-  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken('DEFAULT', clock);
+  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken(state, 'DEFAULT', clock);
 
   // An hour is many times the minute the whole budget takes to come back, and
   // the bucket returns full — not with an hour of intervals owed behind it.
   clock.setNow(BASELINE_NOW_MS + 3_600_000);
-  assert.deepEqual(peekPublishBucket('DEFAULT', clock), {
+  assert.deepEqual(peekPublishBucket(state, 'DEFAULT', clock), {
     tokens_available: DEFAULT_CAPACITY,
   });
   for (let i = 0; i < DEFAULT_CAPACITY; i += 1) {
-    assert.equal(takePublishToken('DEFAULT', clock).ok, true);
+    assert.equal(takePublishToken(state, 'DEFAULT', clock).ok, true);
   }
-  assert.equal(takePublishToken('DEFAULT', clock).ok, false);
+  assert.equal(takePublishToken(state, 'DEFAULT', clock).ok, false);
 });
 
 test('a full bucket does not bank idle time into a burst', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
-  peekPublishBucket('DEFAULT', clock);
+  peekPublishBucket(state, 'DEFAULT', clock);
   clock.setNow(BASELINE_NOW_MS + 3_600_000);
   for (let i = 0; i < DEFAULT_CAPACITY; i += 1) {
-    assert.equal(takePublishToken('DEFAULT', clock).ok, true);
+    assert.equal(takePublishToken(state, 'DEFAULT', clock).ok, true);
   }
-  assert.equal(takePublishToken('DEFAULT', clock).ok, false);
+  assert.equal(takePublishToken(state, 'DEFAULT', clock).ok, false);
 });
 
 test('cc-h1: a clock that steps backwards accrues nothing rather than going negative', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
-  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken('DEFAULT', clock);
+  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken(state, 'DEFAULT', clock);
   clock.setNow(BASELINE_NOW_MS - 3_600_000);
 
-  const refused = takePublishToken('DEFAULT', clock);
+  const refused = takePublishToken(state, 'DEFAULT', clock);
   assert.equal(refused.ok, false);
   if (refused.ok) return;
   // The deadline is kept on the bucket's own timeline rather than recomputed
@@ -279,10 +285,10 @@ test('cc-h1: a clock that steps backwards accrues nothing rather than going nega
 });
 
 test('a drained bucket reports the instant its next token lands', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
-  takePublishToken('DEFAULT', clock);
-  const snapshot = peekPublishBucket('DEFAULT', clock);
+  takePublishToken(state, 'DEFAULT', clock);
+  const snapshot = peekPublishBucket(state, 'DEFAULT', clock);
   assert.equal(snapshot.tokens_available, DEFAULT_CAPACITY - 1);
   assert.equal(
     Date.parse(snapshot.next_token_at ?? ''),
@@ -291,11 +297,11 @@ test('a drained bucket reports the instant its next token lands', () => {
 });
 
 test('the bucket is per profile — one account cannot spend another one out', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
-  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken('DEFAULT', clock);
-  assert.equal(takePublishToken('DEFAULT', clock).ok, false);
-  assert.equal(takePublishToken('WORK', clock).ok, true);
+  for (let i = 0; i < DEFAULT_CAPACITY; i += 1) takePublishToken(state, 'DEFAULT', clock);
+  assert.equal(takePublishToken(state, 'DEFAULT', clock).ok, false);
+  assert.equal(takePublishToken(state, 'WORK', clock).ok, true);
 });
 
 // ---------------------------------------------------------------------------
@@ -303,17 +309,19 @@ test('the bucket is per profile — one account cannot spend another one out', (
 // ---------------------------------------------------------------------------
 
 test('TT_PUBLISH_RPM sets the burst size and the refill interval together', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const limits: RateBucketOptions = { limits: { publishRpm: 20 } };
   const clock = mockClock();
 
   // Twenty in the burst where the default allows six, and the twenty-first is
   // refused three seconds out rather than ten.
-  assert.deepEqual(peekPublishBucket('DEFAULT', clock, limits), { tokens_available: 20 });
+  assert.deepEqual(peekPublishBucket(state, 'DEFAULT', clock, limits), {
+    tokens_available: 20,
+  });
   for (let i = 0; i < 20; i += 1) {
-    assert.equal(takePublishToken('DEFAULT', clock, limits).ok, true);
+    assert.equal(takePublishToken(state, 'DEFAULT', clock, limits).ok, true);
   }
-  const refused = takePublishToken('DEFAULT', clock, limits);
+  const refused = takePublishToken(state, 'DEFAULT', clock, limits);
   assert.equal(refused.ok, false);
   if (refused.ok) return;
   assert.equal(refused.refusal.retry_after_s, 3);
@@ -347,11 +355,11 @@ test('a rate that does not divide 60 000 rounds the interval up, never down', ()
 });
 
 test('a non-divisible rate keeps whole-millisecond accounting over many refills', () => {
-  resetRateBuckets();
+  const state = new RuntimeState();
   const limits: RateBucketOptions = { limits: { publishRpm: 7 } };
   const { capacity, refillMs } = resolvePublishBucket(limits);
   const clock = mockClock();
-  for (let i = 0; i < capacity; i += 1) takePublishToken('DEFAULT', clock, limits);
+  for (let i = 0; i < capacity; i += 1) takePublishToken(state, 'DEFAULT', clock, limits);
 
   // Ten intervals, each one still exactly `refillMs` after the last: the bucket
   // advances its own timestamp by whole intervals, so the rounded fraction
@@ -359,13 +367,13 @@ test('a non-divisible rate keeps whole-millisecond accounting over many refills'
   for (let i = 1; i <= 10; i += 1) {
     clock.setNow(BASELINE_NOW_MS + i * refillMs - 1);
     assert.equal(
-      takePublishToken('DEFAULT', clock, limits).ok,
+      takePublishToken(state, 'DEFAULT', clock, limits).ok,
       false,
       `token arrived a millisecond early at interval ${String(i)}`,
     );
     clock.setNow(BASELINE_NOW_MS + i * refillMs);
     assert.equal(
-      takePublishToken('DEFAULT', clock, limits).ok,
+      takePublishToken(state, 'DEFAULT', clock, limits).ok,
       true,
       `token missing at interval ${String(i)}`,
     );
@@ -382,14 +390,20 @@ test('a rate below one is clamped rather than dividing by zero', () => {
 });
 
 test('a bucket filled at one rate cannot outlive it holding more than the next allows', () => {
-  // The bucket map is process-wide while the rate arrives per call, so a peek at
+  // The bucket map persists across calls while the rate arrives per call, so a peek at
   // a smaller rate must not report tokens that rate could never have granted.
-  resetRateBuckets();
+  const state = new RuntimeState();
   const clock = mockClock();
-  assert.equal(peekPublishBucket('DEFAULT', clock).tokens_available, DEFAULT_CAPACITY);
-  assert.deepEqual(peekPublishBucket('DEFAULT', clock, { limits: { publishRpm: 2 } }), {
-    tokens_available: 2,
-  });
+  assert.equal(
+    peekPublishBucket(state, 'DEFAULT', clock).tokens_available,
+    DEFAULT_CAPACITY,
+  );
+  assert.deepEqual(
+    peekPublishBucket(state, 'DEFAULT', clock, { limits: { publishRpm: 2 } }),
+    {
+      tokens_available: 2,
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

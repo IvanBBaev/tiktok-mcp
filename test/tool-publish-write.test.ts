@@ -65,7 +65,6 @@ import {
   planBinding,
   peekPublishBucket,
   publishRateLimits,
-  resetRateBuckets,
   resolvePublishBucket,
   takePublishToken,
 } from '../src/mcp/plan.js';
@@ -401,7 +400,6 @@ async function withCtx<T>(
   refresh: () => Promise<string> = () => Promise.resolve('test-access-token-DEFAULT'),
 ): Promise<T> {
   resetPlanStore();
-  resetRateBuckets();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -451,7 +449,6 @@ async function withCtx<T>(
     );
   } finally {
     resetPlanStore();
-    resetRateBuckets();
     await sandbox.cleanup();
   }
 }
@@ -460,7 +457,7 @@ async function withCtx<T>(
 function drainPublishBucket(ctx: ToolCtx): void {
   const limits = publishRateLimits(ctx.api.settings);
   for (let i = resolvePublishBucket(limits).capacity; i > 0; i -= 1) {
-    takePublishToken(ctx.api.profile, ctx.api.clock, limits);
+    takePublishToken(ctx.state, ctx.api.profile, ctx.api.clock, limits);
   }
 }
 
@@ -1053,7 +1050,12 @@ test('the reported bucket is the one TT_PUBLISH_RPM configured', async () => {
       const full = previewOf(await run(ctx, previewArgs())).meta.rate_bucket;
       assert.equal(full.tokens_available, 20, 'the burst the operator asked for');
 
-      takePublishToken(ctx.api.profile, clock, publishRateLimits(ctx.api.settings));
+      takePublishToken(
+        ctx.state,
+        ctx.api.profile,
+        clock,
+        publishRateLimits(ctx.api.settings),
+      );
       const spent = previewOf(await run(ctx, previewArgs())).meta.rate_bucket;
       assert.equal(spent.tokens_available, 19);
       // 20/min is a token every 3 s, so that is what the model is told to
@@ -1480,7 +1482,7 @@ test('the local rate limit refuses before any network call and never spends the 
       assert.equal(stub.calls.length, 1);
 
       // The refusal cost nothing: with a token back, the same plan still applies.
-      resetRateBuckets();
+      ctx.state.buckets.clear();
       return await run(ctx, previewArgs({ plan_id: preview.plan_id }));
     });
 
@@ -1508,7 +1510,8 @@ test('a refusal that never reaches an init leaves the rate bucket untouched', as
     const stub = fakeApi();
     const limits = publishRateLimits(ctx.api.settings);
     const tokens = (): number =>
-      peekPublishBucket(ctx.api.profile, ctx.api.clock, limits).tokens_available;
+      peekPublishBucket(ctx.state, ctx.api.profile, ctx.api.clock, limits)
+        .tokens_available;
 
     await withFetch(stub, async () => {
       const preview = previewOf(await run(ctx, previewArgs()));
@@ -1568,7 +1571,7 @@ test('cc-g5: a bucket emptied between the step-2 peek and the step-7 take refuse
       // The refusal lands before the plan is consumed, which is the whole
       // reason the bucket is peeked again ahead of it: the same plan_id still
       // applies once the caller has waited the bucket out.
-      resetRateBuckets();
+      ctx.state.buckets.clear();
       return await run(ctx, previewArgs({ plan_id: preview.plan_id }));
     });
 
@@ -1629,7 +1632,8 @@ test('a plan lost inside the duplicate-guard read costs no rate token', async ()
     };
     const limits = publishRateLimits(ctx.api.settings);
     const tokens = (): number =>
-      peekPublishBucket(ctx.api.profile, ctx.api.clock, limits).tokens_available;
+      peekPublishBucket(ctx.state, ctx.api.profile, ctx.api.clock, limits)
+        .tokens_available;
 
     const stub = fakeApi();
     const before = tokens();
@@ -1976,7 +1980,7 @@ test('a rate refusal inside the plan guards releases its in-flight hold', async 
       assert.equal(errorOf(refused).code, 'local_rate_limited');
       assert.equal(countPath(stub, INIT_PATH), 0);
 
-      resetRateBuckets();
+      ctx.state.buckets.clear();
       const again = await run(ctx, previewArgs({ plan_id: preview.plan_id }));
       assert.equal(appliedOf(again).publish_id, 'v_pub_url~test.123');
     });

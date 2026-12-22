@@ -43,7 +43,6 @@ import { consentMessage, type ConsentRequest } from '../src/mcp/consent.js';
 import type { ToolCtx } from '../src/mcp/define.js';
 import {
   publishRateLimits,
-  resetRateBuckets,
   resolvePublishBucket,
   takePublishToken,
 } from '../src/mcp/plan.js';
@@ -253,7 +252,6 @@ async function withCtx<T>(
   fn: (ctx: ToolCtx, dir: string, clock: MockClock) => Promise<T>,
 ): Promise<T> {
   resetPlanStore();
-  resetRateBuckets();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -296,7 +294,6 @@ async function withCtx<T>(
     );
   } finally {
     resetPlanStore();
-    resetRateBuckets();
     await sandbox.cleanup();
   }
 }
@@ -305,7 +302,7 @@ async function withCtx<T>(
 function drainPublishBucket(ctx: ToolCtx): void {
   const limits = publishRateLimits(ctx.api.settings);
   for (let i = resolvePublishBucket(limits).capacity; i > 0; i -= 1) {
-    takePublishToken(ctx.api.profile, ctx.api.clock, limits);
+    takePublishToken(ctx.state, ctx.api.profile, ctx.api.clock, limits);
   }
 }
 

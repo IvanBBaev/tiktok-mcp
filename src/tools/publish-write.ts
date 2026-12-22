@@ -310,6 +310,7 @@ async function previewPost(
     ...(media.check !== undefined && { media_check: media.check }),
     meta: {
       rate_bucket: peekPublishBucket(
+        ctx.state,
         api.profile,
         api.clock,
         publishRateLimits(api.settings),
@@ -547,6 +548,7 @@ async function previewDraft(
       ...(media.check !== undefined && { media_check: media.check }),
       meta: {
         rate_bucket: peekPublishBucket(
+          ctx.state,
           api.profile,
           api.clock,
           publishRateLimits(api.settings),

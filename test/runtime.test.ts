@@ -3,9 +3,38 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import {
+  takePublishToken,
+  peekPublishBucket,
+  publishRateLimits,
+} from '../src/mcp/plan.js';
 import { silentLogger } from '../src/core/log.js';
 import { buildServerRuntime } from '../src/runtime.js';
 import { baselineEnv, fsSandbox, mockClock } from './helpers.js';
+
+test('runtimes using the same profile have separate batch plans and publish budgets', async (t) => {
+  const box = await fsSandbox();
+  t.after(() => box.cleanup());
+  const env = {
+    ...baselineEnv(),
+    TT_ENV_FILE: join(box.dir, '.env'),
+    TT_PUBLISH_RPM: '1',
+  };
+  const clock = mockClock();
+  const startup = await buildServerRuntime(env, { clock, logger: silentLogger });
+  const other = await buildServerRuntime(env, { clock, logger: silentLogger });
+  assert.notEqual(startup.runtime.state.itemPlans, other.runtime.state.itemPlans);
+  const one = publishRateLimits(startup.runtime.settings);
+  assert.ok(takePublishToken(startup.runtime.state, 'DEFAULT', clock, one).ok);
+  assert.equal(
+    peekPublishBucket(startup.runtime.state, 'DEFAULT', clock, one).tokens_available,
+    0,
+  );
+  assert.equal(
+    peekPublishBucket(other.runtime.state, 'DEFAULT', clock, one).tokens_available,
+    1,
+  );
+});
 
 test('runtime reloads credentials while keeping process overrides and the original policy', async (t) => {
   const box = await fsSandbox();
@@ -25,11 +54,6 @@ test('runtime reloads credentials while keeping process overrides and the origin
       writeMode: 'plan',
     },
   );
-  const other = await buildServerRuntime(
-    { ...env, TT_ENV_FILE: path },
-    { clock, logger: silentLogger },
-  );
-  assert.notEqual(startup.runtime.state.itemPlans, other.runtime.state.itemPlans);
   assert.equal(startup.settings.writeMode, 'deny');
   assert.equal(startup.runtime.settings.writeMode, 'plan');
   const api = await startup.runtime.createContext('DEFAULT');

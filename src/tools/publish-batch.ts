@@ -256,6 +256,7 @@ function rateNote(items: readonly BatchPreviewItem[], ctx: ToolCtx): Hint | unde
   const over: string[] = [];
   for (const [profile, count] of perProfile) {
     const { tokens_available: available } = peekPublishBucket(
+      ctx.state,
       profile,
       ctx.api.clock,
       publishRateLimits(ctx.api.settings),

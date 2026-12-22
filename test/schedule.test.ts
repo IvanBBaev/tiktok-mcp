@@ -30,7 +30,6 @@ import { isTikTokError } from '../src/core/errors.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings, type Settings } from '../src/core/settings.js';
 import type { AnyToolSpec, ToolCtx } from '../src/mcp/define.js';
-import { resetRateBuckets } from '../src/mcp/plan.js';
 import { mintPlanId, resetPlanStore, storePlan } from '../src/mcp/plan-store.js';
 import type { ToolResult } from '../src/mcp/result.js';
 import {
@@ -85,7 +84,6 @@ async function withHarness<T>(
   fn: (h: Harness) => Promise<T>,
 ): Promise<T> {
   resetPlanStore();
-  resetRateBuckets();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -156,7 +154,6 @@ async function withHarness<T>(
     );
   } finally {
     resetPlanStore();
-    resetRateBuckets();
     await sandbox.cleanup();
   }
 }

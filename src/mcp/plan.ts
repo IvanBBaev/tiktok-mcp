@@ -11,6 +11,7 @@
  * Layering: `core ← api ← mcp ← tools`.
  */
 
+import type { BucketState, RuntimeState } from '../core/runtime-state.js';
 import type { Clock } from '../core/clock.js';
 import { canonicalJson, sha256Hex } from '../core/json.js';
 import type { Settings, WriteMode } from '../core/settings.js';
@@ -236,16 +237,12 @@ export interface RateLimitRefusal {
 export type RateBucketTake =
   { ok: true; bucket: RateBucketSnapshot } | { ok: false; refusal: RateLimitRefusal };
 
-interface BucketState {
-  tokens: number;
-  /** Epoch ms the current refill interval started from. */
-  updatedAt: number;
-}
-
-/** Per-profile, in-process, bounded by the number of configured profiles. */
-const buckets = new Map<string, BucketState>();
-
-function bucketFor(profile: string, now: number, rate: PublishBucketRate): BucketState {
+function bucketFor(
+  buckets: RuntimeState['buckets'],
+  profile: string,
+  now: number,
+  rate: PublishBucketRate,
+): BucketState {
   const existing = buckets.get(profile);
   if (existing !== undefined) return existing;
   const created: BucketState = { tokens: rate.capacity, updatedAt: now };
@@ -261,7 +258,7 @@ function bucketFor(profile: string, now: number, rate: PublishBucketRate): Bucke
  * A full bucket does not bank progress (`updatedAt` jumps to now), and a clock
  * that stepped backwards accrues nothing rather than going negative.
  *
- * The `Map` outlives any single rate: settings are loaded once per process, so
+ * The `Map` outlives any single rate: settings are loaded once per runtime, so
  * only a test hands the same profile two capacities, but a bucket that was
  * filled under a larger one must not go on reporting tokens the current one
  * cannot hold.
@@ -293,13 +290,14 @@ function snapshot(state: BucketState, rate: PublishBucketRate): RateBucketSnapsh
  * regardless of the bucket and just reports what it sees (TOOLS.md § 2.6.1).
  */
 export function peekPublishBucket(
+  runtime: RuntimeState,
   profile: string,
   clock: Clock,
   options: RateBucketOptions = {},
 ): RateBucketSnapshot {
   const rate = resolvePublishBucket(options);
   const now = clock.now();
-  const state = bucketFor(profile, now, rate);
+  const state = bucketFor(runtime.buckets, profile, now, rate);
   refill(state, now, rate);
   return snapshot(state, rate);
 }
@@ -339,36 +337,33 @@ function refusalFor(
  * whatever time had accrued since it was taken.
  */
 export function peekPublishToken(
+  runtime: RuntimeState,
   profile: string,
   clock: Clock,
   options: RateBucketOptions = {},
 ): RateLimitRefusal | undefined {
   const rate = resolvePublishBucket(options);
   const now = clock.now();
-  const state = bucketFor(profile, now, rate);
+  const state = bucketFor(runtime.buckets, profile, now, rate);
   refill(state, now, rate);
   return refusalFor(state, now, rate);
 }
 
 /** Takes one publish token, or refuses with {@link refusalFor}'s verdict. */
 export function takePublishToken(
+  runtime: RuntimeState,
   profile: string,
   clock: Clock,
   options: RateBucketOptions = {},
 ): RateBucketTake {
   const rate = resolvePublishBucket(options);
   const now = clock.now();
-  const state = bucketFor(profile, now, rate);
+  const state = bucketFor(runtime.buckets, profile, now, rate);
   refill(state, now, rate);
   const refusal = refusalFor(state, now, rate);
   if (refusal !== undefined) return { ok: false, refusal };
   state.tokens -= 1;
   return { ok: true, bucket: snapshot(state, rate) };
-}
-
-/** Test seam — the buckets are process-wide state, like the plan store. */
-export function resetRateBuckets(): void {
-  buckets.clear();
 }
 
 // ---------------------------------------------------------------------------

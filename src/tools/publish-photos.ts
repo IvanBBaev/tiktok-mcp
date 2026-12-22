@@ -358,6 +358,7 @@ async function previewPhotos(
     consent_line: consentLine(args.brand_content_toggle === true),
     meta: {
       rate_bucket: peekPublishBucket(
+        ctx.state,
         api.profile,
         api.clock,
         publishRateLimits(api.settings),
@@ -601,6 +602,7 @@ async function previewPhotosDraft(
       payload: { post_info: postInfo, source: photoSourceBlock(args) },
       meta: {
         rate_bucket: peekPublishBucket(
+          ctx.state,
           api.profile,
           api.clock,
           publishRateLimits(api.settings),

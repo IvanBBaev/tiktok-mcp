@@ -231,14 +231,14 @@ async function sleepBounded(
  * they take the token immediately or refuse.
  */
 export async function awaitPublishToken(
-  api: ApiContext,
+  { api, state }: ToolCtx,
   signal?: AbortSignal,
 ): Promise<RateLimitRefusal | undefined> {
   const { clock } = api;
   const limits = publishRateLimits(api.settings);
   const deadline = clock.now() + api.settings.timeoutMs;
   for (;;) {
-    const take = takePublishToken(api.profile, clock, limits);
+    const take = takePublishToken(state, api.profile, clock, limits);
     if (take.ok) return undefined;
     const remaining = deadline - clock.now();
     if (remaining <= 0) return take.refusal;
@@ -372,7 +372,7 @@ export const getCreatorInfoTool = defineTool<CreatorInfoInput, CreatorInfoData>(
   handler: async (_args, ctx): Promise<ToolResult<CreatorInfoData>> => {
     // § 2.8: a read delays instead of rejecting. Only when the wait itself
     // outlives TT_TIMEOUT_MS does the refusal reach the caller.
-    const refusal = await awaitPublishToken(ctx.api, ctx.signal);
+    const refusal = await awaitPublishToken(ctx, ctx.signal);
     if (refusal !== undefined) {
       return {
         ok: false,

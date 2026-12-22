@@ -42,7 +42,6 @@ import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
 import {
   publishRateLimits,
-  resetRateBuckets,
   resolvePublishBucket,
   takePublishToken,
 } from '../src/mcp/plan.js';
@@ -206,20 +205,15 @@ async function withCtx<T>(
   env: Record<string, string>,
   fn: (ctx: ToolCtx, clock: MockClock) => Promise<T>,
 ): Promise<T> {
-  resetRateBuckets();
-  try {
-    const { ctx, clock } = harness(env);
-    return await fn(ctx, clock);
-  } finally {
-    resetRateBuckets();
-  }
+  const { ctx, clock } = harness(env);
+  return await fn(ctx, clock);
 }
 
 /** Spend the whole publish bucket, so the next taker has to wait for a refill. */
 function drainPublishBucket(ctx: ToolCtx): void {
   const limits = publishRateLimits(ctx.api.settings);
   for (let i = resolvePublishBucket(limits).capacity; i > 0; i -= 1) {
-    takePublishToken(ctx.api.profile, ctx.api.clock, limits);
+    takePublishToken(ctx.state, ctx.api.profile, ctx.api.clock, limits);
   }
 }
 
@@ -355,7 +349,7 @@ test('pollDelayMs compresses the ladder when the base is below the first hop', (
 
 test('awaitPublishToken costs no time while the bucket still holds tokens', async () => {
   await withCtx({}, async (ctx, clock) => {
-    const refused = await awaitPublishToken(ctx.api);
+    const refused = await awaitPublishToken(ctx);
     assert.equal(refused, undefined);
     assert.equal(clock.now(), BASELINE_NOW_MS, 'a free token is taken immediately');
     assert.equal(clock.pending(), 0, 'nothing is left sleeping');
@@ -366,7 +360,7 @@ test('awaitPublishToken waits the refill out on a drained bucket', async () => {
   await withCtx({}, async (ctx, clock) => {
     drainPublishBucket(ctx);
     const startedAt = clock.now();
-    const refused = await drive(clock, awaitPublishToken(ctx.api));
+    const refused = await drive(clock, awaitPublishToken(ctx));
 
     assert.equal(refused, undefined, 'the wait ends in a token, not a refusal');
     const waited = clock.now() - startedAt;
@@ -379,7 +373,7 @@ test('awaitPublishToken waits out the interval TT_PUBLISH_RPM asks for', async (
   await withCtx({ TT_PUBLISH_RPM: '20' }, async (ctx, clock) => {
     drainPublishBucket(ctx);
     const startedAt = clock.now();
-    const refused = await drive(clock, awaitPublishToken(ctx.api));
+    const refused = await drive(clock, awaitPublishToken(ctx));
 
     assert.equal(refused, undefined);
     // 20/min is a token every 3 s: the read side waits that, not the default 10.
@@ -392,7 +386,7 @@ test('awaitPublishToken waits out the interval TT_PUBLISH_RPM asks for', async (
 test('awaitPublishToken refuses once the wait would outlive TT_TIMEOUT_MS', async () => {
   await withCtx({ TT_TIMEOUT_MS: '1' }, async (ctx, clock) => {
     drainPublishBucket(ctx);
-    const refused = await drive(clock, awaitPublishToken(ctx.api));
+    const refused = await drive(clock, awaitPublishToken(ctx));
 
     assert.ok(refused !== undefined, 'a wait past the timeout has to refuse');
     assert.ok(refused.retry_after_s > 0);

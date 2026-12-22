@@ -434,7 +434,7 @@ only when they use the same host.
 
 ### 6.5 Local rate limiting
 
-`src/mcp/plan.ts` maintains a process-local map of publish buckets by profile.
+`src/mcp/plan.ts` uses a per-runtime map of publish buckets by profile.
 `TT_PUBLISH_RPM` sets capacity and refill rate. The default allows six inits
 per minute and replenishes one token every ten seconds. An empty bucket blocks
 the init and returns `local_rate_limited`, `retry_after_s` and an absolute

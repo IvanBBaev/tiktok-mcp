@@ -68,6 +68,7 @@ function rateRefused(ctx: ToolCtx, refusal: RateLimitRefusal): ToolResult<never>
  */
 export function checkWriteBucket(ctx: ToolCtx): ToolResult<never> | undefined {
   const refusal = peekPublishToken(
+    ctx.state,
     ctx.api.profile,
     ctx.api.clock,
     publishRateLimits(ctx.api.settings),
@@ -293,7 +294,7 @@ export async function runPlanGuards(
 
     // No `await` from here to the return below.
     const rates = publishRateLimits(api.settings);
-    const refusal = peekPublishToken(api.profile, api.clock, rates);
+    const refusal = peekPublishToken(ctx.state, api.profile, api.clock, rates);
     if (refusal !== undefined) return refused(rateRefused(ctx, refusal));
 
     if (planId !== undefined) {
@@ -303,7 +304,7 @@ export async function runPlanGuards(
     }
 
     // Cannot refuse — see above — so its verdict is not re-read.
-    takePublishToken(api.profile, api.clock, rates);
+    takePublishToken(ctx.state, api.profile, api.clock, rates);
     return undefined;
   } catch (error) {
     releaseInFlight(ctx, key);

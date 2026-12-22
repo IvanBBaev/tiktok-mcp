@@ -1428,8 +1428,13 @@ export interface BatchPlan {
     ids: readonly string[];
     details: readonly ConsentDetails[];
 }
+export interface BucketState {
+    tokens: number;
+    updatedAt: number;
+}
 export declare class RuntimeState {
     readonly inFlight: Map<string, number>;
+    readonly buckets: Map<string, BucketState>;
     readonly itemPlans: Map<string, BatchPlan>;
 }
 ```
@@ -1968,6 +1973,7 @@ export {};
 [`src/mcp/plan.ts`](../../src/mcp/plan.ts)
 
 ```ts
+import type { RuntimeState } from "../core/runtime-state.js";
 import type { Clock } from "../core/clock.js";
 import type { Settings, WriteMode } from "../core/settings.js";
 import type { Hint, ToolError } from "./result.js";
@@ -2013,10 +2019,9 @@ export type RateBucketTake = {
     ok: false;
     refusal: RateLimitRefusal;
 };
-export declare function peekPublishBucket(profile: string, clock: Clock, options?: RateBucketOptions): RateBucketSnapshot;
-export declare function peekPublishToken(profile: string, clock: Clock, options?: RateBucketOptions): RateLimitRefusal | undefined;
-export declare function takePublishToken(profile: string, clock: Clock, options?: RateBucketOptions): RateBucketTake;
-export declare function resetRateBuckets(): void;
+export declare function peekPublishBucket(runtime: RuntimeState, profile: string, clock: Clock, options?: RateBucketOptions): RateBucketSnapshot;
+export declare function peekPublishToken(runtime: RuntimeState, profile: string, clock: Clock, options?: RateBucketOptions): RateLimitRefusal | undefined;
+export declare function takePublishToken(runtime: RuntimeState, profile: string, clock: Clock, options?: RateBucketOptions): RateBucketTake;
 export declare function planFailureError(reason: ConsumeFailure, ttlS: number, differingFields?: readonly string[]): ToolError;
 export declare function localRateLimitedError(refusal: RateLimitRefusal, options?: RateBucketOptions): ToolError;
 export declare function localRateLimitedHint(refusal: RateLimitRefusal): Hint;
@@ -3096,7 +3101,7 @@ export interface ListJournalData {
     };
 }
 export declare function pollDelayMs(step: number, baseMs: number): number;
-export declare function awaitPublishToken(api: ApiContext, signal?: AbortSignal): Promise<RateLimitRefusal | undefined>;
+export declare function awaitPublishToken({ api, state }: ToolCtx, signal?: AbortSignal): Promise<RateLimitRefusal | undefined>;
 export interface PollOptions {
     waitForCompletion: boolean;
     signal?: AbortSignal;

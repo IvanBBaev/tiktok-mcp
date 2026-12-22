@@ -11,9 +11,17 @@ export interface BatchPlan {
   details: readonly ConsentDetails[];
 }
 
+export interface BucketState {
+  tokens: number;
+  /** Epoch ms the current refill interval started from. */
+  updatedAt: number;
+}
+
 /** Shared across calls and sessions belonging to one server runtime. */
 export class RuntimeState {
   /** Active dispatch count by profile and payload digest, including forced sends. */
   readonly inFlight = new Map<string, number>();
+  /** Shared by creator reads and publishes for each profile. */
+  readonly buckets = new Map<string, BucketState>();
   readonly itemPlans = new Map<string, BatchPlan>();
 }

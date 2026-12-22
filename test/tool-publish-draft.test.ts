@@ -42,7 +42,6 @@ import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
 import {
   publishRateLimits,
-  resetRateBuckets,
   resolvePublishBucket,
   takePublishToken,
 } from '../src/mcp/plan.js';
@@ -255,7 +254,6 @@ async function withCtx<T>(
   fn: (ctx: ToolCtx, box: Sandbox, clock: MockClock) => Promise<T>,
 ): Promise<T> {
   resetPlanStore();
-  resetRateBuckets();
   const sandbox = await fsSandbox();
   try {
     const media = join(sandbox.dir, 'media');
@@ -301,7 +299,6 @@ async function withCtx<T>(
     );
   } finally {
     resetPlanStore();
-    resetRateBuckets();
     await sandbox.cleanup();
   }
 }
@@ -316,7 +313,7 @@ async function writeClip(path: string, size = 4096): Promise<number> {
 function drainPublishBucket(ctx: ToolCtx): void {
   const limits = publishRateLimits(ctx.api.settings);
   for (let i = resolvePublishBucket(limits).capacity; i > 0; i -= 1) {
-    takePublishToken(ctx.api.profile, ctx.api.clock, limits);
+    takePublishToken(ctx.state, ctx.api.profile, ctx.api.clock, limits);
   }
 }
 
@@ -539,7 +536,7 @@ test('§ 2.6.3 step 2: an empty rate bucket refuses the draft apply and spends n
       assert.equal(stub.calls.length, 0);
 
       // The refusal cost nothing: with a token back the same plan still applies.
-      resetRateBuckets();
+      ctx.state.buckets.clear();
       return await run(ctx, {
         source: 'url',
         video_url: VIDEO_URL,
