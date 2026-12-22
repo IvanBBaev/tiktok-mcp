@@ -745,7 +745,7 @@ Deps ARC-R9b · Status done 2026-12-22 · Est 1 h
   scripts/coverage-floors.json, docs/{TESTING,api-report/README}.md and pack-manifest.json.
 
 #### ARC-R9f — Separate env document reads and atomic writes
-Deps ARC-R9e · Status todo · Est 1 h
+Deps ARC-R9e · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** keep the existing config entry point and split env-file
   parsing and profile reads from persistence. Preserve the existing
