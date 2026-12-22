@@ -34,8 +34,8 @@
 
 import { buildServerRuntime, type LookupFn } from '../runtime.js';
 import type { ServerRuntime } from '../mcp/server.js';
-import { chmod, readdir, stat } from 'node:fs/promises';
-import { basename, dirname } from 'node:path';
+import { chmod, lstat, readdir, stat } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { maskOpenId } from '../api/context.js';
@@ -65,6 +65,8 @@ import {
   resolveJournalPath,
   type JournalOptions,
 } from '../mcp/journal.js';
+import { resolveSchedulePath } from '../mcp/schedule.js';
+import { resolveWebhookLogPath } from '../mcp/webhook.js';
 import { allTools, type ToolPackageSpec } from '../tools/index.js';
 import {
   cliIo,
@@ -852,6 +854,46 @@ const journalCheck: Check = {
   },
 };
 
+/** Metadata only, including retained files from disabled features. */
+const localDataCheck: Check = {
+  id: 'local-data',
+  title: 'local data',
+  async run({ envFilePath: envFile }) {
+    const journal = resolveJournalPath({ envFile });
+    const webhook = resolveWebhookLogPath(envFile);
+    const prefix = basename(envFile) + '.pre-schema';
+    const paths = new Set([
+      envFile,
+      ...(await schemaBackups(envFile))
+        .filter((name) => /^\d+$/.test(name.slice(prefix.length)))
+        .map((name) => join(dirname(envFile), name)),
+      resolveSchedulePath({ envFile }),
+      journal,
+      journal + '.1',
+      webhook,
+      webhook + '.1',
+    ]);
+    const findings: Finding[] = [];
+    for (const path of paths) {
+      const name = basename(path);
+      try {
+        const metadata = await lstat(path);
+        findings.push(
+          info(
+            metadata.isFile()
+              ? `${name} — ${unit(metadata.size, 'byte', 'bytes')}`
+              : `${name} — not a regular file, size skipped`,
+          ),
+        );
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code !== 'ENOENT')
+          findings.push(info(`${name} — size unavailable`));
+      }
+    }
+    return findings.length ? findings : [info('no local data files found')];
+  },
+};
+
 const transportCheck: Check = {
   id: 'transport',
   title: 'transport',
@@ -973,6 +1015,7 @@ export const DOCTOR_CHECKS: readonly Check[] = Object.freeze([
   probeCheck,
   mediaRootCheck,
   journalCheck,
+  localDataCheck,
   transportCheck,
   installCheck,
 ]);

@@ -390,6 +390,7 @@ test('the report keeps its order — infrastructure, identity, probe, runtime', 
       'api-probe',
       'media-root',
       'publish-journal',
+      'local-data',
       'transport',
       'install',
     ],
@@ -2394,6 +2395,61 @@ test('a private DNS answer fails the probe before any request', async () => {
     assert.equal(r.code, EXIT_FAILURE);
     assert.equal(spy.seen.length, 0, 'nothing was sent');
     assert.match(row(r.out, 'api probe') ?? '', /non-routable address 127\.0\.0\.1/);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test('local data reports bytes for retained generations and schema backups only', async () => {
+  const f = await fixture();
+  try {
+    const inventory = () =>
+      checkById('local-data').run(doctorContext({ envFilePath: f.envFile }));
+    assert.deepEqual(
+      (await inventory()).map((row) => row.text),
+      ['no local data files found'],
+    );
+    const names = [
+      '.env',
+      '.env.pre-schema0',
+      'schedule.json',
+      'journal.ndjson',
+      'journal.ndjson.1',
+      'webhooks.ndjson',
+      'webhooks.ndjson.1',
+    ];
+    for (const name of [
+      ...names,
+      '.env.pre-schema-other',
+      'journal.ndjson.2',
+      'other.txt',
+    ]) {
+      await writeFile(join(f.dir, name), name === '.env' ? 'x' : '€');
+    }
+    const rows = await inventory();
+    assert.deepEqual(
+      rows.map((row) => row.text),
+      names.map((name) => name + ' — ' + (name === '.env' ? '1 byte' : '3 bytes')),
+    );
+    assert.ok(rows.every((row) => row.severity === 'info'));
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test('doctor offline lists schedule metadata without reading scheduled payloads', async () => {
+  const f = await fixture();
+  try {
+    await writeEnvFile(f, authorizedLines());
+    await writeFile(join(f.dir, 'schedule.json'), 'Qpayload7');
+    await mkdir(join(f.dir, 'webhooks.ndjson'));
+    const r = await run(f);
+    assert.equal(r.code, EXIT_OK);
+    assert.ok(r.out.includes('local data: schedule.json — 9 bytes'));
+    assert.ok(
+      r.out.includes('local data: webhooks.ndjson — not a regular file, size skipped'),
+    );
+    assert.ok(!r.out.includes('Qpayload7'));
   } finally {
     await f.cleanup();
   }

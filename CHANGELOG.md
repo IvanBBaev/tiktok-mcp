@@ -104,6 +104,8 @@ plumbing stay in the commit history where they belong.
   admits exactly `https://www.tiktok.com/oembed`. See TOOLS.md § 3.17.
 - `tiktok_get_embed` returns a Player URL alongside the oEmbed response.
   Use `player_url` for new integrations ahead of the Embed Videos deprecation.
+- Show the names and sizes of local data files in `doctor`, including
+  schema backups and rotated publish and webhook logs.
 
 ### Security
 

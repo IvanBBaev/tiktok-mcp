@@ -33,6 +33,10 @@ journal (`journal.ndjson`) and the env-file lock directory (`<envfile>.lock`)
 always live **beside the resolved env file**, so a custom `TT_ENV_FILE` keeps
 all runtime artifacts together and `--purge-journal` needs no second resolver.
 
+Run `tiktok-mcp-ai doctor --offline` to see the file names and byte counts
+under `local data`. This includes schema backups and rotated logs even when
+their associated features are disabled.
+
 On Windows the location is `%LOCALAPPDATA%`, **never** `%APPDATA%` (Roaming):
 roaming profiles replicate to other machines, and tokens must not roam.
 
