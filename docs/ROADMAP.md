@@ -762,6 +762,15 @@ Deps ARC-R9b · Status done 2026-12-22 · Est 1 h
 - **Owns:** src/mcp/http-policy.ts.
 - **Shared:** src/mcp/http.ts, docs/api-report/README.md and pack-manifest.json.
 
+#### ARC-R9h — Separate the journal record format from file operations
+Deps ARC-R9d · Status todo · Est 1 h
+
+- **Scope:** isolate the persisted record types, serialization and parsing
+  while retaining the public entry point and the journal coverage floors.
+- **Owns:** src/mcp/journal/records.ts.
+- **Shared:** src/mcp/journal.ts, scripts/coverage-floors.json,
+  docs/{TESTING,api-report/README}.md and pack-manifest.json.
+
 #### ARC-R9 — Split core/http.ts and cli/doctor.ts along their sections
 Deps ARC-R1 · Status todo · Est 5 h
 
