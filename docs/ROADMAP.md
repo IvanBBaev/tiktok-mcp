@@ -979,6 +979,17 @@ Deps LGL-R2b · Status done 2026-12-22 · Est 1 h
 - **Shared:** src/cli/index.ts, docs/CONFIGURATION.md, docs/api-report/README.md,
   site/privacy.html and pack-manifest.json.
 
+#### LGL-R2d — Match profile data across rotated log files
+Deps LGL-R2c · Status todo · Est 1 h
+
+- **Scope:** plan exact log-line removals in memory. Associate split
+  intent/outcome pairs and count duplicate webhook deliveries separately
+  from distinct events. Preserve unrelated lines and reject ambiguous input.
+- **Owns:** src/cli/purge-logs.ts and test/cli/purge-logs.test.ts.
+- **Shared:** src/cli/purge.ts, src/mcp/{journal/records,webhook}.ts,
+  test/cli/purge.test.ts, docs/CONFIGURATION.md, docs/api-report/README.md
+  and pack-manifest.json.
+
 #### LGL-R2 — Complete the data-deletion story
 Deps LGL-R1 · Status todo · Est 4 h
 
