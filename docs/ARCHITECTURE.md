@@ -12,8 +12,7 @@ prefix from day one.
 ## 1. Layered structure (enforced by ESLint)
 
 The entry point is `src/index.ts`. [runtime.ts](../src/runtime.ts) assembles
-shared configuration and per-profile API contexts for the server, queue runner
-and diagnostic checks. Each directory below lists its source modules.
+shared configuration and per-profile API contexts for the server, queue runner, login and diagnostic checks. Each directory below lists its source modules.
 
 - `src/cli/` — Dispatch commands, prompt for input and run local operations.
   - [doctor.ts](../src/cli/doctor.ts)
@@ -82,9 +81,12 @@ layers, `api` can depend on `core`, and `mcp` can depend on both. None of
 these three layers imports `tools` or `cli`. The entry point injects the
 manifests into the server.
 
-Tool handlers use the API layer for TikTok requests. The CLI also wires
-network services directly. For example, `src/cli/login.ts` starts the local
-OAuth callback listener and calls the shared HTTP and OAuth helpers.
+Tool handlers use the API layer for TikTok requests. ESLint bars direct
+imports of the HTTP client from tools and CLI commands. Tools also receive
+their context by injection and cannot import the OAuth implementation, CLI
+or runtime builder. Login owns its local callback listener and OAuth flow.
+The optional display-name probe lives in `src/api/user.ts` and uses the new
+grant once, without starting another token refresh.
 `src/mcp/http.ts` accepts inbound MCP connections. Outbound API calls,
 public oEmbed reads and upload requests pass through the egress checks in
 `src/core/http.ts` (§ 6).

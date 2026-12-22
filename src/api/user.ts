@@ -13,6 +13,7 @@
  * (plus the shared api context).
  */
 
+import { ttRequest, type TtRequestOptions } from '../core/http.js';
 import { TikTokError } from '../core/errors.js';
 import { apiRequest, malformedPayload, type ApiContext } from './context.js';
 
@@ -117,4 +118,24 @@ export async function getUserInfo(
     throw malformedPayload('/v2/user/info/', 'user object');
   }
   return payload.user;
+}
+
+/** Probe once with the login grant, without looking up or refreshing credentials. */
+export async function getLoginDisplayName(
+  bearer: string,
+  options: Pick<TtRequestOptions, 'timeoutMs' | 'clock' | 'logger' | 'lookup'>,
+): Promise<string | undefined> {
+  const data = await ttRequest<{ user?: { display_name?: unknown } }>({
+    method: 'GET',
+    url: 'https://open.tiktokapis.com/v2/user/info/?fields=display_name',
+    retryClass: 'read',
+    maxAttempts: 1,
+    bearer,
+    timeoutMs: options.timeoutMs,
+    clock: options.clock,
+    logger: options.logger,
+    ...(options.lookup === undefined ? {} : { lookup: options.lookup }),
+  });
+  const name = data.user?.display_name;
+  return typeof name === 'string' && name !== '' ? name : undefined;
 }

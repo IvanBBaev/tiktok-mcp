@@ -32,7 +32,7 @@
  *   which stays honest while packages are still filling in.
  */
 
-import { buildServerRuntime } from '../runtime.js';
+import { buildServerRuntime, type LookupFn } from '../runtime.js';
 import type { ServerRuntime } from '../mcp/server.js';
 import { chmod, readdir, stat } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
@@ -51,7 +51,6 @@ import {
 } from '../core/config.js';
 import { DEFAULT_STALE_MS, canonicalPath, envLockDir } from '../core/env-lock.js';
 import { isTikTokError } from '../core/errors.js';
-import type { LookupFn } from '../core/http.js';
 import type { Logger } from '../core/log.js';
 import {
   DEFAULT_PROFILE,

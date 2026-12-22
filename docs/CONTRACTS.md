@@ -760,9 +760,9 @@ parameter, which makes that entry the manifest's one template.
 
 [`src/cli/index.ts`](api-report/README.md#src-cli-index)
 
-The CLI is the one layer allowed to import from anywhere, and the one place a
-human — not a model — reads the output. Two rules make it testable and keep it
-honest, and both are contract rather than style:
+CLI commands use the API layer for outbound HTTP requests and share the
+runtime builder for DNS policy. The login command owns the OAuth flow.
+Two rules govern dispatch and output.
 
 1. **`runCli` returns the exit code; it never calls `process.exit`.** Only
    `src/index.ts` touches `process`. A subcommand that exits by itself cannot be

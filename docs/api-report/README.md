@@ -331,6 +331,7 @@ export declare function uploadFile(ctx: ApiContext, opts: UploadFileOptions): Pr
 [`src/api/user.ts`](../../src/api/user.ts)
 
 ```ts
+import { type TtRequestOptions } from "../core/http.js";
 import { type ApiContext } from "./context.js";
 export interface UserInfo {
     open_id?: string;
@@ -365,6 +366,7 @@ export declare const USER_FIELD_SCOPES: Readonly<Record<UserField, string>>;
 export declare function getUserInfo(ctx: ApiContext, fields: string[], opts?: {
     signal?: AbortSignal;
 }): Promise<UserInfo>;
+export declare function getLoginDisplayName(bearer: string, options: Pick<TtRequestOptions, "timeoutMs" | "clock" | "logger" | "lookup">): Promise<string | undefined>;
 ```
 
 ## src-api-video
@@ -483,10 +485,10 @@ export declare function eventPublishId(event: WebhookEvent): string | undefined;
 [`src/cli/doctor.ts`](../../src/cli/doctor.ts)
 
 ```ts
+import { type LookupFn } from "../runtime.js";
 import type { ServerRuntime } from "../mcp/server.js";
 import type { Clock } from "../core/clock.js";
 import { type EnvFileSnapshot, type ProfileCredentials } from "../core/config.js";
-import type { LookupFn } from "../core/http.js";
 import type { Logger } from "../core/log.js";
 import { type Settings } from "../core/settings.js";
 import { type ToolPackageSpec } from "../tools/index.js";
@@ -627,7 +629,7 @@ export declare function runCli(argv: readonly string[], deps?: CliDeps): Promise
 [`src/cli/login.ts`](../../src/cli/login.ts)
 
 ```ts
-import { type LookupFn } from "../core/http.js";
+import { type LookupFn } from "../runtime.js";
 import { type Settings, type ToolPackage } from "../core/settings.js";
 import { type CallbackHandler, type CallbackRequest, type CliDeps, type ListenFn } from "./index.js";
 export declare const PACKAGE_SCOPES: Readonly<Record<ToolPackage, readonly string[]>>;
@@ -1994,6 +1996,7 @@ import { type LookupFn } from "./core/http.js";
 import { type Logger } from "./core/log.js";
 import { type Settings } from "./core/settings.js";
 import type { ServerRuntime } from "./mcp/server.js";
+export type { LookupFn };
 export { isCliInvocation, packageVersion, runCli } from "./cli/index.js";
 interface RuntimeOptions {
     platform?: NodeJS.Platform;
@@ -2011,6 +2014,7 @@ interface Startup {
 interface Ready extends Startup {
     settings: Settings;
     runtime: ServerRuntime;
+    lookup: LookupFn | undefined;
     readProfiles: ServerRuntime["profiles"];
 }
 interface Invalid extends Startup {

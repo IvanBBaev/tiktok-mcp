@@ -32,26 +32,24 @@
  */
 
 import { timingSafeEqual } from 'node:crypto';
-import { lookup as dnsLookup } from 'node:dns';
 import { rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 
-import { systemClock, type Clock } from '../core/clock.js';
+import { getLoginDisplayName } from '../api/user.js';
+import { buildServerRuntime, type LookupFn } from '../runtime.js';
+import type { Clock } from '../core/clock.js';
 import {
   envKeyFor,
   normalizeProfileName,
   persistProfilePatch,
-  readEnvFile,
   readProfile,
-  resolveEnvFilePath,
   type ProfileCredentials,
 } from '../core/config.js';
 import { withEnvLock } from '../core/env-lock.js';
 import { isTikTokError, TikTokError } from '../core/errors.js';
-import { outboundLookup, ttRequest, type LookupFn } from '../core/http.js';
-import { createLogger, type Logger } from '../core/log.js';
+import type { Logger } from '../core/log.js';
 import { boundPortOf } from '../core/net.js';
 import {
   buildAuthUrl,
@@ -64,7 +62,6 @@ import {
 import { registerSecret } from '../core/redact.js';
 import {
   DEFAULT_PROFILE,
-  loadSettings,
   resolveEnabledPackages,
   type Settings,
   type ToolPackage,
@@ -75,7 +72,6 @@ import {
   EXIT_FAILURE,
   EXIT_OK,
   EXIT_USAGE,
-  overlayEnvFile,
   type CallbackHandler,
   type CallbackReply,
   type CallbackRequest,
@@ -103,9 +99,6 @@ const CALLBACK_PATH = '/callback/';
  * the browser identical to the one the exchange sends.
  */
 const MANUAL_FALLBACK_PORT = 8000;
-
-/** Display-name probe (TIKTOK-API.md § 3.1 — `fields` is required). */
-const USER_INFO_URL = 'https://open.tiktokapis.com/v2/user/info/?fields=display_name';
 
 /** The scope every profile needs before any user-facing tool can work. */
 const BASIC_SCOPE = 'user.info.basic';
@@ -810,26 +803,13 @@ async function probeDisplayName(
   const { settings, clock, logger, lookup } = ctx;
   if (!tokens.scopes.includes(BASIC_SCOPE)) return undefined;
   try {
-    const data = await ttRequest<{ user?: { display_name?: unknown } }>({
-      method: 'GET',
-      url: USER_INFO_URL,
-      retryClass: 'read',
-      maxAttempts: 1,
-      bearer: tokens.accessToken,
+    return await getLoginDisplayName(tokens.accessToken, {
       timeoutMs: settings.timeoutMs,
       clock,
       logger,
-      ...(lookup === undefined ? {} : { lookup }),
+      lookup,
     });
-    const name = data.user?.display_name;
-    return typeof name === 'string' && name !== '' ? name : undefined;
   } catch (err) {
-    // What reaches here is always a `TikTokError`, which extends `Error`
-    // (`core/errors.ts:34`): the one value `ttRequest` rethrows verbatim is a
-    // caller's abort reason (`core/http.ts:846`), and this probe passes no
-    // `signal`, so that listener is never attached (`core/http.ts:1127`). The
-    // shared conversion still answers to the `unknown` of a `catch`, and both of
-    // its arms are decided where a seam can actually produce them.
     logger.warn('the display-name probe after login failed; the summary omits the name', {
       reason: errorMessage(err),
     });
@@ -941,13 +921,19 @@ async function resolveContext(
   deps: LoginDeps,
   profileFlag?: string,
 ): Promise<LoginContext> {
-  const processEnv = deps.env ?? process.env;
-  const envFilePath = resolveEnvFilePath(processEnv);
-  const snapshot = await readEnvFile(envFilePath);
-  const env = overlayEnvFile(processEnv, snapshot);
-  const settings = loadSettings(env);
-  const clock = deps.clock ?? systemClock;
-  const logger = deps.logger ?? createLogger({ level: settings.logLevel, clock });
+  const {
+    envFilePath,
+    snapshot,
+    env,
+    settings,
+    clock,
+    log: logger,
+    lookup,
+  } = await buildServerRuntime(deps.env ?? process.env, {
+    clock: deps.clock,
+    logger: deps.logger,
+    lookup: deps.lookup,
+  });
   // The same default `doctor` and the server use: a locked installation logs in
   // the locked account unless told otherwise.
   const profile = normalizeProfileName(
@@ -968,9 +954,6 @@ async function resolveContext(
       existing = { clientKey: app.clientKey, clientSecret: app.clientSecret };
     }
   }
-  // The same switch the server entry and `run-queue` use, so `TT_DNS_PIN=0` and
-  // the environment-proxy exception behave identically here.
-  const lookup = outboundLookup(settings.dnsPin, env, deps.lookup ?? dnsLookup);
   return { envFilePath, env, settings, profile, clock, logger, existing, lookup };
 }
 

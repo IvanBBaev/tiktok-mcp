@@ -16,6 +16,7 @@ import type { ServerRuntime } from './mcp/server.js';
 
 // The process entry imports this module only after checking Node's version.
 // The command router keeps the individual CLI implementations lazy.
+export type { LookupFn };
 export { isCliInvocation, packageVersion, runCli } from './cli/index.js';
 
 interface RuntimeOptions {
@@ -37,6 +38,7 @@ interface Ready extends Startup {
   /** The operator's policy, even when the queue forces preview then apply. */
   settings: Settings;
   runtime: ServerRuntime;
+  lookup: LookupFn | undefined;
   readProfiles: ServerRuntime['profiles'];
 }
 
@@ -103,5 +105,5 @@ export async function buildServerRuntime(
         }),
       ),
   };
-  return { ...startup, settings, log, runtime, readProfiles };
+  return { ...startup, settings, log, runtime, readProfiles, lookup };
 }

@@ -101,8 +101,7 @@ export default tseslint.config(
   },
 
   // Layer boundaries — core <- api <- mcp <- tools — as import-x path zones:
-  // a target directory may not import *from* the listed higher layers. cli/ is
-  // the composition root (like tools/) and is intentionally unrestricted.
+  // CLI commands and tools use the API layer for HTTP requests.
   {
     files: ['src/**/*.ts'],
     plugins: { 'import-x': importX },
@@ -131,6 +130,21 @@ export default tseslint.config(
               target: './src/mcp',
               from: ['./src/tools', './src/cli'],
               message: 'mcp is layer 2 — it must not import from tools/ or cli/.',
+            },
+            {
+              target: './src/tools',
+              from: [
+                './src/cli',
+                './src/core/http.ts',
+                './src/core/oauth.ts',
+                './src/runtime.ts',
+              ],
+              message: 'Tools must use API operations and the injected context.',
+            },
+            {
+              target: './src/cli',
+              from: './src/core/http.ts',
+              message: 'CLI requests belong in the API layer.',
             },
           ],
         },
@@ -183,6 +197,39 @@ export default tseslint.config(
             {
               group: ['**/tools/**', '**/cli/**'],
               message: 'mcp is layer 2 — it must not import from tools/ or cli/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
+    files: ['src/tools/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/core/http.*', '**/core/oauth.*', '**/cli/**', '**/runtime.*'],
+              message: 'Tools must use API operations and the injected context.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/cli/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/core/http.*'],
+              message: 'CLI requests belong in the API layer.',
             },
           ],
         },
