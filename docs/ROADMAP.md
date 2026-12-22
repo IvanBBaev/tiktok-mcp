@@ -772,7 +772,7 @@ Deps ARC-R9d · Status done 2026-12-22 · Est 1 h
   docs/{TESTING,api-report/README}.md and pack-manifest.json.
 
 #### ARC-R9i — Separate upload chunk planning from file transfer
-Deps ARC-R9b · Status todo · Est 1 h
+Deps ARC-R9b · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** isolate the pure chunk planner and its byte limits, preserving
   the existing upload exports and coverage thresholds.
