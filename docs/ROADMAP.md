@@ -712,6 +712,8 @@ Deps ARC-R5 · Status todo · Est 6 h
 Deps — · Status todo · Est 2 h
 
 - **Scope:** check the Host and Origin headers on the OAuth callback listener.
+- **Shared:** src/cli/{login,index}.ts, test/login.test.ts, docs/SECURITY.md,
+  docs/api-report/README.md and CHANGELOG.md.
 
 #### SEC-R4 — Authenticate or document the schedule store
 Deps — · Status todo · Est 3 h
