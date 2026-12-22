@@ -106,6 +106,8 @@ plumbing stay in the commit history where they belong.
   Use `player_url` for new integrations ahead of the Embed Videos deprecation.
 - Show the names and sizes of local data files in `doctor`, including
   schema backups and rotated publish and webhook logs.
+- Preview and remove local tokens, scheduled entries and publish and webhook
+  history by profile or for all profiles with the offline `purge` command.
 
 ### Security
 

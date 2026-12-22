@@ -1,5 +1,3 @@
-import { isUtf8 } from 'node:buffer';
-import { readFile } from 'node:fs/promises';
 import { normalizeProfileName } from '../core/config.js';
 import { asJournalRecord } from '../mcp/journal/records.js';
 import { isWebhookRecord } from '../mcp/webhook.js';
@@ -7,21 +5,6 @@ import { isWebhookRecord } from '../mcp/webhook.js';
 interface Generations {
   rotated: string;
   active: string;
-}
-
-async function generation(path: string): Promise<string> {
-  try {
-    const bytes = await readFile(path);
-    if (!isUtf8(bytes)) throw new Error('Invalid log encoding');
-    return bytes.toString('utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
-    throw error;
-  }
-}
-
-export async function readGenerations(path: string): Promise<Generations> {
-  return { rotated: await generation(path + '.1'), active: await generation(path) };
 }
 
 /** Keep original line endings, unknown fields and unterminated tails intact. */

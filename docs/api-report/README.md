@@ -836,6 +836,24 @@ export declare function promptOf(deps: CliDeps): (question: string) => Promise<s
 export declare function ask(deps: CliDeps, question: string): Promise<string>;
 ```
 
+## src-cli-purge-files
+
+[`src/cli/purge-files.ts`](../../src/cli/purge-files.ts)
+
+```ts
+export interface LocalFile {
+    path: string;
+    label: string;
+    text: string | undefined;
+}
+export interface Change {
+    file: LocalFile;
+    replacement: string;
+}
+export declare function readLocal(path: string, label: string): Promise<LocalFile>;
+export declare function applyChanges(files: readonly LocalFile[], changes: readonly Change[], locks: readonly string[], completed: (message: string) => void): Promise<void>;
+```
+
 ## src-cli-purge-logs
 
 [`src/cli/purge-logs.ts`](../../src/cli/purge-logs.ts)
@@ -845,7 +863,6 @@ interface Generations {
     rotated: string;
     active: string;
 }
-export declare function readGenerations(path: string): Promise<Generations>;
 export declare function planJournal(files: Generations, profile?: string): {
     orphaned: number;
     attempts: number;
@@ -2325,6 +2342,9 @@ export declare function scheduleOptionsFor(settings: Settings, logger: Logger): 
 export declare function resolveSchedulePath(opts?: ScheduleOptions): string;
 export declare function mintScheduleId(clock: Clock): string;
 export declare function readSchedule(opts?: ScheduleOptions): Promise<ScheduledEntry[]>;
+export declare function parseSchedule(text: string, path: string): Record<string, unknown> & {
+    entries: ScheduledEntry[];
+};
 export declare function updateSchedule<T>(clock: Clock, change: (entries: ScheduledEntry[]) => T, opts?: ScheduleOptions): Promise<T>;
 export declare function cancelRevokedPublishes(clock: Clock, profile: string, opts: ScheduleOptions, openId?: string): Promise<number>;
 export declare function parseRunAt(runAt: string, now: number): {

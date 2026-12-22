@@ -45,6 +45,8 @@
     "build/src/cli/login.js",
     "build/src/cli/prompt.d.ts",
     "build/src/cli/prompt.js",
+    "build/src/cli/purge-files.d.ts",
+    "build/src/cli/purge-files.js",
     "build/src/cli/purge-logs.d.ts",
     "build/src/cli/purge-logs.js",
     "build/src/cli/purge.d.ts",

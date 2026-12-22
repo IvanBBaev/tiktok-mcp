@@ -181,6 +181,14 @@ export async function readSchedule(
     if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw unreadable(path, String((cause as Error).message));
   }
+  return parseSchedule(text, path).entries;
+}
+
+/** Validate an offline snapshot and preserve additional document fields. */
+export function parseSchedule(
+  text: string,
+  path: string,
+): Record<string, unknown> & { entries: ScheduledEntry[] } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -194,7 +202,7 @@ export async function readSchedule(
   if (!Array.isArray(entries) || !entries.every(isEntry)) {
     throw unreadable(path, 'an entry is malformed');
   }
-  return entries;
+  return { ...parsed, entries };
 }
 
 // writing ---------------------------------------------------------------

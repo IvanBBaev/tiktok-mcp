@@ -322,7 +322,13 @@
             <li>Run <code>login --revoke</code> for each profile and check the
               result. Adding <code>--purge-journal</code> deletes both generations
               of the shared publish journal for all profiles.</li>
-            <li>Stop the server and other processes using the directory. To
+            <li>Stop the server and other processes using the directory.
+              Preview local records with <code>purge --dry-run --all</code>.
+              Use <code>purge --apply --all</code> to remove local tokens,
+              scheduled entries and both generations of the publish and
+              webhook logs. For one profile, replace <code>--all</code> with
+              <code>--profile NAME</code>. Review any errors before restarting.
+              App credentials, backups and unrelated settings remain. To
               remove all local state, delete the credentials file, queue, both
               generations of each log, leftover temporary files and inactive
               locks. Remove scheduler logs and backups separately. Check any

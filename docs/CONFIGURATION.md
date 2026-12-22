@@ -49,6 +49,23 @@ An incomplete read returns exit code 1. This preview requires `--dry-run`.
 It makes no network requests and changes no files. Review backups, locks,
 scheduler logs and credentials set outside the file separately.
 
+**Offline cleanup is irreversible.** To revoke access at TikTok, use
+`login --revoke` before local cleanup. Stop the MCP server, webhook receiver,
+queue runner and any other writers using this directory. Check `TT_ENV_FILE`
+and review the preview. Then use `tiktok-mcp-ai purge --apply --profile WORK`
+or `tiktok-mcp-ai purge --apply --all`. Only the latter removes records
+without a profile. These commands remove matching local token fields, queue
+entries (including pending posts) and history from both log generations.
+App credentials, unrelated settings, backups and media remain. Published
+posts and TikTok permissions are unchanged.
+
+Each file is replaced or removed separately, starting with the queue and
+ending with the credential file. A failure can leave completed changes in
+place. Review the reported files and preview again before retrying. Do not
+restart writers until cleanup is complete. Resolve running jobs, inaccessible
+files and outstanding locks first. The command refuses linked files and
+does not break locks.
+
 On Windows the location is `%LOCALAPPDATA%`, **never** `%APPDATA%` (Roaming):
 roaming profiles replicate to other machines, and tokens must not roam.
 
