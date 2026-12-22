@@ -470,6 +470,8 @@ Deps PLT-R2, LGL-R1 · Status todo · Est 6 h
     - app naming;
     - a privacy-policy template for the operator's own app.
 - **Owns:** `docs/AUDIT.md`, `docs/SETUP-TIKTOK-APP.md`.
+- **Also owns:** `docs/OPERATOR-POLICY-TEMPLATE.md` (absorbed LGL-R3).
+- **Shared:** `README.md` (guide link), `docs/probes/PROBE-LOG.md` (demo rule).
 - **Acceptance:** both PLT-R3 in `tiktok-platform.md` and LGL-R3 in
   `legal-compliance.md`.
 
