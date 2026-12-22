@@ -825,6 +825,16 @@ Deps LGL-R1 · Status todo · Est 4 h
   - an operator privacy-policy and terms template with the GDPR roles filled in
     (DECISIONS.md, legal Q6)
 
+#### LGL-R4a — Limit new schedule approvals to seven days
+Deps PLT-R3 · Status todo · Est 1 h
+
+- **Scope:** implement the independent fixed scheduling limit from legal
+  decision 3. Preserve existing queue entries and finished-entry retention.
+  Consent UI and apply-mode audit text stay with LGL-R4.
+- **Shared:** src/{mcp,tools}/schedule.ts, test/schedule.test.ts,
+  docs/{TOOLS,CONFIGURATION,CONTRACTS,api-report/README}.md,
+  docs/tool-manifest.json and CHANGELOG.md.
+
 #### LGL-R4 — Tighten consent on the unattended and multi-post write paths
 Deps PLT-R3, DX-R3 · Status todo · Est 5 h
 
