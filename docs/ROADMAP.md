@@ -840,7 +840,7 @@ Deps ARC-R10a · Status done 2026-12-22 · Est 1 h
   docs/api-report/README.md and pack-manifest.json.
 
 #### ARC-R10f — Scope HTTP queues to one server runtime
-Deps ARC-R10a · Status todo · Est 1 h
+Deps ARC-R10a · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** share host slots across API contexts of a runtime and isolate
   independent servers. Keep FIFO, abort handling and the OAuth bypass.
