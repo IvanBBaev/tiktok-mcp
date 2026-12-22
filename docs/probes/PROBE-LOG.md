@@ -21,8 +21,8 @@ capture and where each answer lands — are in [RUNBOOK.md](RUNBOOK.md).
 
 - **Sandbox is `SELF_ONLY`.** The sandbox cannot post publicly, so every probe
   that publishes runs with `privacy_level: SELF_ONLY` against a target-user
-  account. The audit demo video is shot later, on unaudited production with a
-  private account — that is not a probe and does not belong in this file.
+  account. Record the [first review demo](../AUDIT.md#4-the-demo-video) in
+  the sandbox as well. Keep demo evidence separate from probe results.
 - **Redact exactly as a recorded fixture is redacted.** No raw access or refresh
   token, no `upload_url`, no `upload_token`, no `open_id`, no `log_id` that
   identifies a real account. Replace each with a stable placeholder

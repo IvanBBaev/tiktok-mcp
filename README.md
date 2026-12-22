@@ -691,7 +691,7 @@ has the long form, including the Windows paths.
 | Document | Contents |
 | -------- | -------- |
 | [docs/SETUP-TIKTOK-APP.md](docs/SETUP-TIKTOK-APP.md) | Operator walkthrough of the TikTok developer portal: app, products, scopes, the redirect URI, sandbox vs. production, the audit gate, domain verification |
-| [docs/AUDIT.md](docs/AUDIT.md) | TikTok's content-sharing audit: what it lifts, the preconditions, the demo-video shot list, the submission checklist, what changes on a pass, and the journey log |
+| [docs/AUDIT.md](docs/AUDIT.md) | Audit eligibility, consent matrix, sandbox demo and [operator policy template](docs/OPERATOR-POLICY-TEMPLATE.md) |
 | [docs/CLIENTS.md](docs/CLIENTS.md) | Per-client configuration: Claude Code, Claude Desktop, VS Code, Cursor, the MCP Inspector — and where each client keeps the logs |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Doctor-first triage: what each check means, the common failure modes by error code, uninstall and data removal |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layered architecture, bootstrap, transport, tool-spec pattern, manifest & registration, HTTP client and retry matrix, write safety (plan store, journal), pagination, redaction, error taxonomy |

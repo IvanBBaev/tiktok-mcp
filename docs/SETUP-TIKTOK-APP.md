@@ -40,6 +40,21 @@ The env file is `~/.config/tiktok-mcp-ai/.env` on macOS/Linux and
 
 ## 1. Create the app
 
+**Check eligibility first.** “Apps must not be for private or personal use.”
+[App Review, 2026-12-22](https://developers.tiktok.com/docs/en/app-review-guidelines)
+requires a real product. A private account with `SELF_ONLY` still leaves a
+personal uploader outside the “wide audience” criterion in
+[Content Sharing, 2026-12-22](https://developers.tiktok.com/docs/en/content-sharing-guidelines).
+
+Choose a distinctive app name without TikTok or other social network names.
+Use an original icon and colours that cannot be mistaken for TikTok. Put links
+to your terms and privacy notice directly on your working product page.
+[Branding and website rules, 2026-12-22](https://developers.tiktok.com/docs/en/app-review-guidelines)
+
+Adapt the [operator policy and terms](OPERATOR-POLICY-TEMPLATE.md). Before
+recording, check the [consent matrix](AUDIT.md#3-direct-post-consent-matrix)
+and [sandbox demo configuration](AUDIT.md#4-the-demo-video).
+
 1. Sign in to [developers.tiktok.com](https://developers.tiktok.com) with a
    TikTok account and open **Manage apps**.
 2. Create an app and fill in the basic details (name, description, icon, terms
@@ -58,15 +73,9 @@ operates it, what it does with the data it pulls from TikTok, and how a user
 withdraws consent. Whatever you enter has to be a page you publish and control,
 because it is the answer TikTok and your users hold *you* to.
 
-This project publishes its own
-[Privacy Policy](https://ivanbbaev.github.io/tiktok-mcp/privacy.html) and
-[Terms of Service](https://ivanbbaev.github.io/tiktok-mcp/terms.html), and those
-are **not** the URLs to enter. They cover the distribution of this software and
-the data behavior of the code you are about to run — where tokens are stored,
-which hosts they are ever sent to, what leaves your machine. That is the factual
-half of what your own policy has to state, since your app's data flows *are* this
-server's data flows. Read them as source material and as a description of the
-software; then write your policy under your own name.
+Use the project’s [privacy inventory](../site/privacy.html) and
+[software terms](../site/terms.html) as references. Submit only your own
+published URLs covering your actual service, clients and providers.
 
 ## 2. Add the products
 
@@ -113,8 +122,9 @@ Three details that break the login if you get them wrong:
 - **The trailing slash is mandatory.** A registration without it does not match
   the URI `login` sends, and TikTok rejects the authorization request on its own
   screen, before this server ever sees it.
-- **`127.0.0.1`, not `localhost`, and never `::1`.** IPv6 loopback is not in
-  TikTok's allowed host list; `login` binds IPv4 loopback only.
+- **Use `127.0.0.1` for this CLI.** TikTok permits both `localhost` and
+  `127.0.0.1`. The CLI binds IPv4 and sends the numeric host. Register
+  that exact spelling ([Desktop Login, 2026-12-22](https://developers.tiktok.com/docs/en/login-kit-desktop)).
 - **The port is a wildcard.** By default `login` binds an ephemeral port
   (`127.0.0.1:0`), so a busy port is a non-event.
 
@@ -203,7 +213,7 @@ enforces:
    `unaudited_client_can_only_post_to_private_accounts` (HTTP 403).
 2. At most **5 distinct users** may post through the app per 24-hour window. The
    server surfaces this as the `active_user_cap` error.
-3. After a successful audit the restrictions lift, but content already posted as
+3. Approval can lift these restrictions. Creator and posting caps still apply, but content already posted as
    `SELF_ONLY` stays private until the user changes it in the app.
 
 This server honors the gate rather than working around it: it offers exactly the
@@ -245,7 +255,7 @@ times out one hour after the download task starts. Practical consequences: you
 cannot post a third-party URL you do not control; a shared cloud hostname such
 as `bucket.s3.amazonaws.com` normally cannot be verified (use a custom domain
 you own); a CDN URL that redirects to origin fails. An unverified source fails
-with `url_prefix_unverified`.
+with TikTok code `url_ownership_unverified`, mapped to local `url_prefix_unverified`.
 
 Optionally list your verified prefixes in `TT_VERIFIED_URL_PREFIXES`. It is
 advisory only — it lets the plan phase flag an unverifiable URL before the call
