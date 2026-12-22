@@ -709,7 +709,7 @@ Deps ARC-R5 · Status todo · Est 6 h
 - **Scope:** move the mutable runtime state into one `RuntimeState` object.
 
 #### SEC-R3 — Host/Origin gate on the OAuth callback listener
-Deps — · Status todo · Est 2 h
+Deps — · Status done 2026-12-22 · Est 2 h
 
 - **Scope:** check the Host and Origin headers on the OAuth callback listener.
 - **Shared:** src/cli/{login,index}.ts, test/login.test.ts, docs/SECURITY.md,
