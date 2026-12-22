@@ -286,8 +286,9 @@ only lets the plan phase catch unverifiable URLs early: when set, a
 `video_url`/photo URL that matches no listed prefix fails at plan time with an
 explanatory error naming the variable. A URL matches a prefix when both parse
 to the same origin — scheme, host and port, the host compared
-case-insensitively — and the URL's path starts with the prefix's path, taken
-literally. It is not a raw string prefix: `https://cdn.example.com` does not
+case-insensitively — and the path matches exactly or continues after a
+slash. For example, `/media` allows `/media/clip.mp4` and excludes
+`/media-private/clip.mp4`. Origin matching is exact: `https://cdn.example.com` does not
 admit `https://cdn.example.com.attacker.net/…`. When unset, URLs pass through
 and the plan preview carries a warning that TikTok refuses unverified domains. A
 stale local list must never be treated as enforcement.
@@ -417,7 +418,7 @@ defaults — the `TT_ENV_LOCK_*` settings do not apply to it.
 | `TT_MAX_RETRIES` | `3` | Retry cap for the idempotent **read** class (429/5xx/network, honoring `Retry-After`): each read is tried once plus up to this many retries, so the default allows 4 attempts; `0` disables retries (max `10`). Publish inits are never retried (CC-B7) |
 | `TT_CHUNK_RETRIES` | `3` | Per-chunk retry cap for upload PUTs: each chunk is tried once plus up to this many retries with an **identical** `Content-Range` (5xx retryable; 4xx terminal; 403 = expired upload URL, no auto-re-init; 416 ⇒ resync via `uploaded_bytes`); max `10`. Once an attempt at the **final** chunk has timed out or lost its connection, any failure of that chunk is `network_ambiguous`, not a clean failure — the lost attempt may have completed the upload (CC-G4) — CC-B7, CC-D6 |
 | `TT_MAX_CONCURRENT` | `4` | Per-host cap on in-flight HTTP attempts (API reads/writes and upload chunk PUTs; `1`–`64`). A slot is held for one attempt only — never across a retry backoff or a token refresh — and the token endpoint takes none, so a refresh can never wait behind the requests it unblocks. Excess attempts queue FIFO; queue time does not count against `TT_TIMEOUT_MS`, and a cancelled call leaves the queue at once — ARCHITECTURE § 6 item 4 |
-| `TT_DNS_PIN` | `1` | DNS resolve-and-pin for outbound requests (API calls and upload chunk PUTs): the hostname is resolved once, every answer must be a public address, and the connection is pinned to exactly those answers, so a rebinding resolver is never asked twice (SECURITY.md § DNS resolve-and-pin). `0` turns it off and lets `fetch` resolve on its own. Off automatically under Node's environment proxy (`NODE_USE_ENV_PROXY` plus a `*_PROXY` variable), where the proxy resolves the name |
+| `TT_DNS_PIN` | `1` | DNS resolve-and-pin for outbound requests (API calls and upload chunk PUTs): the hostname is resolved once, every answer must be a public address, and the connection is pinned to exactly those answers, so a rebinding resolver is never asked twice (SECURITY.md § DNS resolve-and-pin). `0` turns it off and lets `fetch` resolve on its own. Off automatically under Node's environment proxy (`NODE_USE_ENV_PROXY` plus a `*_PROXY` variable), where the proxy resolves the name. `doctor` warns once when the proxy disables pinning. |
 | `TT_PUBLISH_RPM` | `6` | Local token bucket for publish inits, per profile (continuous refill — one token every 10 s at the default) — see below |
 | `TT_FETCH_ALL_CAP` | `200` | Item cap for `fetch_all` pagination |
 | `TT_RESULT_CHAR_BUDGET` | `25000` | Truncation budget for tool results (always valid JSON — CC-G2) |
@@ -443,7 +444,7 @@ terminal (CC-B8).
 | `TT_TRANSPORT` | `stdio` | `stdio` or `http` (Streamable HTTP) |
 | `TT_HTTP_HOST` | `127.0.0.1` | HTTP bind host |
 | `TT_PORT` | `3000` | HTTP port |
-| `TT_HTTP_TOKEN` | — | Bearer token, **required whenever `TT_TRANSPORT=http`** — loopback included; at least 16 characters of printable ASCII with no spaces (it travels verbatim in an `Authorization` header); compared constant-time via fixed-length digests (secret) |
+| `TT_HTTP_TOKEN` | — | Bearer token, **required whenever `TT_TRANSPORT=http`** — loopback included; at least 32 characters of printable ASCII with no spaces (it travels verbatim in an `Authorization` header); compared constant-time via fixed-length digests (secret) |
 | `TT_HTTP_INSECURE` | `0` | `1` explicitly acknowledges a non-loopback bind without TLS; otherwise the server refuses to bind beyond loopback without TLS termination in front. On a loopback bind it is redundant and accepted silently: the startup and `doctor` warnings fire only past loopback |
 | `TT_HTTP_ALLOWED_HOSTS` | — | Comma-separated bare host names (DNS names, IPv4, IPv6 with or without brackets; no scheme, port, wildcard or IPv6 zone id) the HTTP transport answers to, canonicalized the way the WHATWG URL parser does (lowercased, IPv6 compressed, `127.1` → `127.0.0.1`) — `Host` and `Origin` hostnames are canonicalized the same way before the comparison: a `Host` header, or a browser's `Origin` host, not on the list is rejected. Applies on every bind, so a loopback allowlist must name `127.0.0.1` / `localhost` too. Recommended with `TT_HTTP_INSECURE=1`, where it is what stops DNS rebinding; the server warns at startup, and `doctor` warns, when insecure mode runs without it on a non-loopback bind |
 | `TT_WEBHOOK_PATH` | — | Path of the TikTok webhook receiver on the HTTP transport, e.g. `/tiktok/events` (`/` plus 1–127 of `A-Z a-z 0-9 . _ ~ / -`; not `/mcp`). Requires `TT_TRANSPORT=http`. The path is exempt from the bearer token — each `POST` is verified by its `TikTok-Signature` HMAC under `TT_CLIENT_SECRET` instead — and verified events are appended to `webhooks.ndjson` beside the env file, readable with `tiktok_list_webhook_events`. Register its public HTTPS URL as the app's callback URL in the TikTok developer portal. Unset: no receiver |

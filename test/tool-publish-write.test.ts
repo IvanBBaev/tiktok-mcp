@@ -646,7 +646,20 @@ test('checkMediaUrl compares hosts case-insensitively, as DNS does', () => {
   );
 });
 
-test('checkMediaUrl treats the prefix path as a literal prefix of the pathname', () => {
+test('a verified path admits only the same path or its descendants', () => {
+  const base = 'https://cdn.example.com/media';
+  for (const suffix of ['', '?v=1', '/clip.mp4']) {
+    assert.equal(checkMediaUrl(base + suffix, 'video_url', [base]), undefined);
+  }
+  for (const suffix of ['-private/clip.mp4', '2/clip.mp4', '%2Fclip.mp4']) {
+    assert.equal(
+      checkMediaUrl(base + suffix, 'video_url', [base])?.code,
+      'url_prefix_unverified',
+    );
+  }
+});
+
+test('checkMediaUrl respects trailing slashes and path case', () => {
   const prefixes = [VERIFIED_PREFIX];
   assert.equal(
     checkMediaUrl(`${VERIFIED_PREFIX}clip.mp4`, 'video_url', prefixes),

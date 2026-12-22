@@ -387,7 +387,7 @@ knobs. See [.env.example](.env.example) for a template and
 | `TT_TRANSPORT` | no | `stdio` | `stdio` (default) or `http` (Streamable HTTP for remote/agent clients). |
 | `TT_HTTP_HOST` | no | `127.0.0.1` | Bind host for the http transport (loopback by default). |
 | `TT_PORT` | no | `3000` | TCP port for the http transport. |
-| `TT_HTTP_TOKEN` | no | — | Bearer token, **required whenever `TT_TRANSPORT=http`** (loopback included); compared constant-time. The server refuses to start over http without it. |
+| `TT_HTTP_TOKEN` | no | — | Bearer token, **required whenever `TT_TRANSPORT=http`** (loopback included). Use at least 32 random printable ASCII characters without spaces. Comparison is constant-time. The server refuses to start over http without it. |
 | `TT_HTTP_INSECURE` | no | `0` | `1` acknowledges a non-loopback bind without TLS termination in front. |
 | `TT_TIMEOUT_MS` | no | `30000` | Per-request timeout (ms). |
 | `TT_MAX_RETRIES` | no | `3` | Retry cap for the idempotent **read** class (429/5xx/network, honoring `Retry-After`): each read is tried once plus up to this many retries (default: up to 4 attempts). Publish inits are never retried. |

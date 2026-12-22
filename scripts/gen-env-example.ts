@@ -239,7 +239,7 @@ export const SECTIONS: readonly Section[] = [
       {
         name: 'TT_HTTP_TOKEN',
         comment: [
-          'Bearer token — REQUIRED whenever TT_TRANSPORT=http (loopback included); secret.',
+          'Secret bearer token required for HTTP, including loopback. Use 32+ random printable ASCII characters without spaces.',
         ],
         render: 'optional',
       },

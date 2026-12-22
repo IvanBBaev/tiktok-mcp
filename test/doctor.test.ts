@@ -1503,6 +1503,38 @@ test('a journal that cannot be read warns rather than failing the run', async ()
   }
 });
 
+test('doctor warns once when the environment proxy disables DNS pinning', async () => {
+  const f = await fixture();
+  try {
+    await writeEnvFile(f, authorizedLines());
+    const proxy = {
+      NODE_USE_ENV_PROXY: '1',
+      HTTPS_PROXY: 'http://proxy.example',
+      http_proxy: 'http://proxy.example',
+    };
+    for (const transport of ['stdio', 'http']) {
+      const r = await run(
+        f,
+        ['--offline'],
+        {},
+        { ...proxy, TT_TRANSPORT: transport, TT_HTTP_TOKEN: 'x'.repeat(32) },
+      );
+      assert.equal(r.code, EXIT_OK);
+      assert.equal(r.out.match(/environment proxy disables DNS pinning/g)?.length, 1);
+      assert.doesNotMatch(r.out, /proxy\.example/);
+    }
+    for (const env of [
+      { ...proxy, TT_DNS_PIN: '0' },
+      { ...proxy, NODE_USE_ENV_PROXY: '0' },
+    ]) {
+      const r = await run(f, ['--offline'], {}, env);
+      assert.doesNotMatch(r.out, /environment proxy disables DNS pinning/);
+    }
+  } finally {
+    await f.cleanup();
+  }
+});
+
 test('cc-g6: the http transport reports its bind and its bearer', async () => {
   const f = await fixture();
   try {

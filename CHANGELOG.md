@@ -119,6 +119,10 @@ plumbing stay in the commit history where they belong.
   subrequests before they can consume a pending login.
 - The HTTP client now bounds response bodies before parsing. The limit is
   4 MiB for general requests and 64 KiB for oEmbed.
+- HTTP mode now requires at least 32 printable non-space ASCII characters in
+  `TT_HTTP_TOKEN`. Rotate shorter tokens in both server and client before
+  upgrading. The server bounds request receipt times, verified media paths
+  match on segment boundaries, and doctor warns when a proxy disables DNS pinning.
 
 ### Changed
 

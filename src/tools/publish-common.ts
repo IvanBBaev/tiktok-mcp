@@ -774,8 +774,8 @@ export function accountBlock(
  * Whether `target` sits under a verified prefix. Compared parsed, not as raw
  * strings: the origin has to match exactly, so `https://cdn.example.com` does
  * not admit `https://cdn.example.com.attacker.net/…`, and a host spelled in
- * another case still matches the one the operator configured. The path stays a
- * literal prefix, which is how TikTok itself reads the verified prefix.
+ * another case still matches the one the operator configured. The path must match
+ * exactly or continue at a segment boundary.
  */
 function underPrefix(target: URL, prefix: string): boolean {
   let allowed: URL;
@@ -784,7 +784,12 @@ function underPrefix(target: URL, prefix: string): boolean {
   } catch {
     return false;
   }
-  return target.origin === allowed.origin && target.pathname.startsWith(allowed.pathname);
+  if (target.origin !== allowed.origin) return false;
+  const path = allowed.pathname;
+  return (
+    target.pathname === path ||
+    target.pathname.startsWith(path.endsWith('/') ? path : path + '/')
+  );
 }
 
 /**

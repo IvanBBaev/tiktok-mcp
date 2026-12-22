@@ -423,7 +423,10 @@ other than the one previewed.
 - HTTP mode binds loopback by default and validates `Origin`/`Host` **even
   on loopback** (DNS-rebinding / hostile-page defense). `TT_HTTP_TOKEN` is
   **required whenever `TT_TRANSPORT=http` — including a loopback bind** (SYN-31);
-  the server refuses to start without it. A non-loopback bind additionally
+  use a random token with at least 32 printable ASCII characters and no
+  spaces. The listener limits header receipt to 10 seconds and receipt of
+  the whole request to 60 seconds. These limits do not time out SSE response
+  streams. A non-loopback bind additionally
   requires TLS termination or an explicit `TT_HTTP_INSECURE=1` acknowledgement
   (CC-G6). The optional `TT_HTTP_ALLOWED_HOSTS` allowlist (bare host names)
   additionally pins `Host`, and a browser's `Origin` hostname, to the names

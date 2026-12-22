@@ -157,7 +157,7 @@ const SECRET_VARS: ReadonlySet<string> = new Set(['TT_HTTP_TOKEN']);
  * HTTP transport's authentication (CC-G6), and `TT_HTTP_TOKEN=x` reads as
  * configured while being no protection at all.
  */
-const HTTP_TOKEN_MIN_LENGTH = 16;
+export const HTTP_TOKEN_MIN_LENGTH = 32;
 
 // ---------------------------------------------------------------------------
 // the settings shape

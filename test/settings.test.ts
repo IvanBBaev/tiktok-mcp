@@ -36,8 +36,8 @@ function loadError(vars: Record<string, string>): TikTokError {
   assert.fail(`expected loadSettings to reject ${JSON.stringify(vars)}`);
 }
 
-/** A token of the shape the HTTP transport demands: printable, no spaces, 16+. */
-const HTTP_TOKEN = 'PkYq2m8Zt4Lw9Rb6Nc3Vd1Xs';
+/** A token of the shape the HTTP transport demands: printable, no spaces, 32+. */
+const HTTP_TOKEN = 'x'.repeat(32);
 
 // ---------------------------------------------------------------------------
 // defaults
@@ -428,18 +428,19 @@ test('cc-g6 TT_HTTP_TOKEN is required whenever the transport is http, loopback i
 
 test('cc-g6 a token that cannot be sent, or is trivially guessable, is refused', () => {
   assert.match(
-    loadError({ TT_TRANSPORT: 'http', TT_HTTP_TOKEN: 'short' }).message,
-    /at least 16 characters/,
+    loadError({ TT_TRANSPORT: 'http', TT_HTTP_TOKEN: 'x'.repeat(20) }).message,
+    /at least 32 characters/,
   );
   assert.match(
-    loadError({ TT_TRANSPORT: 'http', TT_HTTP_TOKEN: 'sixteen chars ok!' }).message,
+    loadError({ TT_TRANSPORT: 'http', TT_HTTP_TOKEN: 'includes a space'.padEnd(32, 'x') })
+      .message,
     /printable ASCII with no spaces/,
   );
   // A value that trims to nothing is *absent* (CC-F2), so the aggregate names the
   // missing token rather than its shape: one variable, one problem.
   const blank = loadError({ TT_TRANSPORT: 'http', TT_HTTP_TOKEN: '   ' });
   assert.match(blank.message, /required whenever TT_TRANSPORT=http/);
-  assert.doesNotMatch(blank.message, /at least 16 characters/);
+  assert.doesNotMatch(blank.message, /at least 32 characters/);
 });
 
 test('cc-g6 the token is not demanded for the stdio transport', () => {

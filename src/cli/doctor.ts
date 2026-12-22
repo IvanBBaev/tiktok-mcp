@@ -165,6 +165,7 @@ export interface DoctorContext {
   /** `undefined` when `loadSettings` rejected the environment (CC-F6). */
   readonly settings?: Settings;
   readonly settingsError?: unknown;
+  readonly proxyDisablesPin?: boolean;
   /** The profile every per-profile check reports on. */
   readonly profile: string;
   /** {@link profile}'s record, or the reason it could not be read. */
@@ -857,7 +858,17 @@ const transportCheck: Check = {
   run: async (ctx) => {
     const settings = ctx.settings;
     if (settings === undefined) return [];
-    if (settings.transport !== 'http') return await Promise.resolve([ok('stdio')]);
+    const proxyWarnings =
+      ctx.proxyDisablesPin === true
+        ? [
+            warn(
+              'The environment proxy disables DNS pinning for outbound requests.',
+              'Verify that the proxy restricts the addresses it resolves, or disable the environment proxy.',
+            ),
+          ]
+        : [];
+    if (settings.transport !== 'http')
+      return await Promise.resolve([ok('stdio'), ...proxyWarnings]);
 
     // Getting this far means the schema check passed, and `core/settings`
     // refuses an http transport with no `TT_HTTP_TOKEN`, or a bind past
@@ -877,6 +888,7 @@ const transportCheck: Check = {
         `http on ${settings.httpHost}:${String(settings.port)}/mcp, ` +
           'TT_HTTP_TOKEN required on every request',
       ),
+      ...proxyWarnings,
     ];
     // On loopback the flag is redundant (nothing needs acknowledging there), and
     // the bind is neither reachable off-box nor exposed to rebinding past the
@@ -1268,7 +1280,10 @@ async function createContext(
     ...(settings === undefined ? {} : { settings }),
     ...('settingsError' in startup
       ? { settingsError: startup.settingsError }
-      : { createContext: (name: string) => startup.runtime.createContext(name) }),
+      : {
+          proxyDisablesPin: startup.settings.dnsPin && startup.lookup === undefined,
+          createContext: (name: string) => startup.runtime.createContext(name),
+        }),
     profile,
     ...(credentials === undefined ? {} : { credentials }),
     ...(credentialsError === undefined ? {} : { credentialsError }),

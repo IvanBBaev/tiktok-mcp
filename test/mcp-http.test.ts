@@ -359,6 +359,25 @@ test('cc-g6: the transport refuses to bind at all without a bearer', async () =>
   );
 });
 
+test('the HTTP listener bounds header and request receipt', async () => {
+  await withCapturedServer(async (server) => {
+    const bound = await bind();
+    try {
+      assert.equal(server().headersTimeout, 10_000);
+      assert.equal(server().requestTimeout, 60_000);
+    } finally {
+      await bound.close();
+    }
+  });
+});
+
+test('the transport refuses a short token even for manually assembled settings', async () => {
+  await assert.rejects(
+    () => bind({ settings: { ...httpSettings(), httpToken: 'x'.repeat(31) } }),
+    (err: unknown) => isTikTokError(err) && err.code === 'http_token_required',
+  );
+});
+
 test('cc-g6: a port that is already taken fails the start, not a later request', async () => {
   const first = await bind();
   try {

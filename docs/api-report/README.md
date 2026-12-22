@@ -515,6 +515,7 @@ export interface DoctorContext {
     readonly env: NodeJS.ProcessEnv;
     readonly settings?: Settings;
     readonly settingsError?: unknown;
+    readonly proxyDisablesPin?: boolean;
     readonly profile: string;
     readonly credentials?: ProfileCredentials;
     readonly credentialsError?: unknown;
@@ -1113,6 +1114,7 @@ export declare const PACKAGE_SELECTORS: readonly [
 export type PackageSelector = (typeof PACKAGE_SELECTORS)[number];
 export declare function resolveEnabledPackages(settings: Settings): readonly ToolPackage[];
 export declare const DEFAULT_PROFILE = "DEFAULT";
+export declare const HTTP_TOKEN_MIN_LENGTH = 32;
 export interface Settings {
     envFile?: string;
     configSchema: number;

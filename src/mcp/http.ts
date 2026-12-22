@@ -62,7 +62,11 @@ import { TikTokError } from '../core/errors.js';
 import type { Logger } from '../core/log.js';
 import { boundPortOf } from '../core/net.js';
 import { registerSecret } from '../core/redact.js';
-import { canonicalHostName, type Settings } from '../core/settings.js';
+import {
+  canonicalHostName,
+  HTTP_TOKEN_MIN_LENGTH,
+  type Settings,
+} from '../core/settings.js';
 import { SIGNATURE_HEADER } from '../api/webhook.js';
 import type { McpServerHandle } from './server.js';
 import type { WebhookRoute } from './webhook.js';
@@ -544,14 +548,18 @@ export async function startHttpTransport(
   const { settings, log } = opts;
   const clock = opts.clock ?? systemClock;
   const token = settings.httpToken;
-  if (token === undefined) {
+  if (
+    token === undefined ||
+    token.length < HTTP_TOKEN_MIN_LENGTH ||
+    !/^[!-~]+$/.test(token)
+  ) {
     throw new TikTokError({
       kind: 'config',
       code: 'http_token_required',
       message:
         'TT_HTTP_TOKEN is required whenever TT_TRANSPORT=http, including a loopback bind',
       remediation:
-        'Set TT_HTTP_TOKEN to at least 16 printable ASCII characters, or use the default stdio transport.',
+        'Set TT_HTTP_TOKEN to at least 32 printable ASCII characters without spaces, or use the default stdio transport.',
     });
   }
   // Defense in depth: no line here logs the token on purpose, and now no line
@@ -944,10 +952,14 @@ export async function startHttpTransport(
     }
   }
 
-  const server = createNodeServer((req, res) => {
-    if (req.method !== 'GET') track(res);
-    void dispatch(req, res);
-  });
+  // Bound inbound headers and body receipt without timing out SSE responses.
+  const server = createNodeServer(
+    { headersTimeout: 10_000, requestTimeout: 60_000, connectionsCheckingInterval: 1000 },
+    (req, res) => {
+      if (req.method !== 'GET') track(res);
+      void dispatch(req, res);
+    },
+  );
 
   await listen(server, bindHost, settings.port);
   const boundPort = boundPortOf(server.address(), settings.port);
