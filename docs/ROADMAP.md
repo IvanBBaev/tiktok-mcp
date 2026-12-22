@@ -771,6 +771,15 @@ Deps ARC-R9d · Status done 2026-12-22 · Est 1 h
 - **Shared:** src/mcp/journal.ts, scripts/coverage-floors.json,
   docs/{TESTING,api-report/README}.md and pack-manifest.json.
 
+#### ARC-R9i — Separate upload chunk planning from file transfer
+Deps ARC-R9b · Status todo · Est 1 h
+
+- **Scope:** isolate the pure chunk planner and its byte limits, preserving
+  the existing upload exports and coverage thresholds.
+- **Owns:** src/api/upload/chunks.ts.
+- **Shared:** src/api/upload.ts, scripts/coverage-floors.json,
+  docs/{TESTING,api-report/README}.md and pack-manifest.json.
+
 #### ARC-R9 — Split core/http.ts and cli/doctor.ts along their sections
 Deps ARC-R1 · Status todo · Est 5 h
 
