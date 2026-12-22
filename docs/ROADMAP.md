@@ -811,7 +811,7 @@ Deps ARC-R10a · Status done 2026-12-22 · Est 1 h
   docs/TOOLS.md and docs/api-report/README.md.
 
 #### ARC-R10c — Isolate publish rate buckets
-Deps ARC-R10b · Status todo · Est 1 h
+Deps ARC-R10b · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** share one budget across reads and writes for each profile
   within a runtime and remove the global bucket reset.
