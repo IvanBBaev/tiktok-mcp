@@ -1127,7 +1127,7 @@ Deps — · Status done 2026-12-22 · Est 1 h
 - **Shared:** test/plan-store.test.ts, docs/TESTING.md, docs/api-report/README.md.
 
 #### QA-R6b — Measure OAuth comparison and logical operators
-Deps QA-R6a · Status todo · Est 1 h
+Deps QA-R6a · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** extend the manual operator probe to core/oauth.ts and account
   for surviving mutations against the focused OAuth tests.
