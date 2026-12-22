@@ -1155,6 +1155,13 @@ Deps QA-R6d · Status done 2026-12-22 · Est 1 h
   extracted from core/http.ts and account for survivors.
 - **Shared:** scripts/mutate-operators.ts, test/http.test.ts, docs/TESTING.md.
 
+#### QA-R6f — Measure HTTP transport and destination checks
+Deps QA-R6e · Status todo · Est 1 h
+
+- **Scope:** run the operator probe on HTTP transport and egress using
+  stubbed requests and account for surviving mutations.
+- **Shared:** scripts/mutate-operators.ts, test/http.test.ts, docs/TESTING.md.
+
 #### REL-R6 — Add a version-set script and tidy the tarball surface
 Deps REL-R1 · Status todo · Est 2 h
 
