@@ -38,6 +38,12 @@
       "functions": 100
     },
     {
+      "path": "src/api/upload/**",
+      "lines": 98,
+      "branches": 98,
+      "functions": 100
+    },
+    {
       "path": "src/mcp/plan-store.ts",
       "lines": 98,
       "branches": 98,

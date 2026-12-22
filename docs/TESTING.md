@@ -895,6 +895,7 @@ both the gate and its self-tests in `test/manifest.test.ts`):
 | `src/core/oauth/**` | 98 | 98 | 100 |
 | `src/core/redact.ts` | 98 | 98 | 100 |
 | `src/api/upload.ts` | 98 | 98 | 100 |
+| `src/api/upload/**` | 98 | 98 | 100 |
 | `src/mcp/plan-store.ts` | 98 | 98 | 100 |
 | `src/core/http.ts` | 98 | 98 | 100 |
 | `src/core/http/**` | 98 | 98 | 100 |

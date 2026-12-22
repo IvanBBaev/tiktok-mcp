@@ -15,6 +15,8 @@
     "build/src/api/publish.js",
     "build/src/api/upload.d.ts",
     "build/src/api/upload.js",
+    "build/src/api/upload/chunks.d.ts",
+    "build/src/api/upload/chunks.js",
     "build/src/api/user.d.ts",
     "build/src/api/user.js",
     "build/src/api/video.d.ts",

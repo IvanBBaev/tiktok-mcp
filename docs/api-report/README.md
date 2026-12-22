@@ -287,23 +287,8 @@ export declare function getPublishStatus(ctx: ApiContext, publishId: string, opt
 
 ```ts
 import type { ApiContext } from "./context.js";
-export declare const MIN_WHOLE_BYTES = 5000000;
-export declare const CHUNK_SIZE_BYTES = 64000000;
-export declare const MAX_FILE_BYTES = 4000000000;
-export declare const MAX_CHUNK_COUNT = 1000;
-export declare const MAX_FINAL_CHUNK_BYTES = 127999999;
-export interface ChunkRange {
-    index: number;
-    start: number;
-    end: number;
-    size: number;
-}
-export interface ChunkPlan {
-    chunkSize: number;
-    totalChunkCount: number;
-    chunks: ChunkRange[];
-}
-export declare function planChunks(fileSize: number, chunkSizeOverride?: number): ChunkPlan;
+import { type ChunkPlan } from "./upload/chunks.js";
+export { type ChunkRange, type ChunkPlan, MIN_WHOLE_BYTES, CHUNK_SIZE_BYTES, MAX_FILE_BYTES, MAX_CHUNK_COUNT, MAX_FINAL_CHUNK_BYTES, planChunks, } from "./upload/chunks.js";
 export interface MediaFile {
     path: string;
     size: number;
@@ -326,6 +311,33 @@ export interface UploadFileOptions {
     identity?: FileIdentity;
 }
 export declare function uploadFile(ctx: ApiContext, opts: UploadFileOptions): Promise<void>;
+```
+
+## src-api-upload-chunks
+
+[`src/api/upload/chunks.ts`](../../src/api/upload/chunks.ts)
+
+```ts
+import { TikTokError } from "../../core/errors.js";
+export declare const MIN_WHOLE_BYTES = 5000000;
+export declare const CHUNK_SIZE_BYTES = 64000000;
+export declare const MAX_FILE_BYTES = 4000000000;
+export declare const MAX_CHUNK_COUNT = 1000;
+export declare const MAX_FINAL_CHUNK_BYTES = 127999999;
+export interface ChunkRange {
+    index: number;
+    start: number;
+    end: number;
+    size: number;
+}
+export interface ChunkPlan {
+    chunkSize: number;
+    totalChunkCount: number;
+    chunks: ChunkRange[];
+}
+export declare function invalid(message: string): TikTokError;
+export declare function planChunks(fileSize: number, chunkSizeOverride?: number): ChunkPlan;
+export declare function planFileSize(plan: ChunkPlan): number;
 ```
 
 ## src-api-user
