@@ -319,6 +319,8 @@ export interface SitePage {
 }
 
 export interface SiteInputs {
+  /** Runtime data files and network destinations disclosed by the policy. */
+  privacyTerms?: readonly string[];
   /** Every `*.html` under `site/`. */
   pages: readonly SitePage[];
   sitemap: string;
@@ -397,6 +399,23 @@ export function checkSite(inputs: SiteInputs): string[] {
   const { base, problems: baseProblems } = canonicalBase(inputs);
   problems.push(...baseProblems);
   if (base === undefined) return problems;
+
+  if (inputs.privacyTerms?.length) {
+    const policy = inputs.pages.find((page) => page.path === 'privacy.html');
+    const visible = stripEmbeddedBodies(policy?.html ?? '').replace(
+      /<!--[\s\S]*?-->/g,
+      '',
+    );
+    const disclosed = new Set(
+      Array.from(visible.matchAll(/<code>([^<]+)<\/code>/gi), (match) =>
+        match[1]?.replaceAll('&lt;', '<').replaceAll('&gt;', '>'),
+      ),
+    );
+    for (const term of inputs.privacyTerms) {
+      if (!disclosed.has(term))
+        problems.push('site/privacy.html: missing disclosure for ' + term);
+    }
+  }
 
   const pages: ScannedPage[] = inputs.pages.map((page) => {
     const tags = tagsOf(page.html);
@@ -598,6 +617,49 @@ async function siteFiles(root: string): Promise<Set<string>> {
   return files;
 }
 
+// Follow the literal *_FILE and *_HOST convention across runtime modules.
+// Some path templates and the regional upload pattern have no literal constant.
+async function privacyInventory(root: string): Promise<string[]> {
+  const src = join(root, 'src');
+  let entries;
+  try {
+    entries = await readdir(src, { recursive: true, withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  const terms = new Set([
+    '.env',
+    '.env.lock',
+    '.env.tmp-*',
+    '.lock',
+    '.lock.stale-*',
+    'upload.<region>.tiktokapis.com',
+    '~/.tiktok-mcp/run-queue.log',
+  ]);
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
+    const source = await readFile(join(entry.parentPath, entry.name), 'utf8');
+    const literals = new Map<string, string>();
+    for (const [, name, , value] of source.matchAll(
+      /^\s*(?:export\s+)?const\s+([A-Z_0-9]+)(?:\s*:\s*string)?\s*=\s*(['"])([^'"\n]+)\2/gm,
+    )) {
+      if (name && value) literals.set(name, value);
+    }
+    for (const [name, value] of literals) {
+      if (name.endsWith('_HOST') || name.endsWith('_FILE')) terms.add(value);
+      if (name === 'OEMBED_HOST' && literals.has('OEMBED_PATH'))
+        terms.add(value + literals.get('OEMBED_PATH'));
+      if (!name.endsWith('_FILE')) continue;
+      const rotation = literals.get('ROTATED_SUFFIX');
+      if (rotation) terms.add(value + rotation);
+      if (source.includes('withEnvLock(')) terms.add(value + '.lock');
+      if (name === 'SCHEDULE_FILE') terms.add(value + '.*.tmp');
+    }
+  }
+  return [...terms].sort();
+}
+
 export async function readSiteInputs(root: string): Promise<SiteInputs | undefined> {
   const files = await siteFiles(root);
   const pages: SitePage[] = [];
@@ -626,6 +688,7 @@ export async function readSiteInputs(root: string): Promise<SiteInputs | undefin
     extensionHomepage: asString(extension?.['homepage']),
     repositoryUrl: asString(asRecord(pkg?.['repository'])?.['url']),
     files,
+    privacyTerms: await privacyInventory(root),
   };
 }
 

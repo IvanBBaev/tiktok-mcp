@@ -6,7 +6,7 @@
     <title>Privacy Policy — tiktok-mcp-ai</title>
     <meta
       name="description"
-      content="Privacy policy for tiktok-mcp-ai, an unofficial TikTok MCP server. The software runs on your own computer, stores its tokens locally, and talks to no host other than TikTok's own APIs. The author operates no server and receives no user data. Not affiliated with, endorsed by, or sponsored by TikTok or ByteDance Ltd."
+      content="How the unofficial MCP server for TikTok stores credentials, scheduled posts and events, and what your AI client and TikTok receive."
     />
     <meta name="theme-color" content="#0a0d0c" />
     <link rel="canonical" href="https://ivanbbaev.github.io/tiktok-mcp/privacy.html" />
@@ -15,7 +15,7 @@
     <meta property="og:title" content="Privacy Policy — tiktok-mcp-ai" />
     <meta
       property="og:description"
-      content="What tiktok-mcp-ai stores on your machine, where it sends data, and why there is no telemetry: the software is local, the only network destination is TikTok's own APIs, and the author operates no server."
+      content="How the unofficial MCP server for TikTok stores credentials, scheduled posts and events, and what your AI client and TikTok receive."
     />
     <meta
       property="og:url"
@@ -29,13 +29,13 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="tiktok-mcp-ai — drive TikTok from your AI assistant. 11 tools, 5 packages, OAuth 2.0 (PKCE), MIT."
+      content="tiktok-mcp-ai — drive TikTok from your AI assistant. 17 tools, 7 packages, OAuth 2.0 (PKCE), MIT."
     />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Privacy Policy — tiktok-mcp-ai" />
     <meta
       name="twitter:description"
-      content="What tiktok-mcp-ai stores on your machine, where it sends data, and why there is no telemetry."
+      content="How the unofficial MCP server for TikTok stores credentials, scheduled posts and events, and what your AI client and TikTok receive."
     />
     <meta
       name="twitter:image"
@@ -43,7 +43,7 @@
     />
     <meta
       name="twitter:image:alt"
-      content="tiktok-mcp-ai — drive TikTok from your AI assistant. 11 tools, 5 packages, OAuth 2.0 (PKCE), MIT."
+      content="tiktok-mcp-ai — drive TikTok from your AI assistant. 17 tools, 7 packages, OAuth 2.0 (PKCE), MIT."
     />
     <link rel="stylesheet" href="assets/styles.css" />
     <link
@@ -91,211 +91,127 @@
         <section id="intro">
           <span class="eyebrow">Legal</span>
           <h1>Privacy Policy</h1>
-          <p class="updated">Last updated: 2026-08-29</p>
+          <p class="updated">Last updated: 2026-12-22</p>
           <p class="lead">
-            <strong>tiktok-mcp-ai</strong> is software you install and run on your own
-            computer. There is no service behind it. The author operates no server,
-            receives no data from you, and has no technical means of observing what you
-            do with it. It is an independent project, not affiliated with, endorsed by,
-            or sponsored by TikTok or ByteDance Ltd.
+            You run <strong>tiktok-mcp-ai</strong> on a machine you control.
+            It connects your MCP client to TikTok through your developer app.
+            The project is independent of TikTok and ByteDance.
           </p>
-          <p>
-            That makes most of a conventional privacy policy inapplicable, and padding
-            it out with clauses that do not apply would obscure the parts that do. So
-            this document does something narrower and more useful: it states exactly
-            what the software writes to your disk, exactly which hosts it may contact,
-            and the one place where data genuinely leaves your control — the AI client
-            and model you choose to connect it to.
-          </p>
-          <p>
-            Every statement below is a description of the published source code. Where a
-            claim rests on a specific mechanism, the mechanism is named so you can go
-            and read it.
-          </p>
-          <p>
-            <a href="index.html">← Back to the documentation</a>
-          </p>
+          <p><a href="index.html">← Back to the documentation</a></p>
         </section>
 
         <section id="who">
           <h2>Who is responsible for what</h2>
           <p>
-            The software is published by Ivan Baev as an open-source npm package and a
-            public GitHub repository. Publishing is where the author's involvement ends.
-            He is not a party to your use of TikTok, does not host a deployment of this
-            server, and provides no account, login, or backend of any kind.
+            As the operator, you decide why and how your app uses account data,
+            which profiles to connect, and which clients can access them. Where
+            data protection law applies to that use, you are the controller for
+            your app. If you manage another person's account, explain your use
+            of their data and how they can request access or deletion.
           </p>
           <p>
-            Two separate things carry the project's name, and it is worth keeping them
-            apart. The first is <strong>this documentation website</strong>, a static
-            site served from GitHub Pages — see
-            <a href="#website">This website</a>. The second is
-            <strong>the server itself</strong>, which runs as a local, single-user
-            process launched by your MCP client. Everything between here and that
-            section describes the second one.
+            Ivan Baev publishes the software and is the controller for
+            <a href="#website">this documentation website</a>. He does not host
+            your instance or process its runtime data on your behalf. In this
+            setup he is neither controller nor processor of that runtime data.
+            See the <a href="https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng">GDPR
+            definitions in Article 4</a>.
           </p>
-          <div class="callout">
-            <span class="c-ico" aria-hidden="true">🔐</span>
-            <p>
-              There is no controller collecting your data, because there is no
-              collection. The data this software handles moves between your machine and
-              TikTok, plus the AI client you point it at. It never reaches the author.
-            </p>
-          </div>
         </section>
 
         <section id="local-storage">
-          <h2>What the software stores, and where</h2>
+          <h2>What the software stores on your machine</h2>
           <p>
-            The server keeps no database. Its entire persistent state is two files in
-            one directory on your machine: an environment file holding credentials, and
-            an append-only publish journal.
-          </p>
-          <p>The environment file is resolved in this order:</p>
-          <ul>
-            <li><code>TT_ENV_FILE</code>, if you set it, wins outright.</li>
-            <li>
-              On Linux and macOS,
-              <code>$XDG_CONFIG_HOME/tiktok-mcp-ai/.env</code>, falling back to
-              <code>~/.config/tiktok-mcp-ai/.env</code>.
-            </li>
-            <li>
-              On Windows, <code>%LOCALAPPDATA%\tiktok-mcp-ai\.env</code>.
-              <code>%APPDATA%</code> is deliberately not used: roaming profiles
-              replicate to other machines, and tokens must not roam.
-            </li>
-          </ul>
-          <p>For each configured account, that file holds:</p>
-          <ul>
-            <li>the TikTok user access token and the time it expires;</li>
-            <li>the refresh token and the time it expires;</li>
-            <li>
-              the <code>open_id</code> — TikTok's pseudonymous, per-application
-              identifier for the account;
-            </li>
-            <li>the OAuth scopes that were granted.</li>
-          </ul>
-          <p>
-            Alongside them sit your own TikTok application's
-            <code>TT_CLIENT_KEY</code> and <code>TT_CLIENT_SECRET</code>. The client
-            secret is steered into this file rather than into your MCP client's JSON
-            configuration, because that configuration is routinely copied into chat
-            windows and issue reports.
+            <code>TT_ENV_FILE</code> selects the credentials file. The default is
+            <code>tiktok-mcp-ai/.env</code> under <code>$XDG_CONFIG_HOME</code>
+            or <code>~/.config</code> on macOS and Linux, and under
+            <code>%LOCALAPPDATA%</code> on Windows. The <code>.env</code> file can
+            hold the app key and secret, account identifiers, access and refresh
+            tokens, expiration times and granted scopes. Other state files live
+            alongside it. Restrict access to this directory and its backups.
           </p>
           <p>
-            The file is written atomically — a temporary file created with mode
-            <code>0600</code>, flushed, renamed into place, then re-<code>chmod</code>ed
-            — inside a directory created with mode <code>0700</code>. Concurrent
-            processes serialize their writes through a cross-process lock on that file,
-            so two servers refreshing the same account cannot interleave and lose a
-            rotated refresh token. On Windows there is no POSIX mode to enforce; the
-            protection boundary there is the default access control list of your
-            per-user profile directory, which is documented in
-            <a
-              href="https://github.com/IvanBBaev/tiktok-mcp/blob/main/docs/SECURITY.md"
-              target="_blank"
-              rel="noopener"
-              >docs/SECURITY.md</a
-            >.
+            Writes use temporary files such as <code>.env.tmp-*</code> and
+            <code>schedule.json.*.tmp</code> that can contain the new file contents.
+            The lock directories <code>.env.lock</code> (or the configured file's
+            name plus <code>.lock</code>), <code>schedule.json.lock</code> and
+            <code>journal.ndjson.lock</code> coordinate concurrent changes.
+            Their <code>holder.json</code> records contain a process ID, host name,
+            creation time and random lock identifier. Interrupted cleanup can leave
+            temporary files or <code>.lock.stale-*</code> directories behind.
+          </p>
+          <h3>Scheduled posts</h3>
+          <p>
+            <code>schedule.json</code> stores the approved arguments, which may
+            include full captions, media paths or signed URLs, and posting settings.
+            Each entry includes a schedule ID, profile, account ID, tool, payload
+            digest, title excerpt, timing and status. It can include file identity,
+            a publish ID or an error. The queue refers to media by location.
+            Finished entries are pruned on the next queue write at least 30 days
+            after their last update. An idle queue may retain them longer.
           </p>
           <p>
-            Nothing else is persisted. No profile data, no video metadata, no media, no
-            conversation, no history of what was read.
+            The example scheduler redirects command output to
+            <code>~/.tiktok-mcp/run-queue.log</code>. If you enable this redirection,
+            you control the location, rotation and deletion of that log.
           </p>
         </section>
 
         <section id="journal">
-          <h2>The publish journal</h2>
+          <h2>Publish and webhook history</h2>
           <p>
-            Every attempt to post is recorded in an append-only NDJSON file,
-            <code>journal.ndjson</code>, written beside the environment file with the
-            same <code>0600</code> permissions. It exists so that an unattended publish
-            leaves an audit trail you can read, and so the server can refuse to post the
-            same payload twice inside a ten-minute window.
-          </p>
-          <p>Each attempt writes an intent record containing:</p>
-          <ul>
-            <li>
-              a record version, the record type, a unique attempt id, and an ISO-8601
-              UTC timestamp;
-            </li>
-            <li>the tool name, the profile name and the account's <code>open_id</code>;</li>
-            <li>
-              the single-use <code>plan_id</code> that authorized the write and a digest
-              of the payload;
-            </li>
-            <li>
-              a <code>title_excerpt</code> — the post's title with whitespace collapsed,
-              cut to 48 characters;
-            </li>
-            <li>the media source and the write mode in force.</li>
-          </ul>
-          <p>
-            When the attempt finishes, an outcome record follows with the same attempt
-            id and timestamp, the result, and — depending on the result — TikTok's
-            <code>publish_id</code>, an error code, a failure reason, or the chunk index
-            that failed.
+            <code>journal.ndjson</code> helps identify duplicate submissions and
+            reconcile attempts. Entries can include timestamps, attempt and plan IDs,
+            profile and account IDs, tool, mode, source type, a payload digest,
+            a title excerpt of up to 48 characters, publish ID, result and errors.
+            A short title can appear in full. At the default 5 MiB threshold
+            (<code>TT_JOURNAL_MAX_BYTES</code>), rotation retains one previous
+            file, <code>journal.ndjson.1</code>.
           </p>
           <p>
-            That is the whole schema. The journal records
-            <em>that</em> you posted and <em>what it was called</em>; it never contains
-            the media, the full caption, or any credential. Every string written to it
-            passes through the same redaction primitive described below.
-          </p>
-          <p>
-            The journal rotates at 5 MB by default
-            (<code>TT_JOURNAL_MAX_BYTES</code>), keeping one previous generation as
-            <code>journal.ndjson.1</code>. It cannot be switched off. If you do not want
-            the history, delete the files — see <a href="#deletion">Deleting your data</a>.
+            If you enable the webhook receiver, <code>webhooks.ndjson</code>
+            records the event type, receipt and event times, payload digest,
+            account identifier, event content and, when available, the matched
+            profile and publish ID. The next append after the 1 MiB threshold
+            rotates the file to <code>webhooks.ndjson.1</code>. Rotation keeps
+            one previous generation. Both logs rotate by size, so old records
+            can remain on disk until you remove them.
           </p>
         </section>
 
         <section id="network">
           <h2>Where data travels</h2>
-          <p>
-            The server enforces a default-deny egress allowlist before any socket is
-            opened. A request whose URL does not satisfy every one of the following is
-            refused with an <code>egress_blocked</code> error rather than sent:
-          </p>
           <ul>
-            <li>the scheme is exactly <code>https:</code>, never upgraded from http;</li>
-            <li>the URL carries no <code>user:password</code> credentials;</li>
-            <li>the port is 443;</li>
-            <li>
-              the host is exactly <code>open.tiktokapis.com</code> for API calls; and
-              for media uploads, exactly <code>open.tiktokapis.com</code>, exactly
-              <code>open-upload.tiktokapis.com</code>, or a regional upload host
-              matching <code>upload.&lt;region&gt;.tiktokapis.com</code>.
-            </li>
+            <li>OAuth and API calls use <code>open.tiktokapis.com</code>.</li>
+            <li>Media uploads use that host, <code>open-upload.tiktokapis.com</code>
+              or a regional host matching <code>upload.&lt;region&gt;.tiktokapis.com</code>.</li>
+            <li>The optional embed tool sends a public video URL to
+              <code>www.tiktok.com</code> at <code>www.tiktok.com/oembed</code>
+              to retrieve embed metadata.</li>
           </ul>
           <p>
-            Host matching is exact against the URL parser's normalized form, so
-            <code>eviltiktokapis.com</code> and
-            <code>open.tiktokapis.com.attacker.tld</code> are both rejected, and a
-            homograph domain is rejected too. Widening that list is a change to the
-            specification and to this file; it cannot be done through configuration at
-            runtime.
+            These outbound requests use HTTPS. During login your browser opens
+            TikTok's authorization page and returns the code to a temporary
+            listener on <code>127.0.0.1</code>. For URL-based uploads, TikTok
+            receives the URL and retrieves the media from its host. The host can
+            log that request. Treat query parameters in signed URLs as sensitive.
+          </p>
+          <h3>Incoming connections</h3>
+          <p>
+            The default stdio transport communicates with the client that starts it.
+            With <code>TT_TRANSPORT=http</code>, the MCP endpoint requires
+            <code>TT_HTTP_TOKEN</code> even on loopback. The default bind address
+            is <code>127.0.0.1</code>. Setting <code>TT_HTTP_HOST</code> to a
+            network address requires <code>TT_HTTP_INSECURE=1</code>. Protect
+            remote access with TLS and restrict who can reach the endpoint.
           </p>
           <p>
-            <strong>That is the complete set of network destinations.</strong> There is
-            no other address anywhere in the code that this server may open a connection
-            to.
-          </p>
-          <p>
-            Two related flows are worth naming precisely, because in both of them the
-            server is not the party making the request. When you log in, the
-            authorization page at <code>https://www.tiktok.com/v2/auth/authorize/</code>
-            is opened in <em>your</em> browser; that is your browser talking to TikTok,
-            and TikTok returns the authorization code to a one-shot listener bound to
-            <code>127.0.0.1</code> on your own machine. And when you publish with a
-            pull-from-URL source, you hand TikTok a URL and
-            <em>TikTok</em> fetches the bytes; the server never downloads them.
-          </p>
-          <p>
-            If you run the optional HTTP transport instead of the default stdio one, the
-            server binds a loopback socket and requires a bearer token
-            (<code>TT_HTTP_TOKEN</code>) before it will start. That socket is inbound and
-            local; it changes nothing about where data goes.
+            Setting <code>TT_WEBHOOK_PATH</code> enables a separate POST route
+            for TikTok's publish and authorization events. TikTok needs a public
+            HTTPS URL to deliver them. The receiver checks the timestamp and
+            <code>TikTok-Signature</code> using your app secret instead of the
+            MCP bearer token. Expose only the webhook path for delivery.
+            Your reverse proxy or hosting provider may also retain request logs.
           </p>
         </section>
 
@@ -337,88 +253,36 @@
         <section id="ai-client">
           <h2>Your AI client and model</h2>
           <p>
-            This is the disclosure that matters most, and it is the one a policy of this
-            kind is usually tempted to bury.
+            Your MCP client can see tool arguments and results. These can include
+            profile details, video statistics, captions, media URLs and paths,
+            scheduled posts, journal entries and webhook content. A client may
+            send this information to a model provider or retain it in chat history.
+            Review your client's permissions, logging and retention settings.
           </p>
           <p>
-            An MCP server is only useful because something reads its output. When a tool
-            returns your display name, your bio, your follower counts, or the titles and
-            descriptions of your videos, that result is handed to the MCP client you
-            connected — and the client puts it into the context of whatever model it is
-            driving. <strong>Your TikTok data therefore reaches the AI vendor you
-            chose.</strong> What happens to it from that point is governed by that
-            vendor's privacy policy and that client's settings, and neither this
-            software nor its author has any control over, or visibility into, it.
-          </p>
-          <p>
-            Choose that client and model as deliberately as you would choose anything
-            else you grant access to your account. Two mechanisms help you limit the
-            exposure:
-          </p>
-          <ul>
-            <li>
-              tool packages — <code>TT_TOOL_PACKAGES</code>,
-              <code>TT_PACKAGES_DENY</code> and <code>TT_PACKAGES_READONLY</code> — let
-              you expose only the tools you actually want the model to have;
-            </li>
-            <li>
-              login scopes are derived from the enabled packages, so a read-only
-              deployment never holds a token carrying posting authority.
-            </li>
-          </ul>
-          <p>
-            Credentials are the deliberate exception to all of this.
-            <strong>Tokens never transit an MCP tool in either direction.</strong>
-            Authorization happens only in the <code>login</code> command-line flow, and
-            the authentication-status tool reports expiry timestamps and a
-            <em>masked</em> <code>open_id</code> — never a token. A model driving this
-            server cannot read your credentials out of it.
+            Limit tools with <code>TT_TOOL_PACKAGES</code>,
+            <code>TT_PACKAGES_DENY</code> and <code>TT_PACKAGES_READONLY</code>.
+            Disabling writes does not revoke existing OAuth grants. Use the
+            login command to authorize accounts and keep credentials out of chats.
           </p>
         </section>
 
         <section id="redaction">
           <h2>Logs, errors and redaction</h2>
           <p>
-            The server writes diagnostic logs to stderr — your terminal, or wherever
-            your MCP client routes it. Stdout carries nothing but protocol frames. Logs
-            are not uploaded anywhere; there is no destination they could be uploaded
-            to.
-          </p>
-          <p>
-            Before anything is serialized to a log line, an error message, a tool
-            result, a plan preview, a journal row or <code>doctor</code> output, it
-            passes through a single redaction primitive that sits below every one of
-            those sinks. It works two ways at once. Structurally it is
-            <em>allowlist-based and default-deny</em>: a field whose name is not on an
-            explicit list has its value replaced with <code>[REDACTED]</code> at every
-            depth, so a newly added secret-bearing field is safe on the day it appears,
-            and the key name itself is scrubbed so a secret used as a key cannot leak.
-            Textually, the exact values of tokens, the client secret and upload tokens
-            are registered and scrubbed out of free text, sensitive query and form
-            parameters are masked by name, <code>Authorization: Bearer</code> headers
-            render as <code>Bearer ***</code>, and a bare URL is reduced to its origin
-            and path so that a credential in a query string cannot survive.
-          </p>
-          <p>
-            Identifiers that do appear in logs are pseudonymous and truncated: the
-            <code>open_id</code> is TikTok's per-application identifier, not your
-            username, and it is shortened before it is written.
+            The server writes diagnostics to stderr. Your client or scheduler
+            may save that output. The logger filters fields and masks registered
+            secrets, but account references and operational details can remain.
+            Inspect logs and screenshots before sharing them.
           </p>
         </section>
 
         <section id="telemetry">
           <h2>No telemetry</h2>
           <p>
-            The software collects no analytics, sends no usage reports, counts no
-            installations, checks for no updates, and transmits no crash reports. There
-            is no opt-out because there is nothing to opt out of.
-          </p>
-          <p>
-            This is a checkable claim rather than a promise. The egress allowlist above
-            admits TikTok's hosts and refuses everything else before a socket is opened,
-            so a phone-home would have to be one of those hosts to work at all; and the
-            package ships with two runtime dependencies, which is a small enough
-            surface to audit yourself.
+            The software sends no usage reports, analytics or crash reports
+            to its author. TikTok, your client and any services you connect
+            have their own data practices.
           </p>
         </section>
 
@@ -452,35 +316,21 @@
 
         <section id="deletion">
           <h2>Deleting your data</h2>
-          <p>
-            Because there is no server, there is nothing to request from anyone. You
-            delete everything yourself:
-          </p>
-          <ul>
-            <li>
-              <strong>Tokens and credentials</strong> — delete the environment file, and
-              any <code>.pre-schema</code> backup sitting next to it. Running
-              <code>tiktok-mcp-ai doctor</code> prints the resolved path if you are not
-              sure where it is.
-            </li>
-            <li>
-              <strong>Publish history</strong> — delete
-              <code>journal.ndjson</code> and <code>journal.ndjson.1</code> from the same
-              directory.
-            </li>
-            <li>
-              <strong>TikTok's side</strong> — revoke this application's access from your
-              TikTok account settings, which invalidates the tokens regardless of what
-              remains on disk.
-            </li>
-            <li>
-              <strong>The software</strong> — uninstall the npm package.
-            </li>
-          </ul>
-          <p>
-            Data that already reached your AI client or your model vendor is outside all
-            of this; remove it through that vendor's own controls.
-          </p>
+          <ol>
+            <li>Stop scheduled runs. Review and cancel pending posts before
+              removing access. Revocation alone leaves queue records on disk.</li>
+            <li>Run <code>login --revoke</code> for each profile and check the
+              result. Adding <code>--purge-journal</code> deletes both generations
+              of the shared publish journal for all profiles.</li>
+            <li>Stop the server and other processes using the directory. To
+              remove all local state, delete the credentials file, queue, both
+              generations of each log, leftover temporary files and inactive
+              locks. Remove scheduler logs and backups separately. Check any
+              credentials you set in your environment or client configuration.</li>
+            <li>Manage posts and app permissions on TikTok separately. Local
+              cleanup does not delete published posts, source media, client chat
+              history or copies held by your providers.</li>
+          </ol>
         </section>
 
         <section id="changes">

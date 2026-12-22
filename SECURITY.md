@@ -8,8 +8,8 @@ allowlist, transport hardening, write safety, supply chain — is
 
 ## Supported versions
 
-`tiktok-mcp-ai` is **pre-1.0 and not yet released**: there is no published
-version, so today there is nothing to backport to. Once a release exists:
+`tiktok-mcp-ai` is **unreleased**. The version in `package.json` identifies the
+development build. The support policy below applies once a release exists.
 
 | Version             | Supported                          |
 | ------------------- | ---------------------------------- |
@@ -19,7 +19,7 @@ version, so today there is nothing to backport to. Once a release exists:
 
 This is a solo-maintained project. There is no LTS branch and no backporting: a
 security fix ships in the next release cut from `main`, in a patch if it can be
-one. While the version is `0.x` that release may also carry breaking changes —
+one. A security fix may also require a breaking change. For details,
 see [docs/SECURITY.md § Compatibility and deprecation policy](docs/SECURITY.md#compatibility-and-deprecation-policy),
 whose security exception says exactly this.
 

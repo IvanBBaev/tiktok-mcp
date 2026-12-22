@@ -668,3 +668,54 @@ test('the committed site/ links to npm without claiming npm is the site', async 
   });
   assert.equal(asString(asRecord(application)?.['url']), read?.homepage);
 });
+
+test('new runtime file and host constants require disclosures', async (t) => {
+  const root = await fixture(t);
+  await mkdir(join(root, 'src'));
+  await writeFile(
+    join(root, 'src', 'future.ts'),
+    "const NEXT_FILE = 'next.json';\nexport const NEXT_HOST = 'next.example';",
+  );
+  const read = await readSiteInputs(root);
+  assert.ok(read);
+  for (const term of ['next.json', 'next.example']) {
+    assert.ok(
+      checkSite(read).includes('site/privacy.html: missing disclosure for ' + term),
+    );
+  }
+});
+
+test('each runtime disclosure must appear separately in visible policy text', async () => {
+  const read = await readSiteInputs(REPO_ROOT);
+  assert.ok(read?.privacyTerms);
+  for (const term of [
+    'journal.ndjson',
+    'schedule.json.lock',
+    'webhooks.ndjson.1',
+    'open.tiktokapis.com',
+    'www.tiktok.com/oembed',
+  ]) {
+    assert.ok(read.privacyTerms.includes(term), term);
+  }
+  for (const term of read.privacyTerms) {
+    const code =
+      '<code>' + term.replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '</code>';
+    const pages = read.pages.map((page) =>
+      page.path === 'privacy.html'
+        ? {
+            ...page,
+            html: page.html.replaceAll(
+              code,
+              '<!--' + code + '--><script>' + code + '</script>',
+            ),
+          }
+        : page,
+    );
+    assert.ok(
+      checkSite({ ...read, pages }).includes(
+        'site/privacy.html: missing disclosure for ' + term,
+      ),
+      term,
+    );
+  }
+});
