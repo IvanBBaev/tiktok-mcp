@@ -796,6 +796,16 @@ Deps — · Status blocked: frozen until PRD-R8 (round-3 scope freeze) · Est 2 
 - **Scope:** decide whether B2 is feasible and record the access paths. B1 is a
   non-goal. Feeds B2-SPIKE.
 
+#### LGL-R2a — Cancel pending publishes on authorization removal
+Deps LGL-R1 · Status todo · Est 1 h
+
+- **Scope:** the revocation cleanup part of LGL-R2. Cancel pending entries
+  on CLI revoke and verified authorization removal. Preserve running jobs,
+  completed history and unrelated profiles.
+- **Shared:** src/{index,cli/login,mcp/schedule,mcp/webhook}.ts,
+  test/{login,schedule,webhook}.test.ts, docs/{AUTH,CONFIGURATION,CONTRACTS,api-report/README}.md
+  and CHANGELOG.md.
+
 #### LGL-R2 — Complete the data-deletion story
 Deps LGL-R1 · Status todo · Est 4 h
 
