@@ -34,9 +34,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test \"build/test/**/*.test.js\"",
+    "test": "node --test --test-timeout=60000 \"build/test/**/*.test.js\"",
     "coverage": "npm run build && npm run coverage:run && npm run coverage:gate",
-    "coverage:run": "c8 node --test \"build/test/**/*.test.js\"",
+    "coverage:run": "c8 node --test --test-timeout=60000 \"build/test/**/*.test.js\"",
     "coverage:gate": "node build/scripts/coverage-gate.js",
     "docs:readme": "node build/scripts/gen-readme.js",
     "docs:env": "node build/scripts/gen-env-example.js",
@@ -48,7 +48,7 @@
     "smoke:pack": "node build/scripts/smoke-pack.js",
     "fixtures:record": "node build/scripts/fixtures-record.js",
     "fixtures:sanitize": "node build/scripts/fixtures-sanitize.js",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run build && npm run test && npm run coverage:run && npm run coverage:gate && npm run sync"
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run build && npm run coverage:run && npm run coverage:gate && npm run sync"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

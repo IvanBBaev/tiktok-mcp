@@ -1,9 +1,11 @@
 # Testing strategy
 
 Framework: built-in **`node:test`** + `node:assert/strict` — no test-runner
-dependency (house style). Tests run against the compiled output in `build/`
-(`npm test` = `node --test "build/test/**/*.test.js"` and needs a prior
-`npm run build`; `npm run check` and `npm run coverage` chain the build).
+dependency (house style). Tests run against the compiled output in `build/`. Run
+`npm run build` before `npm test` for a plain run.
+Both `npm test` and `npm run coverage:run` set a default test timeout of
+60 seconds. `npm run check` and `npm run coverage` each build first and
+run the full suite once under c8, then enforce the coverage floors.
 Property-based tests use **fast-check** (the only test-only dependency);
 the global seed is fixed per run and printed on failure. Coverage via `c8`,
 wired into `npm run check` from Phase 0 (floors and CI matrix below).
@@ -1019,7 +1021,7 @@ uncovered statement: explaining a gap can widen it.
 version). The Windows leg is blocking from the first CI landing (Phase 0)
 and runs *real* assertions — path resolver, journal writes, rename-retry —
 never silent skips. The coverage gate runs inside `npm run check`
-(typecheck → lint → build → test → coverage → sync gates) from Phase 0.
+(typecheck → lint → format check → build → tests with coverage → coverage gate → sync gates) from Phase 0.
 
 Blocking/advisory split — as built there is almost no split, and saying so
 is the point: an "advisory" label on a suite is a promise to look at it later
