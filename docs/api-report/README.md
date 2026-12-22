@@ -836,6 +836,15 @@ export declare function promptOf(deps: CliDeps): (question: string) => Promise<s
 export declare function ask(deps: CliDeps, question: string): Promise<string>;
 ```
 
+## src-cli-purge
+
+[`src/cli/purge.ts`](../../src/cli/purge.ts)
+
+```ts
+import { type CliDeps } from "./index.js";
+export declare function runPurge(deps: CliDeps): Promise<number>;
+```
+
 ## src-cli-run-queue
 
 [`src/cli/run-queue.ts`](../../src/cli/run-queue.ts)

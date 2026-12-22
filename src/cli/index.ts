@@ -204,6 +204,7 @@ export function usageText(): string {
     `  ${CLI_NAME}                     start the MCP server on stdio`,
     `  ${CLI_NAME} login [options]     authorize a profile (OAuth 2.0 + PKCE)`,
     `  ${CLI_NAME} doctor              check the local configuration`,
+    `  ${CLI_NAME} purge --dry-run (--profile NAME | --all)  preview local data`,
     `  ${CLI_NAME} run-queue [--dry-run]  publish scheduled posts that are due`,
     `  ${CLI_NAME} --help | --version`,
     '',
@@ -281,6 +282,10 @@ export async function runCli(
     case 'doctor': {
       const { runDoctor } = await import('./doctor.js');
       return await runDoctor(rest);
+    }
+    case 'purge': {
+      const { runPurge } = await import('./purge.js');
+      return await runPurge(rest);
     }
     case 'run-queue': {
       const { runRunQueue } = await import('./run-queue.js');

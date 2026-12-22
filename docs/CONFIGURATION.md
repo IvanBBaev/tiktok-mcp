@@ -37,6 +37,15 @@ Run `tiktok-mcp-ai doctor --offline` to see the file names and byte counts
 under `local data`. This includes schema backups and rotated logs even when
 their associated features are disabled.
 
+Run `tiktok-mcp-ai purge --dry-run --profile WORK` to count local credential
+assignments, journal attempts, queue entries and distinct webhook events
+for one profile. Use `--all` in place of `--profile WORK` to include every
+profile and events without a profile. Both generations of each log are read.
+Unattributed outcomes and unreadable lines are reported across all profiles.
+An incomplete read returns exit code 1. This preview requires `--dry-run`.
+It makes no network requests and changes no files. Review backups, locks,
+scheduler logs and credentials set outside the file separately.
+
 On Windows the location is `%LOCALAPPDATA%`, **never** `%APPDATA%` (Roaming):
 roaming profiles replicate to other machines, and tokens must not roam.
 
