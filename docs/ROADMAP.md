@@ -763,7 +763,7 @@ Deps ARC-R9b · Status done 2026-12-22 · Est 1 h
 - **Shared:** src/mcp/http.ts, docs/api-report/README.md and pack-manifest.json.
 
 #### ARC-R9h — Separate the journal record format from file operations
-Deps ARC-R9d · Status todo · Est 1 h
+Deps ARC-R9d · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** isolate the persisted record types, serialization and parsing
   while retaining the public entry point and the journal coverage floors.
