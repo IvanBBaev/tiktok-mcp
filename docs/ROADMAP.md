@@ -1142,7 +1142,7 @@ Deps QA-R6b · Status done 2026-12-22 · Est 1 h
   test/api-upload-plan.test.ts, docs/TESTING.md.
 
 #### QA-R6d — Measure HTTP retry and error handling
-Deps QA-R6c · Status todo · Est 1 h
+Deps QA-R6c · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** run the operator probe on the HTTP retry, errors and helpers
   modules extracted from core/http.ts and account for survivors.
