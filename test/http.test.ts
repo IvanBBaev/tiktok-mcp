@@ -35,6 +35,14 @@ import test from 'node:test';
 
 import * as fc from 'fast-check';
 
+import { initGatewayStatus, transportFailure } from '../src/core/http/errors.js';
+import {
+  bodySnippet,
+  cap,
+  parseJsonBody,
+  safeUrlText,
+} from '../src/core/http/helpers.js';
+import { isRetryableStatus, sleepUntil, withRetries } from '../src/core/http/retry.js';
 import { isTikTokError, type TikTokError } from '../src/core/errors.js';
 import {
   assertAllowedUrl,
@@ -348,6 +356,100 @@ function fakeLookup(
 // ---------------------------------------------------------------------------
 // egress allowlist (SECURITY.md § 2.5)
 // ---------------------------------------------------------------------------
+
+test('read retries include both ends of 5xx, request timeout and rate limiting', () => {
+  for (const status of [408, 429, 500, 599])
+    assert.equal(isRetryableStatus(status), true, String(status));
+  for (const status of [400, 499, 600])
+    assert.equal(isRetryableStatus(status), false, String(status));
+});
+
+test('init ambiguity covers malformed successes and gateway failures', () => {
+  for (const status of [200, 299, 500])
+    assert.equal(initGatewayStatus(status), true, String(status));
+  for (const status of [199, 300, 499])
+    assert.equal(initGatewayStatus(status), false, String(status));
+});
+
+test('redirect classification inspects only the first four causes', () => {
+  const context = {
+    method: 'GET',
+    shownUrl: API_URL,
+    clock: mockClock(),
+    timeoutMs: 1000,
+    retryClass: 'read' as const,
+  };
+  let cause = new Error('redirect');
+  for (let i = 0; i < 3; i++) cause = new Error('fetch failed', { cause });
+  assert.equal(transportFailure(cause, context).code, 'egress_blocked');
+  assert.equal(
+    transportFailure(new Error('fetch failed', { cause }), context).code,
+    'network_error',
+  );
+});
+
+test('an expired retry deadline schedules no sleep and spends no extra attempt', async () => {
+  const clock = {
+    now: () => 1000,
+    sleep: () => Promise.reject(new Error('unexpected sleep')),
+  };
+  await sleepUntil(clock, 1000);
+  const error = transportFailure(new Error('offline'), {
+    method: 'GET',
+    shownUrl: API_URL,
+    clock,
+    timeoutMs: 1000,
+    retryClass: 'read',
+  });
+  for (const [attempts, budgetDeadlineMs] of [
+    [1, 2000],
+    [2, 1000],
+  ] as const) {
+    let calls = 0;
+    await assert.rejects(
+      withRetries(
+        {
+          clock,
+          logger: recordingLogger().logger,
+          retryClass: 'read',
+          random: () => 0,
+          fields: {},
+          attempts,
+          budgetDeadlineMs,
+        },
+        () => {
+          calls++;
+          return Promise.resolve({
+            ok: false as const,
+            error,
+            retryable: true,
+            retryAfterMs: undefined,
+          });
+        },
+      ),
+      (reason: unknown) => reason === error,
+    );
+    assert.equal(calls, 1);
+  }
+});
+
+test('HTTP snippets truncate only beyond their exact character limit', () => {
+  const full = 'x'.repeat(200);
+  assert.equal(bodySnippet(full), full);
+  assert.equal(cap(full, 200), full);
+  assert.equal(cap(full + 'x', 200), full + '…');
+});
+
+test('HTTP helpers preserve out-of-range integer digits and omit opaque URL queries', () => {
+  assert.deepEqual(parseJsonBody('{"id":9007199254740993,"count":13}'), {
+    ok: true,
+    value: { id: '9007199254740993', count: 13 },
+  });
+  assert.equal(
+    safeUrlText('custom://example.com/media?ignored=1'),
+    'custom://example.com/media',
+  );
+});
 
 test('assertAllowedUrl accepts the api host and hands back the parsed URL', () => {
   const parsed = assertAllowedUrl(`${API_URL}?fields=open_id`, 'api');
@@ -1295,6 +1397,7 @@ test('cc-b3 ttRequest honours Retry-After in delay-seconds form', async () => {
   );
 
   const retry = logsLike(records, 'tiktok request retry')[0];
+  assert.equal(retry?.fields?.['status'], 503);
   assert.equal(retry?.fields?.['retry_after_s'], 7);
   assert.equal(
     retry?.fields?.['retry_at'],

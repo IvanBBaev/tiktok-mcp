@@ -1210,3 +1210,19 @@ to a strict comparison gives the same cursor for valid plans. At equality
 on a non-final chunk, the following chunk starts at `uploadedBytes + 1`,
 so the boundary search returns the same next index. Final-chunk equality
 already takes the ambiguous-outcome branch before either comparison.
+
+For the modules behind `src/core/http.ts`, pass the argument in the table
+to `node build/scripts/mutate-operators.js` after the build. Each run uses
+the HTTP suite. Scores below count completed test failures separately from
+timeouts (2026-12-22).
+
+| Module | Argument | Failed / total | Timed out | Passed |
+| --- | --- | ---: | ---: | ---: |
+| `http/retry.ts` | `http-retry` | 13/18 (72.2%) | 4 | 1 |
+| `http/errors.ts` | `http-errors` | 20/20 (100%) | 0 | 0 |
+| `http/helpers.ts` | `http-helpers` | 14/14 (100%) | 0 | 0 |
+
+All four timed-out retry mutations had already failed a deadline or attempt
+limit assertion. The passing mutation changes the HTTP-date delay check
+from `delta > 0` to `delta >= 0`. At equality both branches return zero
+milliseconds, so the change has no observable effect on the wait.

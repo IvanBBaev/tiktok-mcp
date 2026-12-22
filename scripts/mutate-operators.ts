@@ -13,10 +13,13 @@ const modules = {
   'plan-store': ['mcp/plan-store', 'plan-store'],
   oauth: ['core/oauth', 'oauth'],
   upload: ['api/upload', 'api-upload-plan', 'api-upload'],
+  'http-retry': ['core/http/retry', 'http'],
+  'http-errors': ['core/http/errors', 'http'],
+  'http-helpers': ['core/http/helpers', 'http'],
 } as const;
-if (name !== 'plan-store' && name !== 'oauth' && name !== 'upload')
-  throw new Error('Expected plan-store, oauth or upload');
-const [modulePath, ...suites] = modules[name];
+if (!Object.hasOwn(modules, name))
+  throw new Error('Expected one of ' + Object.keys(modules).join(', '));
+const [modulePath, ...suites] = modules[name as keyof typeof modules];
 const target = new URL(`../src/${modulePath}.js`, import.meta.url);
 const source = readFileSync(target, 'utf8');
 const tree = ts.createSourceFile(target.pathname, source, ts.ScriptTarget.Latest, true);
