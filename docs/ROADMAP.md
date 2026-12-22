@@ -721,6 +721,7 @@ Deps — · Status todo · Est 3 h
 - **Scope:** `run-queue` runs `schedule.json` entries as already consented.
   Document the trust boundary: write access to the env directory equals
   publish rights. No HMAC (DECISIONS.md, security Q1).
+- **Shared:** README.md, docs/SECURITY.md and docs/CONFIGURATION.md.
 
 #### SEC-R5 — Webhook receiver hardening
 Deps — · Status todo · Est 3 h
