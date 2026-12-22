@@ -405,7 +405,7 @@ Deps — · Status done · Est 2 h
 - **Acceptance:** see `mcp-ai-dx.md` § DX-R6.
 
 #### LGL-R1 — Make the privacy policy and terms describe the built system, and gate them
-Deps — · Status todo · Est 3 h
+Deps — · Status done 2026-12-22 · Est 3 h
 
 - **Scope:** **Release-blocking.**
   - `site/privacy.html` adds the missing data and egress:
