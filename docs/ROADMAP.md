@@ -969,7 +969,7 @@ Deps LGL-R1 · Status done 2026-12-22 · Est 1 h
   docs/{TROUBLESHOOTING,CONFIGURATION,api-report/README}.md and CHANGELOG.md.
 
 #### LGL-R2c — Preview local data by profile before deletion
-Deps LGL-R2b · Status todo · Est 1 h
+Deps LGL-R2b · Status done 2026-12-22 · Est 1 h
 
 - **Scope:** add a read-only purge preview with explicit --dry-run and
   --profile or --all. Count local credential assignments, journal attempts,
