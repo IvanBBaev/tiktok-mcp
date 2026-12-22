@@ -153,6 +153,7 @@ export async function schedulePlanned(
         }
         if (req.planId !== undefined) {
           const consumed = consumePlan(
+            ctx.state,
             req.planId,
             req.expectation,
             api.clock,

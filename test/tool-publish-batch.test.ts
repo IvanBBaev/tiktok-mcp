@@ -14,7 +14,6 @@ import { createApiContext, type ApiContext } from '../src/api/context.js';
 import { createLogger } from '../src/core/log.js';
 import { consentMessage, type ConsentRequest } from '../src/mcp/consent.js';
 import { loadSettings } from '../src/core/settings.js';
-import { resetPlanStore } from '../src/mcp/plan-store.js';
 import type { ToolResult } from '../src/mcp/result.js';
 import { callTool, type ServerRuntime } from '../src/mcp/server.js';
 import {
@@ -52,7 +51,6 @@ async function withHarness<T>(
   fn: (h: Harness) => Promise<T>,
   allowPublic = false,
 ): Promise<T> {
-  resetPlanStore();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -140,7 +138,6 @@ async function withHarness<T>(
     };
     return await withFetch(stub, async () => fn({ clock, runtime, inits }));
   } finally {
-    resetPlanStore();
     await sandbox.cleanup();
   }
 }

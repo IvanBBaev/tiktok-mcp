@@ -1432,9 +1432,20 @@ export interface BucketState {
     tokens: number;
     updatedAt: number;
 }
+export interface PlanRecord {
+    digest: string;
+    fieldDigests?: ReadonlyMap<string, string>;
+    profile: string;
+    openId: string;
+    tool: string;
+    createdAt: number;
+    used: boolean;
+    fileIdentity?: string;
+}
 export declare class RuntimeState {
     readonly inFlight: Map<string, number>;
     readonly buckets: Map<string, BucketState>;
+    readonly plans: Map<string, PlanRecord>;
     readonly itemPlans: Map<string, BatchPlan>;
 }
 ```
@@ -1922,16 +1933,8 @@ export declare function startCredentialWatch(opts: CredentialWatchOptions): Cred
 
 ```ts
 import type { Clock } from "../core/clock.js";
-export interface PlanRecord {
-    digest: string;
-    fieldDigests?: ReadonlyMap<string, string>;
-    profile: string;
-    openId: string;
-    tool: string;
-    createdAt: number;
-    used: boolean;
-    fileIdentity?: string;
-}
+import type { PlanRecord, RuntimeState } from "../core/runtime-state.js";
+export type { PlanRecord } from "../core/runtime-state.js";
 export declare const PLAN_ID_PATTERN: RegExp;
 export interface PlanLimits {
     planTtlS: number;
@@ -1943,7 +1946,7 @@ export interface PlanStoreOptions {
 export declare const DEFAULT_PLAN_TTL_S = 600;
 export declare const DEFAULT_PLAN_MAX_OUTSTANDING = 32;
 export declare function mintPlanId(): string;
-export declare function storePlan(id: string, rec: PlanRecord, options?: PlanStoreOptions): void;
+export declare function storePlan({ plans }: RuntimeState, id: string, rec: PlanRecord, options?: PlanStoreOptions): void;
 export type ConsumeFailure = "unknown" | "expired" | "already_used" | "payload_mismatch" | "account_mismatch" | "tool_mismatch" | "file_changed";
 export interface PlanExpectation {
     digest: string;
@@ -1961,11 +1964,9 @@ type Refusal = {
 export type ConsumeResult = {
     ok: true;
 } | Refusal;
-export declare function verifyPlan(id: string, expect: PlanExpectation, clock: Clock, options?: PlanStoreOptions): ConsumeResult;
-export declare function consumePlan(id: string, expect: PlanExpectation, clock: Clock, options?: PlanStoreOptions): ConsumeResult;
-export declare function outstandingPlans(): number;
-export declare function resetPlanStore(): void;
-export {};
+export declare function verifyPlan(state: RuntimeState, id: string, expect: PlanExpectation, clock: Clock, options?: PlanStoreOptions): ConsumeResult;
+export declare function consumePlan(state: RuntimeState, id: string, expect: PlanExpectation, clock: Clock, options?: PlanStoreOptions): ConsumeResult;
+export declare function outstandingPlans({ plans }: RuntimeState): number;
 ```
 
 ## src-mcp-plan

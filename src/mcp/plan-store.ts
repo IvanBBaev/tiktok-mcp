@@ -8,7 +8,7 @@
  * did not change, that the token belongs to the same tool and account, that it
  * has not expired, and that it is used **at most once** (CC-E7).
  *
- * Deliberately in-process and non-persistent: a restart invalidates every
+ * Deliberately runtime-local and non-persistent: a restart invalidates every
  * outstanding plan and re-previewing is the *designed* recovery. Nothing here
  * touches the filesystem, the network or the wall clock — time always arrives
  * through the injected {@link Clock} (or through {@link PlanRecord.createdAt}),
@@ -22,36 +22,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 
 import type { Clock } from '../core/clock.js';
 
-/** One outstanding execution token. */
-export interface PlanRecord {
-  /** `sha256Hex(canonicalJson(fully resolved payload))` — see `mcp/plan.ts`. */
-  digest: string;
-  /** Resolved field fingerprints for diagnostics only. Never used to authorize a write. */
-  fieldDigests?: ReadonlyMap<string, string>;
-  /** Configured profile name the preview resolved to. */
-  profile: string;
-  /** `open_id` of the account the preview resolved to (never masked here). */
-  openId: string;
-  /** Tool name the preview was produced by, e.g. `tiktok_post_video`. */
-  tool: string;
-  /** `clock.now()` at mint time (epoch ms, CC-H2 — comparisons are numeric). */
-  createdAt: number;
-  /** Flipped by the first successful {@link consumePlan}; never flipped back. */
-  used: boolean;
-  /**
-   * The local file's identity at preview time (CC-D3) — size, mtime, device and
-   * inode, as one opaque string — or absent for a payload with no local file.
-   *
-   * Bound here rather than folded into {@link digest} on purpose. The digest is
-   * also the duplicate guard's key (§ 2.6.5), and a re-copied or re-touched file
-   * with the same bytes is the same post: an identity inside the digest would
-   * let the guard wave a genuine duplicate through. Nor is it ever sent
-   * upstream — it exists only so an apply can refuse a file that was swapped
-   * for another of the same size between the preview a user approved and the
-   * bytes about to leave.
-   */
-  fileIdentity?: string;
-}
+import type { PlanRecord, RuntimeState } from '../core/runtime-state.js';
+export type { PlanRecord } from '../core/runtime-state.js';
 
 /** `plan_` + 32 lowercase hex chars (TOOLS.md § 2.6.2). */
 export const PLAN_ID_PATTERN = /^plan_[0-9a-f]{32}$/;
@@ -75,9 +47,7 @@ export interface PlanLimits {
 }
 
 /**
- * Additive optional argument on the frozen CONTRACTS.md signatures: the
- * contract names `settings.planTtlS` / `settings.planMaxOutstanding` as
- * governing TTL and cap but gives the functions no way to receive them.
+ * Pass the configured TTL and cap through this argument.
  * Omitting it falls back to the documented defaults.
  */
 export interface PlanStoreOptions {
@@ -94,12 +64,6 @@ const DEFAULT_LIMITS: PlanLimits = Object.freeze({
   planTtlS: DEFAULT_PLAN_TTL_S,
   planMaxOutstanding: DEFAULT_PLAN_MAX_OUTSTANDING,
 });
-
-/**
- * The store. One `Map` for the life of the process, insertion-ordered, never
- * persisted, never shared between profiles (the record carries its own).
- */
-const plans = new Map<string, PlanRecord>();
 
 function limitsOf(options: PlanStoreOptions): PlanLimits {
   return options.limits ?? DEFAULT_LIMITS;
@@ -122,14 +86,14 @@ function isExpired(record: PlanRecord, now: number, ttlMs: number): boolean {
 }
 
 /** Reclaims every expired entry — the sweep-on-creation half of the policy. */
-function sweepExpired(now: number, ttlMs: number): void {
+function sweepExpired(plans: RuntimeState['plans'], now: number, ttlMs: number): void {
   for (const [id, record] of plans) {
     if (isExpired(record, now, ttlMs)) plans.delete(id);
   }
 }
 
 /** Evicts the oldest used plan, else the oldest plan, by `createdAt`; ties break on insertion order. */
-function evictOldest(): void {
+function evictOldest(plans: RuntimeState['plans']): void {
   // A used plan goes first: it can only ever answer `plan_not_found`, which an
   // unknown id answers too, while a live one still has a publish waiting on it.
   let oldestId: string | undefined;
@@ -166,17 +130,18 @@ export function mintPlanId(): string {
  * The record is copied — the caller cannot reach in later and flip `used`.
  */
 export function storePlan(
+  { plans }: RuntimeState,
   id: string,
   rec: PlanRecord,
   options: PlanStoreOptions = {},
 ): void {
   const limits = limitsOf(options);
-  sweepExpired(rec.createdAt, ttlMsOf(limits));
+  sweepExpired(plans, rec.createdAt, ttlMsOf(limits));
   // Re-storing a known id replaces it instead of counting twice.
   plans.delete(id);
   // Clamped: a cap below 1 would otherwise loop forever on an empty store.
   const cap = Math.max(1, Math.floor(limits.planMaxOutstanding));
-  while (plans.size >= cap) evictOldest();
+  while (plans.size >= cap) evictOldest(plans);
   plans.set(id, {
     ...rec,
     ...(rec.fieldDigests ? { fieldDigests: new Map(rec.fieldDigests) } : {}),
@@ -249,6 +214,7 @@ type LocatedPlan = { ok: true; record: PlanRecord } | Refusal;
  * distinction is invisible to callers.
  */
 function locatePlan(
+  { plans }: RuntimeState,
   id: string,
   expect: PlanExpectation,
   clock: Clock,
@@ -299,12 +265,13 @@ function locatePlan(
  * returns, so callers cannot reach in and flip `used` behind the store's back.
  */
 export function verifyPlan(
+  state: RuntimeState,
   id: string,
   expect: PlanExpectation,
   clock: Clock,
   options: PlanStoreOptions = {},
 ): ConsumeResult {
-  const located = locatePlan(id, expect, clock, options);
+  const located = locatePlan(state, id, expect, clock, options);
   return located.ok ? { ok: true } : located;
 }
 
@@ -322,12 +289,13 @@ export function verifyPlan(
  * read, and a concurrent apply may have consumed the plan in that window.
  */
 export function consumePlan(
+  state: RuntimeState,
   id: string,
   expect: PlanExpectation,
   clock: Clock,
   options: PlanStoreOptions = {},
 ): ConsumeResult {
-  const located = locatePlan(id, expect, clock, options);
+  const located = locatePlan(state, id, expect, clock, options);
   if (!located.ok) return located;
   // The mark is atomic because `locatePlan` handed back the record itself:
   // nothing is re-read between the check and the write, so there is no window
@@ -340,15 +308,6 @@ export function consumePlan(
  * Live plans, including consumed-but-not-yet-expired ones. Diagnostics only
  * (`outstanding` is already on the redaction allowlist); never a control input.
  */
-export function outstandingPlans(): number {
+export function outstandingPlans({ plans }: RuntimeState): number {
   return plans.size;
-}
-
-/**
- * Drops every plan. The process-wide `Map` is the store's whole identity, so
- * tests need a seam to isolate from each other — same pattern as
- * `resetTokenCache()` in `core/oauth.ts`. Not used in production code.
- */
-export function resetPlanStore(): void {
-  plans.clear();
 }

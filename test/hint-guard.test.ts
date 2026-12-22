@@ -45,7 +45,6 @@ import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
 import type { JournalAttempt } from '../src/mcp/journal.js';
-import { resetPlanStore } from '../src/mcp/plan-store.js';
 import {
   HINT_TYPES,
   MAX_HINTS,
@@ -438,7 +437,6 @@ function readCtx(env: Record<string, string> = {}): ToolCtx {
  * block resolves `open_id` through it) with the publish journal beside it.
  */
 async function withWriteCtx<T>(fn: (ctx: ToolCtx) => Promise<T>): Promise<T> {
-  resetPlanStore();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -470,7 +468,6 @@ async function withWriteCtx<T>(fn: (ctx: ToolCtx) => Promise<T>): Promise<T> {
     });
     return await fn({ state: new RuntimeState(), api, log: NOOP_LOGGER });
   } finally {
-    resetPlanStore();
     await sandbox.cleanup();
   }
 }

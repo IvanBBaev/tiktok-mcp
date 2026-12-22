@@ -46,7 +46,7 @@ import {
   resolvePublishBucket,
   takePublishToken,
 } from '../src/mcp/plan.js';
-import { PLAN_ID_PATTERN, resetPlanStore } from '../src/mcp/plan-store.js';
+import { PLAN_ID_PATTERN } from '../src/mcp/plan-store.js';
 import {
   MAX_HINTS,
   MAX_HINT_CHARS,
@@ -251,7 +251,6 @@ async function withCtx<T>(
   env: Record<string, string | undefined>,
   fn: (ctx: ToolCtx, dir: string, clock: MockClock) => Promise<T>,
 ): Promise<T> {
-  resetPlanStore();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -293,7 +292,6 @@ async function withCtx<T>(
       clock,
     );
   } finally {
-    resetPlanStore();
     await sandbox.cleanup();
   }
 }

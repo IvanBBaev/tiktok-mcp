@@ -583,7 +583,7 @@ made. When `privacy_level` is missing on a direct-post tool, the result is
   naturally. Control fields (`plan_id`, `force`, `wait_for_completion`) are not
   payload and **never enter the digest**. The duplicate guard's title hash
   reuses the same `canonicalJson()` — a second canonicalization must not exist.
-- **Store**: in-process `Map<plan_id, {digest, profile, open_id, tool,
+- **Store**: per-runtime `Map<plan_id, {digest, profile, open_id, tool,
   created_at, used}>` — **never persisted**; a server restart invalidating all
   plans is the *designed* recovery (the preview the human saw is gone —
   re-plan). Cap `TT_PLAN_MAX_OUTSTANDING` (32), oldest-evicted — used plans before live

@@ -87,6 +87,7 @@ export function mintPlan(
   const createdAt = ctx.api.clock.now();
   const planId = mintPlanId();
   storePlan(
+    ctx.state,
     planId,
     {
       digest: typeof binding === 'string' ? binding : binding.digest,
@@ -205,7 +206,7 @@ export async function confirmWrite(
       : undefined;
   }
 
-  const verdict = verifyPlan(planId, expectation, api.clock, planLimits(ctx));
+  const verdict = verifyPlan(ctx.state, planId, expectation, api.clock, planLimits(ctx));
   if (!verdict.ok) return planRefused(ctx, verdict.reason, verdict.differingFields);
 
   let answer: ConsentAnswer;
@@ -219,7 +220,7 @@ export async function confirmWrite(
   if (answer === 'approved') return undefined;
   if (answer === 'cancelled') return failed(consentCancelledError());
   // Voided, not merely refused: the same plan_id must not apply after a "no".
-  consumePlan(planId, expectation, api.clock, planLimits(ctx));
+  consumePlan(ctx.state, planId, expectation, api.clock, planLimits(ctx));
   return failed(consentDeclinedError());
 }
 
@@ -255,7 +256,13 @@ export async function runPlanGuards(
   const failed = (error: ToolError): ToolResult<never> => ({ ok: false, error });
 
   if (planId !== undefined) {
-    const verdict = verifyPlan(planId, expectation, api.clock, planLimits(ctx));
+    const verdict = verifyPlan(
+      ctx.state,
+      planId,
+      expectation,
+      api.clock,
+      planLimits(ctx),
+    );
     if (!verdict.ok) return planRefused(ctx, verdict.reason, verdict.differingFields);
   }
 
@@ -298,7 +305,13 @@ export async function runPlanGuards(
     if (refusal !== undefined) return refused(rateRefused(ctx, refusal));
 
     if (planId !== undefined) {
-      const consumed = consumePlan(planId, expectation, api.clock, planLimits(ctx));
+      const consumed = consumePlan(
+        ctx.state,
+        planId,
+        expectation,
+        api.clock,
+        planLimits(ctx),
+      );
       if (!consumed.ok)
         return refused(planRefused(ctx, consumed.reason, consumed.differingFields));
     }

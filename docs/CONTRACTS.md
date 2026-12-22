@@ -438,6 +438,11 @@ Authenticate webhook deliveries with the signature over the original body and th
 
 [`src/mcp/plan-store.ts`](api-report/README.md#src-mcp-plan-store)
 
+Each server runtime owns its outstanding plans. Sessions of the same runtime
+share the store and its cap. Another runtime sees an unknown plan even when
+the account, tool and payload match. A scheduled replay verifies its fresh
+preview against the queue runner's own store.
+
 **A plan is applicable on `[createdAt, createdAt + planTtlS·1000)`.** The bound is
 exclusive at the top and shared by three call sites — `consumePlan`, the sweep in
 `storePlan`, and `planExpiresAt()` in `mcp/plan.ts` — so the instant printed in the

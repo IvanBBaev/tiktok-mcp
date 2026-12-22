@@ -30,7 +30,7 @@ import { isTikTokError } from '../src/core/errors.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings, type Settings } from '../src/core/settings.js';
 import type { AnyToolSpec, ToolCtx } from '../src/mcp/define.js';
-import { mintPlanId, resetPlanStore, storePlan } from '../src/mcp/plan-store.js';
+import { mintPlanId, storePlan } from '../src/mcp/plan-store.js';
 import type { ToolResult } from '../src/mcp/result.js';
 import {
   cancelRevokedPublishes,
@@ -83,7 +83,6 @@ async function withHarness<T>(
   env: Record<string, string>,
   fn: (h: Harness) => Promise<T>,
 ): Promise<T> {
-  resetPlanStore();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -153,7 +152,6 @@ async function withHarness<T>(
       }),
     );
   } finally {
-    resetPlanStore();
     await sandbox.cleanup();
   }
 }
@@ -639,7 +637,7 @@ function planFor(
 ): Scripted {
   return () => {
     const planId = mintPlanId();
-    storePlan(planId, {
+    storePlan(h.runtime.state, planId, {
       digest: 'digest',
       profile: 'DEFAULT',
       openId: record.openId ?? 'test-open-id-DEFAULT',

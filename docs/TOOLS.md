@@ -243,7 +243,7 @@ surface. The presence of `plan_id` alone selects the step:
   undefined ≡ omitted). Control fields (`plan_id`, `force`,
   `wait_for_completion`, `run_at`) are not payload and never enter the digest. The
   duplicate guard (§ 2.6.5) reuses the same function.
-- **Store:** in-process memory only, never persisted — a server restart
+- **Store:** in memory for one server runtime only, never persisted — a server restart
   invalidates all plans, and re-preview is the *designed* recovery.
   `Map<plan_id, { digest, profile, open_id, tool, created_at, used }>`; cap
   `TT_PLAN_MAX_OUTSTANDING` = 32 (oldest evicted, used plans before live ones); TTL `TT_PLAN_TTL_S` = 600.
@@ -1342,7 +1342,7 @@ Notes:
   | Code | Retryable | Message text (normative) |
   |---|---|---|
   | `invalid_params` | no | "items[<i>].args.<field>: set on the batch call, not on an item" for a control field inside an item; also for a malformed `plan_id`. |
-  | `plan_not_found` | no | (§ 3.0) — also for a batch plan this process no longer remembers. |
+  | `plan_not_found` | no | (§ 3.0) — also for a batch plan this runtime no longer remembers. |
   | `plan_mismatch` | no | (§ 3.0) — the items differ from the previewed list; the plan stays valid. |
 
 ### 3.16 `tiktok_get_video_analytics`

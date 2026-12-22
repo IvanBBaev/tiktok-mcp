@@ -68,12 +68,7 @@ import {
   resolvePublishBucket,
   takePublishToken,
 } from '../src/mcp/plan.js';
-import {
-  verifyPlan,
-  outstandingPlans,
-  PLAN_ID_PATTERN,
-  resetPlanStore,
-} from '../src/mcp/plan-store.js';
+import { verifyPlan, outstandingPlans, PLAN_ID_PATTERN } from '../src/mcp/plan-store.js';
 import {
   HINT_TYPES,
   MAX_HINTS,
@@ -399,7 +394,6 @@ async function withCtx<T>(
    */
   refresh: () => Promise<string> = () => Promise.resolve('test-access-token-DEFAULT'),
 ): Promise<T> {
-  resetPlanStore();
   const sandbox = await fsSandbox();
   try {
     const envFile = join(sandbox.dir, '.tiktok-mcp.env');
@@ -448,7 +442,6 @@ async function withCtx<T>(
       clock,
     );
   } finally {
-    resetPlanStore();
     await sandbox.cleanup();
   }
 }
@@ -1358,6 +1351,21 @@ test('changing an argument after the preview invalidates the plan', async () => 
   });
 });
 
+test('a different runtime cannot spend a preview for the same account and payload', async () => {
+  await withCtx({}, async (ctx) => {
+    const stub = fakeApi();
+    await withFetch(stub, async () => {
+      const preview = previewOf(await run(ctx, previewArgs()));
+      const args = previewArgs({ plan_id: preview.plan_id });
+      const refused = await run({ ...ctx, state: new RuntimeState() }, args);
+      assert.equal(errorOf(refused).code, 'plan_not_found');
+      assert.equal(countPath(stub, INIT_PATH), 0);
+      appliedOf(await run(ctx, args));
+      assert.equal(countPath(stub, INIT_PATH), 1);
+    });
+  });
+});
+
 test('an unknown plan_id is plan_not_found', async () => {
   await withCtx({}, async (ctx) => {
     const stub = fakeApi();
@@ -1614,7 +1622,7 @@ test('cc-h1: a plan that expires inside the duplicate-guard read is refused at s
     // Nothing was dispatched, and the expired entry is gone rather than left
     // behind for a later call to trip over.
     assert.equal(countPath(stub, INIT_PATH), 0);
-    assert.equal(outstandingPlans(), 0);
+    assert.equal(outstandingPlans(ctx.state), 0);
   });
 });
 
@@ -3885,11 +3893,14 @@ test('legacy digest-only plans still match and cannot disclose field values', as
     const openId = 'preview-account';
     const { planId } = mintPlan(ctx, tool, binding.digest, openId);
     const expected = { ...binding, profile, openId, tool };
-    assert.deepEqual(verifyPlan(planId, expected, clock), { ok: true });
-    assert.deepEqual(verifyPlan(planId, { ...expected, digest: 'different' }, clock), {
-      ok: false,
-      reason: 'payload_mismatch',
-    });
+    assert.deepEqual(verifyPlan(ctx.state, planId, expected, clock), { ok: true });
+    assert.deepEqual(
+      verifyPlan(ctx.state, planId, { ...expected, digest: 'different' }, clock),
+      {
+        ok: false,
+        reason: 'payload_mismatch',
+      },
+    );
     return Promise.resolve();
   });
 });

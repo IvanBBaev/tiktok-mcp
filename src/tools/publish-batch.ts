@@ -372,6 +372,7 @@ async function applyBatch(
       return declined;
     }
     const consumed = consumePlan(
+      ctx.state,
       planId,
       batchExpectation(items, ctx),
       api.clock,

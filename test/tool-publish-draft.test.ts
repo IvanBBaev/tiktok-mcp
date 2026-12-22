@@ -45,7 +45,7 @@ import {
   resolvePublishBucket,
   takePublishToken,
 } from '../src/mcp/plan.js';
-import { PLAN_ID_PATTERN, resetPlanStore } from '../src/mcp/plan-store.js';
+import { PLAN_ID_PATTERN } from '../src/mcp/plan-store.js';
 import type { Hint, ToolError, ToolResult } from '../src/mcp/result.js';
 import type {
   AppliedData,
@@ -253,7 +253,6 @@ async function withCtx<T>(
   env: Record<string, string | undefined>,
   fn: (ctx: ToolCtx, box: Sandbox, clock: MockClock) => Promise<T>,
 ): Promise<T> {
-  resetPlanStore();
   const sandbox = await fsSandbox();
   try {
     const media = join(sandbox.dir, 'media');
@@ -298,7 +297,6 @@ async function withCtx<T>(
       clock,
     );
   } finally {
-    resetPlanStore();
     await sandbox.cleanup();
   }
 }

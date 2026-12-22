@@ -167,6 +167,7 @@ async function applyEntry(
     const planId = data.plan_id;
 
     const verdict = verifyPlan(
+      runtime.state,
       planId,
       {
         digest: entry.payload_digest,
