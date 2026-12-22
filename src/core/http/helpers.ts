@@ -1,0 +1,113 @@
+import { redactText } from '../redact.js';
+
+/** Length cap for the body snippet carried in a CC-B2 error message. */
+const BODY_SNIPPET_MAX = 200;
+
+/** Length cap for upstream free text quoted into an error message. */
+export const UPSTREAM_TEXT_MAX = 200;
+
+// ---------------------------------------------------------------------------
+// internals: logging, small helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * The only form of a URL that may appear in a log line, an error message or an
+ * exception: `origin + pathname`. The query string of an `upload_url` carries
+ * the `upload_token`, and userinfo carries credentials — both live outside this
+ * projection (SECURITY.md § 2.5). An unparsable input yields a placeholder
+ * rather than an echo of the raw value.
+ */
+export function safeUrlText(raw: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return '<unparsable url>';
+  }
+  // Opaque-origin schemes (`data:`, `ftp:`) stringify their origin as "null".
+  const origin =
+    parsed.origin === 'null' ? `${parsed.protocol}//${parsed.host}` : parsed.origin;
+  return `${origin}${parsed.pathname}`;
+}
+
+export function asRecord(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return undefined;
+  return value as Record<string, unknown>;
+}
+
+export function asString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** CC-B2: a body that is not JSON is an outcome, not an exception. */
+/**
+ * TikTok ids are int64 and some arrive as bare JSON numbers
+ * (`publicaly_available_post_id`). Past 2^53 a `number` silently rounds to a
+ * different id, so an integer that does not fit is kept as its exact source
+ * digits instead — the one lossless representation. Uses the reviver's
+ * source-text context (Node 22+).
+ */
+function keepUnsafeIntegers(
+  _key: string,
+  value: unknown,
+  context: { source: string },
+): unknown {
+  return typeof value === 'number' &&
+    !Number.isSafeInteger(value) &&
+    /^-?\d+$/.test(context.source)
+    ? context.source
+    : value;
+}
+
+export function parseJsonBody(
+  text: string,
+): { ok: true; value: unknown } | { ok: false } {
+  if (text.trim() === '') return { ok: false };
+  try {
+    return {
+      ok: true,
+      value: JSON.parse(
+        text,
+        keepUnsafeIntegers as Parameters<typeof JSON.parse>[1],
+      ) as unknown,
+    };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * Whitespace-collapsed and redacted — in that order, and BEFORE any caller
+ * truncates. `redactText` scrubs registered secrets by exact match, so a token
+ * the length cap cuts in half is no longer a match and its surviving prefix
+ * would reach the message; `TikTokError` redacting again on construction cannot
+ * put it back together. Redaction is idempotent, so the later pass is free.
+ */
+function redactSnippet(text: string): string {
+  return redactText(text).replace(/\s+/g, ' ').trim();
+}
+
+/** Whitespace-collapsed, redacted, length-capped body excerpt for a CC-B2 message. */
+export function bodySnippet(text: string): string {
+  const oneLine = redactSnippet(text);
+  if (oneLine === '') return '<empty body>';
+  return oneLine.length <= BODY_SNIPPET_MAX
+    ? oneLine
+    : `${oneLine.slice(0, BODY_SNIPPET_MAX)}…[truncated]`;
+}
+
+export function cap(text: string, max: number): string {
+  const oneLine = redactSnippet(text);
+  return oneLine.length <= max ? oneLine : `${oneLine.slice(0, max)}…`;
+}
+
+/**
+ * An upstream-supplied identifier on its way into an error message. An
+ * `error.code` or a `log_id` is as unbounded as any other string TikTok sends,
+ * so `UPSTREAM_TEXT_MAX` has to bind on those too: the human-readable message
+ * is not the only field a hostile or broken server controls.
+ */
+export function upstreamText(value: string | undefined): string | undefined {
+  return value === undefined ? undefined : cap(value, UPSTREAM_TEXT_MAX);
+}

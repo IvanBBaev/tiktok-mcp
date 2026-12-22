@@ -116,6 +116,11 @@ export default tseslint.config(
         {
           zones: [
             {
+              target: ['./src/api', './src/mcp', './src/runtime.ts'],
+              from: './src/core/http',
+              message: 'Import the HTTP client through core/http.js.',
+            },
+            {
               target: './src/core',
               from: ['./src/api', './src/mcp', './src/tools', './src/cli'],
               message:
@@ -136,6 +141,7 @@ export default tseslint.config(
               from: [
                 './src/cli',
                 './src/core/http.ts',
+                './src/core/http',
                 './src/core/oauth.ts',
                 './src/runtime.ts',
               ],
@@ -143,7 +149,7 @@ export default tseslint.config(
             },
             {
               target: './src/cli',
-              from: './src/core/http.ts',
+              from: ['./src/core/http.ts', './src/core/http'],
               message: 'CLI requests belong in the API layer.',
             },
           ],
@@ -212,7 +218,13 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['**/core/http.*', '**/core/oauth.*', '**/cli/**', '**/runtime.*'],
+              group: [
+                '**/core/http.*',
+                '**/core/http/**',
+                '**/core/oauth.*',
+                '**/cli/**',
+                '**/runtime.*',
+              ],
               message: 'Tools must use API operations and the injected context.',
             },
           ],
@@ -228,7 +240,7 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['**/core/http.*'],
+              group: ['**/core/http.*', '**/core/http/**'],
               message: 'CLI requests belong in the API layer.',
             },
           ],

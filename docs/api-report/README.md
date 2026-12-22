@@ -967,11 +967,8 @@ export declare function isTikTokError(e: unknown): e is TikTokError;
 [`src/core/http.ts`](../../src/core/http.ts)
 
 ```ts
-import type { LookupAddress } from "node:dns";
-import type { LookupFunction } from "node:net";
-import { Agent } from "undici";
-import { type Clock } from "./clock.js";
-import { type Logger } from "./log.js";
+import type { Clock } from "./clock.js";
+import type { Logger } from "./log.js";
 export type RetryClass = "read" | "init" | "chunk";
 export type EgressKind = "api" | "upload" | "oembed";
 export type LookupFn = typeof import("node:dns").lookup;
@@ -1015,15 +1012,193 @@ export interface PutChunkOptions {
     contentLength?: number;
     maxConcurrent?: number;
 }
-export declare function assertAllowedUrl(url: string, kind: EgressKind): URL;
+export { assertAllowedUrl } from "./http/egress.js";
+export { pinnedAgent, pinnedLookup, outboundLookup } from "./http/dns.js";
+export { hostSlotsInUse, OEMBED_MAX_BYTES } from "./http/transport.js";
+export { ttRequest, oauthRequest, putChunk } from "./http/index.js";
+```
+
+## src-core-http-dns
+
+[`src/core/http/dns.ts`](../../src/core/http/dns.ts)
+
+```ts
+import { type LookupFunction } from "node:net";
+import type { LookupFn } from "../http.js";
+import type { Logger } from "../log.js";
+import type { LookupAddress } from "node:dns";
+import { Agent } from "undici";
+export declare function preflightDns(hostname: string, lookup: LookupFn | undefined, logger: Logger, fields: Record<string, unknown>): Promise<readonly LookupAddress[] | undefined>;
 export declare function pinnedAgent(addresses: readonly LookupAddress[]): Agent;
 export declare function pinnedLookup(addresses: readonly LookupAddress[]): LookupFunction;
 export declare function outboundLookup(enabled: boolean, env: NodeJS.ProcessEnv, lookup: LookupFn): LookupFn | undefined;
-export declare function hostSlotsInUse(): Record<string, number>;
-export declare const OEMBED_MAX_BYTES: number;
+```
+
+## src-core-http-egress
+
+[`src/core/http/egress.ts`](../../src/core/http/egress.ts)
+
+```ts
+import type { EgressKind } from "../http.js";
+import type { Logger } from "../log.js";
+export declare function assertAllowedUrl(url: string, kind: EgressKind): URL;
+export declare function guardOauthUrl(raw: string, allowLoopbackOrigin: boolean, logger: Logger, fields: Record<string, unknown>): URL;
+export declare function guardUrl(raw: string, kind: EgressKind, logger: Logger, fields: Record<string, unknown>): URL;
+```
+
+## src-core-http-envelope
+
+[`src/core/http/envelope.ts`](../../src/core/http/envelope.ts)
+
+```ts
+import type { RawResponse } from "./transport.js";
+import { type FailureContext } from "./errors.js";
+import { type Outcome } from "./retry.js";
+export declare function decodeEnvelope<T>(raw: RawResponse, ctx: FailureContext): Outcome<T>;
+```
+
+## src-core-http-errors
+
+[`src/core/http/errors.ts`](../../src/core/http/errors.ts)
+
+```ts
+import { TikTokError, type ErrorKind } from "../errors.js";
+import type { RetryClass } from "../http.js";
+import type { Clock } from "../clock.js";
+import type { Outcome } from "./retry.js";
+import type { RawResponse } from "./transport.js";
+export declare function egressBlocked(reason: string, shownUrl: string): TikTokError;
+export interface FailureContext {
+    readonly oembed?: boolean;
+    readonly retryClass: RetryClass;
+    readonly shownUrl: string;
+    readonly method: string;
+    readonly clock: Clock;
+    readonly timeoutMs: number;
+    readonly oauth?: true;
+}
+export declare function reconcileHint(ctx: FailureContext): string;
+export declare function transportFailure(cause: unknown, ctx: FailureContext): TikTokError;
+export declare function timeoutFailure(ctx: FailureContext): TikTokError;
+export declare function gatewayAmbiguousFailure(status: number, ctx: FailureContext): Outcome<never>;
+export declare function malformedDataFailure(raw: RawResponse, ctx: FailureContext): Outcome<never>;
+export declare function initGatewayStatus(status: number): boolean;
+export declare function rateLimitFailure(opts: {
+    status: number;
+    apiCode: string | undefined;
+    logId: string | undefined;
+    waitMs: number;
+    ctx: FailureContext;
+}): TikTokError;
+export declare function upstreamFailure(opts: {
+    kind: ErrorKind;
+    message: string;
+    retryable: boolean;
+    apiCode?: string;
+    logId?: string;
+    remediation?: string;
+}): TikTokError;
+```
+
+## src-core-http-helpers
+
+[`src/core/http/helpers.ts`](../../src/core/http/helpers.ts)
+
+```ts
+export declare const UPSTREAM_TEXT_MAX = 200;
+export declare function safeUrlText(raw: string): string;
+export declare function asRecord(value: unknown): Record<string, unknown> | undefined;
+export declare function asString(value: unknown): string | undefined;
+export declare function parseJsonBody(text: string): {
+    ok: true;
+    value: unknown;
+} | {
+    ok: false;
+};
+export declare function bodySnippet(text: string): string;
+export declare function cap(text: string, max: number): string;
+export declare function upstreamText(value: string | undefined): string | undefined;
+```
+
+## src-core-http-index
+
+[`src/core/http/index.ts`](../../src/core/http/index.ts)
+
+```ts
+import type { TtRequestOptions, OauthRequestOptions, PutChunkOptions, ChunkPutResult } from "../http.js";
 export declare function ttRequest<T>(opts: TtRequestOptions): Promise<T>;
 export declare function oauthRequest<T>(opts: OauthRequestOptions): Promise<T>;
 export declare function putChunk(opts: PutChunkOptions): Promise<ChunkPutResult>;
+```
+
+## src-core-http-retry
+
+[`src/core/http/retry.ts`](../../src/core/http/retry.ts)
+
+```ts
+import type { Clock } from "../clock.js";
+import { TikTokError } from "../errors.js";
+import type { RetryClass } from "../http.js";
+import type { Logger } from "../log.js";
+export declare const RETRY_AFTER_MAX_MS = 30000;
+export declare function sleepUntil(clock: Clock, deadlineMs: number, signal?: AbortSignal): Promise<void>;
+export declare function parseRetryAfterMs(header: string | null, nowMs: number): number | undefined;
+export declare function waitForAttempt(opts: {
+    attempt: number;
+    retryAfterMs: number | undefined;
+    remainingBudgetMs: number;
+    random: () => number;
+}): number;
+export type Outcome<T> = {
+    readonly ok: true;
+    readonly value: T;
+} | {
+    readonly ok: false;
+    readonly error: TikTokError;
+    readonly retryable: boolean;
+    readonly retryAfterMs: number | undefined;
+    readonly status?: number;
+};
+export declare function isRetryableStatus(status: number): boolean;
+export declare function outcomeFromThrow<T>(error: unknown): Outcome<T>;
+export declare function withRetries<T>(opts: {
+    attempts: number;
+    retryClass: RetryClass;
+    clock: Clock;
+    logger: Logger;
+    random: () => number;
+    budgetDeadlineMs: number;
+    signal?: AbortSignal;
+    fields: Record<string, unknown>;
+}, attempt: (attemptNo: number) => Promise<Outcome<T>>): Promise<T>;
+```
+
+## src-core-http-transport
+
+[`src/core/http/transport.ts`](../../src/core/http/transport.ts)
+
+```ts
+import { type FailureContext } from "./errors.js";
+import type { LookupAddress } from "node:dns";
+export declare function hostSlotsInUse(): Record<string, number>;
+export interface RawResponse {
+    readonly status: number;
+    readonly headers: Headers;
+    readonly bodyText: string;
+}
+type RequestBody = string | Uint8Array | ReadableStream<Uint8Array>;
+export interface RequestSpec {
+    readonly method: string;
+    readonly headers: Record<string, string>;
+    readonly body?: RequestBody;
+    readonly duplex?: "half";
+}
+export declare function performRequest(target: URL, spec: RequestSpec, ctx: FailureContext & {
+    signal?: AbortSignal;
+    maxConcurrent?: number;
+}, pin: readonly LookupAddress[] | undefined): Promise<RawResponse>;
+export declare const OEMBED_MAX_BYTES: number;
+export {};
 ```
 
 ## src-core-json

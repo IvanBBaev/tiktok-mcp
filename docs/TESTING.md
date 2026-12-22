@@ -318,7 +318,7 @@ and left alone.
 
 `test/harness/fixtures.ts` turns a fixture back into a real round trip through
 the production code. Both directions come out of a *single* call, which is not a
-coincidence: `core/http.ts` reads `globalThis.fetch` off the global at call time
+coincidence: `core/http/transport.ts` reads `globalThis.fetch` off the global at call time
 and `src/api/*` exports no standalone response parser, so driving the api
 function against a scripted stub is the only seam there is — and it is the seam
 that makes the request assertion available in the same breath. (The section
@@ -896,6 +896,7 @@ both the gate and its self-tests in `test/manifest.test.ts`):
 | `src/api/upload.ts` | 98 | 98 | 100 |
 | `src/mcp/plan-store.ts` | 98 | 98 | 100 |
 | `src/core/http.ts` | 98 | 98 | 100 |
+| `src/core/http/**` | 98 | 98 | 100 |
 | `src/core/config.ts` | 98 | 98 | 100 |
 | `src/core/settings.ts` | 98 | 98 | 100 |
 | `src/mcp/journal.ts` | 98 | 98 | 100 |
