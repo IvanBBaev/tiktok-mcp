@@ -731,6 +731,11 @@ Deps — · Status todo · Est 3 h
   - Verify the signature for every profile's app, not only the first. Each
     profile may carry its own app, so this is a functional bug (DECISIONS.md,
     security Q3).
+- **Shared:** src/mcp/{webhook,http}.ts, test/{webhook,mcp-http}.test.ts,
+  docs/{CONFIGURATION,SECURITY,api-report/README}.md and CHANGELOG.md.
+- **Integration:** CC-F4 currently supplies one global app pair. Keep that
+  credential contract intact and verify all distinct identities supplied
+  to the receiver. Per-profile credential storage requires a separate change.
 
 #### SEC-R6 — Bounded response bodies
 Deps ARC-R1 · Status done 2026-12-22 · Est 2 h
