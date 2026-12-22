@@ -1094,6 +1094,13 @@ Deps — · Status done 2026-12-22 · Est 0.5 h
   keep the fetch stub scoped to the login test.
 - **Owns:** test/login.test.ts.
 
+#### QA-R4b — Bound test duration and remove the duplicate suite in check
+Deps REL-R2 · Status todo · Est 0.5 h
+
+- **Scope:** apply a 60-second default timeout in both test commands and
+  run the suite once with coverage inside the local check gate.
+- **Shared:** package.json, docs/TESTING.md.
+
 #### QA-R4 — Harden CI hygiene and cut its cost
 Deps REL-R2 · Status todo · Est 3 h
 
