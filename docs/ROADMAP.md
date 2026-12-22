@@ -773,6 +773,9 @@ Deps SEC-R5 · Status todo · Est 2 h
 Deps — · Status todo · Est 2 h
 
 - **Scope:** mark oEmbed as deprecated upstream and add an Embed Player option.
+- **Shared:** src/{api,tools}/embed.ts, src/mcp/server.ts, test/{embed,manifest}.test.ts,
+  README.md, site/index.html, CHANGELOG.md, docs/tool-manifest.json,
+  docs/{TOOLS,TIKTOK-API,CONTRACTS,api-report/README}.md.
 
 #### PLT-R8 — Align the upload size cap and small doc drifts
 Deps — · Status done 2026-12-22 · Est 1 h
