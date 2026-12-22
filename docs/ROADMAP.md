@@ -699,7 +699,7 @@ Deps ARC-R4 · Status todo · Est 4 h
 - **Scope:** move the write-safety modules out of `src/mcp/`.
 
 #### ARC-R9a — Separate doctor checks and report rendering
-Deps ARC-R1 · Status todo · Est 2 h
+Deps ARC-R1 · Status done 2026-12-22 · Est 2 h
 
 - **Scope:** move the diagnostic checks, shared finding helpers and renderers
   into focused modules. Keep the existing command, registration order,
