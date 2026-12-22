@@ -716,7 +716,7 @@ Deps — · Status done 2026-12-22 · Est 2 h
   docs/api-report/README.md and CHANGELOG.md.
 
 #### SEC-R4 — Authenticate or document the schedule store
-Deps — · Status todo · Est 3 h
+Deps — · Status done 2026-12-22 · Est 3 h
 
 - **Scope:** `run-queue` runs `schedule.json` entries as already consented.
   Document the trust boundary: write access to the env directory equals
