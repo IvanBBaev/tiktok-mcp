@@ -116,6 +116,11 @@ export default tseslint.config(
         {
           zones: [
             {
+              target: ['./src/api', './src/mcp', './src/cli', './src/runtime.ts'],
+              from: './src/core/oauth',
+              message: 'Import OAuth operations through core/oauth.js.',
+            },
+            {
               target: ['./src/api', './src/mcp', './src/runtime.ts'],
               from: './src/core/http',
               message: 'Import the HTTP client through core/http.js.',
@@ -143,6 +148,7 @@ export default tseslint.config(
                 './src/core/http.ts',
                 './src/core/http',
                 './src/core/oauth.ts',
+                './src/core/oauth',
                 './src/runtime.ts',
               ],
               message: 'Tools must use API operations and the injected context.',
@@ -222,6 +228,7 @@ export default tseslint.config(
                 '**/core/http.*',
                 '**/core/http/**',
                 '**/core/oauth.*',
+                '**/core/oauth/**',
                 '**/cli/**',
                 '**/runtime.*',
               ],

@@ -1279,10 +1279,41 @@ export declare function boundPortOf(address: AddressInfo | string | null, fallba
 [`src/core/oauth.ts`](../../src/core/oauth.ts)
 
 ```ts
-import { type Clock } from "./clock.js";
-import { type LookupFn } from "./http.js";
-import { type Logger } from "./log.js";
-import { type Settings } from "./settings.js";
+import { type CallSeams } from "./oauth/authorization.js";
+export { type TokenSet, type BuildAuthUrlOptions, type ExchangeCodeOptions, pkceChallenge, buildAuthUrl, exchangeCode, } from "./oauth/authorization.js";
+export interface RefreshDeps extends CallSeams {
+    force?: boolean;
+    env?: NodeJS.ProcessEnv;
+    rename?: (from: string, to: string) => Promise<void>;
+}
+export interface RevokeOutcome {
+    readonly profile: string;
+    readonly envFilePath: string;
+    readonly upstream: "none" | "revoked" | "unconfirmed";
+    readonly cleared: boolean;
+}
+export type RevokeDeps = CallSeams & {
+    env?: NodeJS.ProcessEnv;
+    rename?: (from: string, to: string) => Promise<void>;
+};
+export declare function resetTokenCache(): void;
+export declare function ensureFreshAccessToken(profile: string, deps?: RefreshDeps): Promise<string>;
+export declare function revokeToken(profile: string, deps?: RevokeDeps): Promise<RevokeOutcome>;
+export type ForgetOutcome = "cleared" | "absent" | "other-account" | "unwritable";
+export declare function forgetRevokedProfile(profile: string, openId: string, deps?: RevokeDeps): Promise<ForgetOutcome>;
+```
+
+## src-core-oauth-authorization
+
+[`src/core/oauth/authorization.ts`](../../src/core/oauth/authorization.ts)
+
+```ts
+import { type Clock } from "../clock.js";
+import { oauthRequest, type LookupFn } from "../http.js";
+import type { Logger } from "../log.js";
+import type { Settings } from "../settings.js";
+export declare const API_ORIGIN = "https://open.tiktokapis.com";
+export declare const TOKEN_PATH = "/v2/oauth/token/";
 export interface TokenSet {
     accessToken: string;
     accessExpiresAt: string;
@@ -1291,7 +1322,7 @@ export interface TokenSet {
     openId: string;
     scopes: string[];
 }
-interface CallSeams {
+export interface CallSeams {
     clock?: Clock;
     logger?: Logger;
     signal?: AbortSignal;
@@ -1313,34 +1344,25 @@ export interface ExchangeCodeOptions extends CallSeams {
     verifier: string;
     redirectUri: string;
 }
-export interface RefreshDeps extends CallSeams {
-    force?: boolean;
-    env?: NodeJS.ProcessEnv;
-    rename?: (from: string, to: string) => Promise<void>;
-}
-export interface RevokeOutcome {
-    readonly profile: string;
-    readonly envFilePath: string;
-    readonly upstream: "none" | "revoked" | "unconfirmed";
-    readonly cleared: boolean;
-}
-export type RevokeDeps = CallSeams & {
-    env?: NodeJS.ProcessEnv;
-    rename?: (from: string, to: string) => Promise<void>;
-};
 export declare function pkceChallenge(verifier: string): string;
+export declare function originFor(settings: Settings | undefined, fallback: string): string;
 export declare function buildAuthUrl(opts: BuildAuthUrlOptions): {
     url: string;
     state: string;
     verifier: string;
 };
+export interface RawTokenResponse {
+    access_token?: unknown;
+    expires_in?: unknown;
+    open_id?: unknown;
+    refresh_expires_in?: unknown;
+    refresh_token?: unknown;
+    scope?: unknown;
+    token_type?: unknown;
+}
+export declare function toTokenSet(raw: RawTokenResponse, nowMs: number): TokenSet;
+export declare function requestOptions(seams: CallSeams, origin: string, path: string, body: Record<string, string>): Parameters<typeof oauthRequest>[0];
 export declare function exchangeCode(opts: ExchangeCodeOptions): Promise<TokenSet>;
-export declare function resetTokenCache(): void;
-export declare function ensureFreshAccessToken(profile: string, deps?: RefreshDeps): Promise<string>;
-export declare function revokeToken(profile: string, deps?: RevokeDeps): Promise<RevokeOutcome>;
-export type ForgetOutcome = "cleared" | "absent" | "other-account" | "unwritable";
-export declare function forgetRevokedProfile(profile: string, openId: string, deps?: RevokeDeps): Promise<ForgetOutcome>;
-export {};
 ```
 
 ## src-core-redact

@@ -21,6 +21,13 @@ test('tools and commands cannot call the HTTP client directly', async () => {
   }
   const both = ['import-x/no-restricted-paths', 'no-restricted-imports'];
   const tools = 'src/tools/user.ts';
+  assert.deepEqual(
+    await violations(
+      'src/cli/login.ts',
+      "import { exchangeCode } from '../core/oauth/authorization.js';",
+    ),
+    ['import-x/no-restricted-paths'],
+  );
   for (const path of [tools, 'src/cli/login.ts']) {
     assert.deepEqual(
       await violations(path, "import { ttRequest } from '../core/http.js';"),
@@ -31,7 +38,12 @@ test('tools and commands cannot call the HTTP client directly', async () => {
       [],
     );
   }
-  for (const path of ['../core/oauth.js', '../cli/index.js', '../runtime.js']) {
+  for (const path of [
+    '../core/oauth.js',
+    '../core/oauth/authorization.js',
+    '../cli/index.js',
+    '../runtime.js',
+  ]) {
     assert.deepEqual(await violations(tools, "import '" + path + "';"), both);
   }
   assert.deepEqual(

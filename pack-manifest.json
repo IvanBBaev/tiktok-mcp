@@ -79,6 +79,8 @@
     "build/src/core/net.js",
     "build/src/core/oauth.d.ts",
     "build/src/core/oauth.js",
+    "build/src/core/oauth/authorization.d.ts",
+    "build/src/core/oauth/authorization.js",
     "build/src/core/redact.d.ts",
     "build/src/core/redact.js",
     "build/src/core/settings.d.ts",
