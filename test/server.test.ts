@@ -87,6 +87,7 @@ function apiContext(profile: string, set: Settings): ApiContext {
     settings: set,
     log: NOOP_LOGGER,
     clock: systemClock,
+    concurrency: { limit: 4, slots: new Map() },
     getAccessToken: () => Promise.resolve('test-access-token-DEFAULT'),
   };
 }

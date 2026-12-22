@@ -119,6 +119,7 @@ function apiContext(profile: string, settings: Settings, log: Logger): ApiContex
     settings,
     log,
     clock: systemClock,
+    concurrency: { limit: 4, slots: new Map() },
     getAccessToken: () => Promise.resolve('test-access-token-DEFAULT'),
   };
 }

@@ -148,6 +148,10 @@ the other.
 
 [`src/core/http.ts`](api-report/README.md#src-core-http)
 
+Bounded requests carry a concurrency limit and the runtime's host queues
+together. Separate runtimes never wait for each other's slots. OAuth requests
+bypass these queues.
+
 **Failure codes (contract — callers and `mcp/result` branch on them).**
 `egress_blocked` (kind `validation`, never retryable — also raised when a
 redirect is refused, CC-B6); `network_ambiguous` (an `init` whose transport

@@ -87,8 +87,9 @@ export async function buildServerRuntime(
   // Always overlay live credentials. Capturing the startup overlay here would
   // let its stale tokens mask login, rotation or revocation in another process.
   const readProfiles = () => readCredentialProfiles({ envFilePath, env: processEnv });
+  const state = new RuntimeState();
   const runtime: ServerRuntime = {
-    state: new RuntimeState(),
+    state,
     settings: effective,
     log,
     // Listings hide unavailable credentials. The watcher and queue must see
@@ -98,6 +99,7 @@ export async function buildServerRuntime(
     createContext: (profile) =>
       Promise.resolve(
         createApiContext({
+          hostSlots: state.hostSlots,
           profile,
           settings: effective,
           log,

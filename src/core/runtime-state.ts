@@ -50,6 +50,21 @@ export interface PlanRecord {
   fileIdentity?: string;
 }
 
+/**
+ * Per-host concurrency (ARCHITECTURE § 6 item 4). One entry per hostname with
+ * an attempt in flight or queued; it is deleted once both drop to zero, so the
+ * map holds nothing between calls.
+ */
+export interface HostSlots {
+  active: number;
+  readonly waiters: (() => void)[];
+}
+
+export interface HostConcurrency {
+  readonly limit: number;
+  readonly slots: Map<string, HostSlots>;
+}
+
 /** Shared across calls and sessions belonging to one server runtime. */
 export class RuntimeState {
   /** Active dispatch count by profile and payload digest, including forced sends. */
@@ -60,5 +75,6 @@ export class RuntimeState {
   readonly plans = new Map<string, PlanRecord>();
   /** Completion cache keyed by resolved journal path. */
   readonly folded = new Map<string, FoldedEntry>();
+  readonly hostSlots = new Map<string, HostSlots>();
   readonly itemPlans = new Map<string, BatchPlan>();
 }

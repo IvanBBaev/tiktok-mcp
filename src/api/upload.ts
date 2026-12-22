@@ -718,7 +718,7 @@ async function putChunkWithRetries(
         contentLength: opts.chunk.size,
         timeoutMs: ctx.settings.uploadTimeoutMs,
         chunkRetries: 0,
-        maxConcurrent: ctx.settings.maxConcurrent,
+        concurrency: ctx.concurrency,
         ...(ctx.lookup === undefined ? {} : { lookup: ctx.lookup }),
         clock: ctx.clock,
         logger: ctx.log,

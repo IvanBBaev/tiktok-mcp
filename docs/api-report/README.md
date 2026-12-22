@@ -13,11 +13,13 @@ import { TikTokError } from "../core/errors.js";
 import { type LookupFn, type RetryClass } from "../core/http.js";
 import type { Logger } from "../core/log.js";
 import { type RefreshDeps } from "../core/oauth.js";
+import type { HostConcurrency } from "../core/runtime-state.js";
 import type { Settings } from "../core/settings.js";
 export interface AccessTokenOptions {
     force?: boolean;
 }
 export interface ApiContext {
+    readonly concurrency: HostConcurrency;
     profile: string;
     settings: Settings;
     log: Logger;
@@ -26,6 +28,7 @@ export interface ApiContext {
     lookup?: LookupFn;
 }
 export interface CreateApiContextOptions {
+    hostSlots?: HostConcurrency["slots"];
     profile: string;
     settings: Settings;
     log: Logger;
@@ -1039,6 +1042,7 @@ export declare function isTikTokError(e: unknown): e is TikTokError;
 [`src/core/http.ts`](../../src/core/http.ts)
 
 ```ts
+import type { HostConcurrency } from "./runtime-state.js";
 import type { Clock } from "./clock.js";
 import type { Logger } from "./log.js";
 export type RetryClass = "read" | "init" | "chunk";
@@ -1058,10 +1062,10 @@ export interface TtRequestOptions {
     budgetMs?: number;
     logger?: Logger;
     random?: () => number;
-    maxConcurrent?: number;
+    concurrency?: HostConcurrency;
     egress?: "api" | "oembed";
 }
-export type OauthRequestOptions = Omit<TtRequestOptions, "retryClass" | "maxConcurrent" | "egress"> & {
+export type OauthRequestOptions = Omit<TtRequestOptions, "retryClass" | "concurrency" | "egress"> & {
     allowLoopbackOrigin?: boolean;
 };
 export interface ChunkPutResult {
@@ -1082,7 +1086,7 @@ export interface PutChunkOptions {
     logger?: Logger;
     random?: () => number;
     contentLength?: number;
-    maxConcurrent?: number;
+    concurrency?: HostConcurrency;
 }
 export { assertAllowedUrl } from "./http/egress.js";
 export { pinnedAgent, pinnedLookup, outboundLookup } from "./http/dns.js";
@@ -1250,9 +1254,10 @@ export declare function withRetries<T>(opts: {
 [`src/core/http/transport.ts`](../../src/core/http/transport.ts)
 
 ```ts
+import type { HostConcurrency } from "../runtime-state.js";
 import { type FailureContext } from "./errors.js";
 import type { LookupAddress } from "node:dns";
-export declare function hostSlotsInUse(): Record<string, number>;
+export declare function hostSlotsInUse(hostSlots: HostConcurrency["slots"]): Record<string, number>;
 export interface RawResponse {
     readonly status: number;
     readonly headers: Headers;
@@ -1267,7 +1272,7 @@ export interface RequestSpec {
 }
 export declare function performRequest(target: URL, spec: RequestSpec, ctx: FailureContext & {
     signal?: AbortSignal;
-    maxConcurrent?: number;
+    concurrency?: HostConcurrency;
 }, pin: readonly LookupAddress[] | undefined): Promise<RawResponse>;
 export declare const OEMBED_MAX_BYTES: number;
 export {};
@@ -1483,11 +1488,20 @@ export interface PlanRecord {
     used: boolean;
     fileIdentity?: string;
 }
+export interface HostSlots {
+    active: number;
+    readonly waiters: (() => void)[];
+}
+export interface HostConcurrency {
+    readonly limit: number;
+    readonly slots: Map<string, HostSlots>;
+}
 export declare class RuntimeState {
     readonly inFlight: Map<string, number>;
     readonly buckets: Map<string, BucketState>;
     readonly plans: Map<string, PlanRecord>;
     readonly folded: Map<string, FoldedEntry>;
+    readonly hostSlots: Map<string, HostSlots>;
     readonly itemPlans: Map<string, BatchPlan>;
 }
 ```

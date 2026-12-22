@@ -1,3 +1,4 @@
+import type { HostConcurrency } from '../runtime-state.js';
 import {
   type FailureContext,
   timeoutFailure,
@@ -14,18 +15,6 @@ import { TikTokError } from '../errors.js';
 // ---------------------------------------------------------------------------
 
 /**
- * Per-host concurrency (ARCHITECTURE § 6 item 4). One entry per hostname with
- * an attempt in flight or queued; it is deleted once both drop to zero, so the
- * map holds nothing between calls.
- */
-interface HostSlots {
-  active: number;
-  readonly waiters: (() => void)[];
-}
-
-const hostSlots = new Map<string, HostSlots>();
-
-/**
  * Take one of `max` slots for `host`, waiting FIFO when all are taken; resolves
  * to the release function. A slot covers one *attempt* — never a whole call
  * with its backoff waits, and never a token refresh (`oauthRequest` takes no
@@ -37,7 +26,7 @@ const hostSlots = new Map<string, HostSlots>();
  */
 async function acquireHostSlot(
   host: string,
-  max: number,
+  { limit: max, slots: hostSlots }: HostConcurrency,
   signal: AbortSignal | undefined,
 ): Promise<() => void> {
   let slots = hostSlots.get(host);
@@ -81,7 +70,9 @@ async function acquireHostSlot(
 }
 
 /** In-flight attempts per host, for tests: `{}` when nothing is in flight. */
-export function hostSlotsInUse(): Record<string, number> {
+export function hostSlotsInUse(
+  hostSlots: HostConcurrency['slots'],
+): Record<string, number> {
   return Object.fromEntries([...hostSlots].map(([host, s]) => [host, s.active]));
 }
 
@@ -120,13 +111,13 @@ export interface RequestSpec {
 export async function performRequest(
   target: URL,
   spec: RequestSpec,
-  ctx: FailureContext & { signal?: AbortSignal; maxConcurrent?: number },
+  ctx: FailureContext & { signal?: AbortSignal; concurrency?: HostConcurrency },
   pin: readonly LookupAddress[] | undefined,
 ): Promise<RawResponse> {
-  if (ctx.maxConcurrent === undefined) return await sendOnce(target, spec, ctx, pin);
+  if (ctx.concurrency === undefined) return await sendOnce(target, spec, ctx, pin);
   // The queue wait is outside the attempt's timeout window: a slot not yet
   // granted is not a slow server.
-  const release = await acquireHostSlot(target.hostname, ctx.maxConcurrent, ctx.signal);
+  const release = await acquireHostSlot(target.hostname, ctx.concurrency, ctx.signal);
   try {
     return await sendOnce(target, spec, ctx, pin);
   } finally {

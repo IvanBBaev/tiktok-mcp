@@ -49,6 +49,7 @@
  *   Field names are restricted to `core/redact`'s allowlist.
  */
 
+import type { HostConcurrency } from './runtime-state.js';
 import type { Clock } from './clock.js';
 import type { Logger } from './log.js';
 
@@ -121,7 +122,7 @@ export interface TtRequestOptions {
    * Per-host cap on in-flight attempts (`TT_MAX_CONCURRENT`, ARCHITECTURE § 6
    * item 4). Absent ⇒ unbounded. See {@link acquireHostSlot}.
    */
-  maxConcurrent?: number;
+  concurrency?: HostConcurrency;
   /**
    * Egress class `url` is checked against; defaults to `api`. `oembed` is the
    * public, unauthenticated oEmbed endpoint (A11): a `bearer` is refused there,
@@ -133,7 +134,7 @@ export interface TtRequestOptions {
 /** Options `oauthRequest` accepts: no retry class — OAuth is never retried. */
 export type OauthRequestOptions = Omit<
   TtRequestOptions,
-  'retryClass' | 'maxConcurrent' | 'egress'
+  'retryClass' | 'concurrency' | 'egress'
 > & {
   /**
    * Accept a **loopback** origin instead of the pinned API host.
@@ -194,7 +195,7 @@ export interface PutChunkOptions {
    */
   contentLength?: number;
   /** Per-host cap on in-flight attempts, as on {@link TtRequestOptions}. */
-  maxConcurrent?: number;
+  concurrency?: HostConcurrency;
 }
 
 export { assertAllowedUrl } from './http/egress.js';

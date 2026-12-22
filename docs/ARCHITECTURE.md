@@ -424,8 +424,9 @@ publish tokens. For `invalid_grant`, see the locked re-read in § 7.
 
 ### 6.4 Concurrency
 
-A FIFO semaphore in `src/core/http.ts` caps simultaneous attempts per hostname
-(`TT_MAX_CONCURRENT`, default 4) across sessions. A slot covers one attempt.
+A FIFO semaphore in `src/core/http/transport.ts` caps simultaneous attempts per hostname
+(`TT_MAX_CONCURRENT`, default 4) across sessions and profiles of one runtime.
+A slot covers one attempt.
 Backoff releases it and each retry queues again. Queue time is outside the
 per-attempt timeout. An aborted call leaves the queue immediately.
 Token endpoint requests bypass the semaphore so a refresh can finish

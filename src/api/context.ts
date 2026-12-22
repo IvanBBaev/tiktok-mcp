@@ -28,6 +28,7 @@ import { isTikTokError, TikTokError } from '../core/errors.js';
 import { ttRequest, type LookupFn, type RetryClass } from '../core/http.js';
 import type { Logger } from '../core/log.js';
 import { ensureFreshAccessToken, type RefreshDeps } from '../core/oauth.js';
+import type { HostConcurrency, HostSlots } from '../core/runtime-state.js';
 import type { Settings } from '../core/settings.js';
 import { effectiveRetryClass } from './endpoints.js';
 
@@ -43,6 +44,9 @@ export interface AccessTokenOptions {
 }
 
 export interface ApiContext {
+  /** Per-host request budget shared across profiles of this server. */
+  readonly concurrency: HostConcurrency;
+
   /** Resolved profile name for this call — already normalized and known-good. */
   profile: string;
 
@@ -76,6 +80,8 @@ export interface ApiContext {
 // ---------------------------------------------------------------------------
 
 export interface CreateApiContextOptions {
+  /** A standalone context gets its own queues unless the runtime supplies them. */
+  hostSlots?: HostConcurrency['slots'];
   /** Profile the call runs against; already resolved by the mcp layer. */
   profile: string;
   settings: Settings;
@@ -110,6 +116,10 @@ export function createApiContext(opts: CreateApiContextOptions): ApiContext {
 
   return {
     profile: opts.profile,
+    concurrency: {
+      limit: opts.settings.maxConcurrent,
+      slots: opts.hostSlots ?? new Map<string, HostSlots>(),
+    },
     settings: opts.settings,
     log,
     clock,
@@ -237,7 +247,7 @@ export async function apiRequest<T>(
       // `TT_MAX_RETRIES` is a retry cap (CONFIGURATION.md), like
       // `TT_CHUNK_RETRIES`: one attempt plus up to that many retries.
       maxAttempts: 1 + ctx.settings.maxRetries,
-      maxConcurrent: ctx.settings.maxConcurrent,
+      concurrency: ctx.concurrency,
       ...(ctx.lookup === undefined ? {} : { lookup: ctx.lookup }),
       ...(opts.body === undefined ? {} : { body: opts.body }),
       ...(opts.signal === undefined ? {} : { signal: opts.signal }),

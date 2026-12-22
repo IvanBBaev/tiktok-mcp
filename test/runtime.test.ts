@@ -12,6 +12,27 @@ import { silentLogger } from '../src/core/log.js';
 import { buildServerRuntime } from '../src/runtime.js';
 import { baselineEnv, fsSandbox, mockClock } from './helpers.js';
 
+test('API contexts share the configured host cap across profiles of one runtime', async (t) => {
+  const box = await fsSandbox();
+  t.after(() => box.cleanup());
+  const env = {
+    ...baselineEnv(),
+    TT_ENV_FILE: join(box.dir, '.env'),
+    TT_MAX_CONCURRENT: '2',
+  };
+  const { runtime } = await buildServerRuntime(env);
+  const other = await buildServerRuntime(env);
+  const api = await runtime.createContext('DEFAULT');
+  const brand = await runtime.createContext('BRAND');
+  assert.equal(api.concurrency.limit, 2);
+  assert.equal(api.concurrency.slots, runtime.state.hostSlots);
+  assert.equal(brand.concurrency.slots, api.concurrency.slots);
+  assert.notEqual(
+    (await other.runtime.createContext('DEFAULT')).concurrency.slots,
+    api.concurrency.slots,
+  );
+});
+
 test('runtimes using the same profile have separate batch plans and publish budgets', async (t) => {
   const box = await fsSandbox();
   t.after(() => box.cleanup());

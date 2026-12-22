@@ -1,3 +1,4 @@
+import type { HostConcurrency } from '../runtime-state.js';
 import { TikTokError } from '../errors.js';
 import type {
   TtRequestOptions,
@@ -110,7 +111,7 @@ export async function ttRequest<T>(opts: TtRequestOptions): Promise<T> {
   if (opts.body !== undefined)
     headers['content-type'] = 'application/json; charset=UTF-8';
 
-  const ctx: FailureContext & { signal?: AbortSignal; maxConcurrent?: number } = {
+  const ctx: FailureContext & { signal?: AbortSignal; concurrency?: HostConcurrency } = {
     retryClass: opts.retryClass,
     oembed: egress === 'oembed',
     shownUrl,
@@ -118,7 +119,7 @@ export async function ttRequest<T>(opts: TtRequestOptions): Promise<T> {
     clock,
     timeoutMs,
     ...(opts.signal === undefined ? {} : { signal: opts.signal }),
-    ...(opts.maxConcurrent === undefined ? {} : { maxConcurrent: opts.maxConcurrent }),
+    ...(opts.concurrency === undefined ? {} : { concurrency: opts.concurrency }),
   };
 
   return withRetries<T>(
@@ -355,14 +356,14 @@ export async function putChunk(opts: PutChunkOptions): Promise<ChunkPutResult> {
     ...(replayable ? {} : { duplex: 'half' as const }),
   };
 
-  const ctx: FailureContext & { signal?: AbortSignal; maxConcurrent?: number } = {
+  const ctx: FailureContext & { signal?: AbortSignal; concurrency?: HostConcurrency } = {
     retryClass: 'chunk',
     shownUrl,
     method: 'PUT',
     clock,
     timeoutMs,
     ...(opts.signal === undefined ? {} : { signal: opts.signal }),
-    ...(opts.maxConcurrent === undefined ? {} : { maxConcurrent: opts.maxConcurrent }),
+    ...(opts.concurrency === undefined ? {} : { concurrency: opts.concurrency }),
   };
 
   return withRetries<ChunkPutResult>(

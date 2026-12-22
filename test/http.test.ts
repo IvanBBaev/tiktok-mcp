@@ -29,6 +29,7 @@
  * `mockClock`, `fetch` from `withFetch`, jitter from an explicit `random` seam.
  */
 
+import { RuntimeState } from '../src/core/runtime-state.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -3205,19 +3206,20 @@ function gatedFetch(): {
   return { fetch, gates, hosts };
 }
 
-function limitedRead(maxConcurrent: number, signal?: AbortSignal): Promise<unknown> {
+function limitedRead(state: RuntimeState, signal?: AbortSignal): Promise<unknown> {
   return ttRequest({
     method: 'GET',
     url: API_URL,
     retryClass: 'read',
     bearer: 'fake-access-token-a1b2c3',
     clock: mockClock(),
-    maxConcurrent,
+    concurrency: { limit: 1, slots: state.hostSlots },
     ...(signal === undefined ? {} : { signal }),
   });
 }
 
 test('maxConcurrent holds attempts beyond the cap until a slot frees, in FIFO order', async () => {
+  const state = new RuntimeState();
   const play = gatedFetch();
   await withFetch(play.fetch, async () => {
     const calls = [0, 1, 2].map((i) =>
@@ -3227,12 +3229,12 @@ test('maxConcurrent holds attempts beyond the cap until a slot frees, in FIFO or
         retryClass: 'read',
         bearer: 'fake-access-token-a1b2c3',
         clock: mockClock(),
-        maxConcurrent: 2,
+        concurrency: { limit: 2, slots: state.hostSlots },
       }),
     );
     await flush(4);
     assert.equal(play.gates.length, 2, 'the third attempt must wait for a slot');
-    assert.deepEqual(hostSlotsInUse(), { 'open.tiktokapis.com': 2 });
+    assert.deepEqual(hostSlotsInUse(state.hostSlots), { 'open.tiktokapis.com': 2 });
 
     play.gates[0]?.resolve(ttEnvelope({ n: 0 }));
     assert.deepEqual(await calls[0], { n: 0 });
@@ -3243,30 +3245,72 @@ test('maxConcurrent holds attempts beyond the cap until a slot frees, in FIFO or
     play.gates[2]?.resolve(ttEnvelope({ n: 2 }));
     assert.deepEqual(await Promise.all(calls), [{ n: 0 }, { n: 1 }, { n: 2 }]);
   });
-  assert.deepEqual(hostSlotsInUse(), {}, 'no slot outlives its call');
+  assert.deepEqual(hostSlotsInUse(state.hostSlots), {}, 'no slot outlives its call');
+});
+
+test('a saturated host queues calls from the same runtime only', async () => {
+  const first = new RuntimeState();
+  const second = new RuntimeState();
+  const play = gatedFetch();
+  await withFetch(play.fetch, async () => {
+    const holder = limitedRead(first);
+    const queued = limitedRead(first);
+    const independent = limitedRead(second);
+    await flush(4);
+    assert.equal(play.gates.length, 2);
+    assert.deepEqual(hostSlotsInUse(first.hostSlots), { 'open.tiktokapis.com': 1 });
+    assert.deepEqual(hostSlotsInUse(second.hostSlots), { 'open.tiktokapis.com': 1 });
+    play.gates[1]?.resolve(ttEnvelope({}));
+    await independent;
+    assert.deepEqual(hostSlotsInUse(second.hostSlots), {});
+    assert.equal(play.gates.length, 2);
+    play.gates[0]?.resolve(ttEnvelope({}));
+    await holder;
+    await flush(4);
+    assert.equal(play.gates.length, 3);
+    play.gates[2]?.resolve(ttEnvelope({}));
+    await queued;
+  });
+  assert.deepEqual(hostSlotsInUse(first.hostSlots), {});
 });
 
 test('the cap is per host: an upload PUT does not wait behind API reads', async () => {
+  const state = new RuntimeState();
   const play = gatedFetch();
   await withFetch(play.fetch, async () => {
-    const read = limitedRead(1);
-    const put = putChunk(chunkOptions({ clock: mockClock(), maxConcurrent: 1 }));
+    const read = limitedRead(state);
+    const put = putChunk(
+      chunkOptions({
+        clock: mockClock(),
+        concurrency: { limit: 1, slots: state.hostSlots },
+      }),
+    );
     await flush(4);
     assert.deepEqual(play.hosts, ['open.tiktokapis.com', 'open-upload.tiktokapis.com']);
     play.gates[0]?.resolve(ttEnvelope({}));
     play.gates[1]?.resolve(new Response('', { status: 201 }));
     await Promise.all([read, put]);
   });
-  assert.deepEqual(hostSlotsInUse(), {});
+  assert.deepEqual(hostSlotsInUse(state.hostSlots), {});
 });
 
 test('a failed attempt releases its slot', async () => {
+  const state = new RuntimeState();
   const play = gatedFetch();
   await withFetch(play.fetch, async () => {
     const first = putChunk(
-      chunkOptions({ clock: mockClock(), maxConcurrent: 1, chunkRetries: 0 }),
+      chunkOptions({
+        clock: mockClock(),
+        concurrency: { limit: 1, slots: state.hostSlots },
+        chunkRetries: 0,
+      }),
     );
-    const second = putChunk(chunkOptions({ clock: mockClock(), maxConcurrent: 1 }));
+    const second = putChunk(
+      chunkOptions({
+        clock: mockClock(),
+        concurrency: { limit: 1, slots: state.hostSlots },
+      }),
+    );
     await flush(4);
     assert.equal(play.gates.length, 1);
     play.gates[0]?.reject(new TypeError('fetch failed'));
@@ -3275,17 +3319,18 @@ test('a failed attempt releases its slot', async () => {
     play.gates[1]?.resolve(new Response('', { status: 201 }));
     assert.equal((await second).status, 201);
   });
-  assert.deepEqual(hostSlotsInUse(), {});
+  assert.deepEqual(hostSlotsInUse(state.hostSlots), {});
 });
 
 test('a caller abort while queued rejects at once and gives up the place in line', async () => {
+  const state = new RuntimeState();
   const play = gatedFetch();
   await withFetch(play.fetch, async () => {
-    const holder = limitedRead(1);
+    const holder = limitedRead(state);
     const controller = new AbortController();
-    const queued = limitedRead(1, controller.signal);
+    const queued = limitedRead(state, controller.signal);
     // A waiter with a signal that never fires: granted, it detaches its listener.
-    const behind = limitedRead(1, new AbortController().signal);
+    const behind = limitedRead(state, new AbortController().signal);
     await flush(4);
 
     const reason = new Error('caller went away');
@@ -3299,27 +3344,29 @@ test('a caller abort while queued rejects at once and gives up the place in line
     play.gates[1]?.resolve(ttEnvelope({}));
     await behind;
   });
-  assert.deepEqual(hostSlotsInUse(), {});
+  assert.deepEqual(hostSlotsInUse(state.hostSlots), {});
 });
 
 test('an already-aborted signal never joins a full queue', async () => {
+  const state = new RuntimeState();
   const play = gatedFetch();
   await withFetch(play.fetch, async () => {
-    const holder = limitedRead(1);
+    const holder = limitedRead(state);
     await flush(4);
     const reason = new Error('aborted before the call');
-    assert.equal(await rejection(limitedRead(1, AbortSignal.abort(reason))), reason);
+    assert.equal(await rejection(limitedRead(state, AbortSignal.abort(reason))), reason);
     play.gates[0]?.resolve(ttEnvelope({}));
     await holder;
   });
   assert.equal(play.gates.length, 1);
-  assert.deepEqual(hostSlotsInUse(), {});
+  assert.deepEqual(hostSlotsInUse(state.hostSlots), {});
 });
 
 test('the token endpoint takes no slot, so a full host cannot block a refresh', async () => {
+  const state = new RuntimeState();
   const play = gatedFetch();
   await withFetch(play.fetch, async () => {
-    const holder = limitedRead(1);
+    const holder = limitedRead(state);
     const refresh = oauthRequest({
       method: 'POST',
       url: OAUTH_URL,
@@ -3332,5 +3379,5 @@ test('the token endpoint takes no slot, so a full host cannot block a refresh', 
     play.gates[0]?.resolve(ttEnvelope({}));
     await Promise.allSettled([refresh, holder]);
   });
-  assert.deepEqual(hostSlotsInUse(), {});
+  assert.deepEqual(hostSlotsInUse(state.hostSlots), {});
 });

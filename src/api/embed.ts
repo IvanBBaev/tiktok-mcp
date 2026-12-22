@@ -191,7 +191,7 @@ export async function getEmbed(
     logger: ctx.log,
     timeoutMs: ctx.settings.timeoutMs,
     maxAttempts: 1 + ctx.settings.maxRetries,
-    maxConcurrent: ctx.settings.maxConcurrent,
+    concurrency: ctx.concurrency,
     ...(ctx.lookup === undefined ? {} : { lookup: ctx.lookup }),
     ...(opts.signal === undefined ? {} : { signal: opts.signal }),
   });

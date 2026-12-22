@@ -69,6 +69,7 @@ const runtime: ServerRuntime = {
       settings,
       log,
       clock: systemClock,
+      concurrency: { limit: 4, slots: new Map() },
       getAccessToken: () => Promise.resolve('unused'),
     }),
 };
