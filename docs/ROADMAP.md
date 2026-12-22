@@ -733,7 +733,7 @@ Deps — · Status todo · Est 3 h
     security Q3).
 
 #### SEC-R6 — Bounded response bodies
-Deps ARC-R1 · Status todo · Est 2 h
+Deps ARC-R1 · Status done 2026-12-22 · Est 2 h
 
 - **Scope:** cap the size of every upstream response body.
 - **Shared:** src/core/http.ts, src/api/embed.ts, test/{http,embed}.test.ts,
