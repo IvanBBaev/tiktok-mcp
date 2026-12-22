@@ -1223,6 +1223,8 @@ timeouts (2026-12-22).
 | `http/helpers.ts` | `http-helpers` | 14/14 (100%) | 0 | 0 |
 | `http/envelope.ts` | `http-envelope` | 34/34 (100%) | 0 | 0 |
 | `http/index.ts` | `http-index` | 42/51 (82.4%) | 9 | 0 |
+| `http/transport.ts` | `http-transport` | 10/19 (52.6%) | 8 | 1 |
+| `http/egress.ts` | `http-egress` | 21/24 (87.5%) | 3 | 0 |
 
 All four timed-out retry mutations had already failed a deadline or attempt
 limit assertion. The passing mutation changes the HTTP-date delay check
@@ -1233,3 +1235,10 @@ The index probe also loads the oEmbed suite to cover the public endpoint's
 bearer guard. Eight of its nine timed-out runs reported failures before the
 deadline. The remaining change dropped the caller signal during a request
 that waits for cancellation, leaving the stub pending.
+
+Transport and egress also use both the HTTP and oEmbed suites. Ten of
+their eleven timeouts reported failures before the deadline. The other
+changed timeout classification. The passing transport mutation grows
+the buffer when an incoming fragment exactly fills it. This can cause an
+unnecessary allocation, but preserves the bytes and the response cap.
+The probe measures observable behavior and does not count allocations.

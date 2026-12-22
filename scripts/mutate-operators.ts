@@ -18,6 +18,8 @@ const modules = {
   'http-helpers': ['core/http/helpers', 'http'],
   'http-envelope': ['core/http/envelope', 'http'],
   'http-index': ['core/http/index', 'http', 'embed'],
+  'http-transport': ['core/http/transport', 'http', 'embed'],
+  'http-egress': ['core/http/egress', 'http', 'embed'],
 } as const;
 if (!Object.hasOwn(modules, name))
   throw new Error('Expected one of ' + Object.keys(modules).join(', '));

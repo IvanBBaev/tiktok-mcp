@@ -34,6 +34,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import * as fc from 'fast-check';
+import { Agent } from 'undici';
 
 import { initGatewayStatus, transportFailure } from '../src/core/http/errors.js';
 import {
@@ -512,6 +513,17 @@ test('assertAllowedUrl rejects userinfo credentials in the authority', () => {
   assert.match(err.message, /userinfo credentials/);
   // The credential itself must not survive into the message.
   assert.equal(err.message.includes('pw@'), false);
+});
+
+test('either userinfo field alone disqualifies an API URL', () => {
+  for (const field of ['username', 'password'] as const) {
+    const url = new URL(API_URL);
+    url[field] = 'placeholder';
+    const err = ttError(caught(() => assertAllowedUrl(url.href, 'api')));
+    assert.equal(err.code, 'egress_blocked');
+    assert.match(err.message, /userinfo credentials/);
+    assert.doesNotMatch(err.message, /placeholder/);
+  }
 });
 
 test('assertAllowedUrl rejects any port other than 443', () => {
@@ -2053,6 +2065,45 @@ test('ttRequest admits the addresses one step outside every blocked range', asyn
       }),
     );
     assert.equal(stub.calls.length, 1, `${address} must be allowed through`);
+  }
+});
+
+test('a read retry gets a fresh pinned dispatcher after the failed one is destroyed', async () => {
+  const dns = fakeLookup([{ address: '93.184.216.34', family: 4 }]);
+  const clock = mockClock();
+  const dispatchers: unknown[] = [];
+  const destroyed: boolean[] = [];
+  const stub: FetchStub = (_input, init) => {
+    const previous = dispatchers.at(-1);
+    if (previous instanceof Agent) destroyed.push(previous.destroyed);
+    dispatchers.push((init as RequestInit & { dispatcher?: unknown }).dispatcher);
+    return Promise.resolve(
+      dispatchers.length === 1
+        ? new Response('busy', { status: 503 })
+        : ttEnvelope({ ready: true }),
+    );
+  };
+  const result = await withFetch(stub, () =>
+    drive(
+      clock,
+      ttRequest({
+        method: 'GET',
+        url: API_URL,
+        retryClass: 'read',
+        clock,
+        lookup: dns.lookup,
+        random: () => 0,
+      }),
+    ),
+  );
+  assert.deepEqual(result, { ready: true });
+  assert.deepEqual(dns.calls, ['open.tiktokapis.com', 'open.tiktokapis.com']);
+  assert.equal(dispatchers.length, 2);
+  assert.notEqual(dispatchers[0], dispatchers[1]);
+  assert.deepEqual(destroyed, [true]);
+  for (const dispatcher of dispatchers) {
+    assert.ok(dispatcher instanceof Agent);
+    assert.equal(dispatcher.destroyed, true);
   }
 });
 
