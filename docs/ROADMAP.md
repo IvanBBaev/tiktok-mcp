@@ -645,7 +645,7 @@ These items are not release-blocking. Each one is detailed under its ID in its
 report.
 
 #### ARC-R3 — Gate CONTRACTS.md against the code
-Deps ARC-R2 · Status todo · Est 6 h
+Deps ARC-R2 · Status done 2026-12-22 · Est 6 h
 
 - **Scope:** CONTRACTS.md is 3616 lines and has drifted. Shrink it to the
   invariants plus signatures generated from the exported types, and fail a
