@@ -1464,6 +1464,41 @@ test('cc-b8 ttRequest keeps a read 429 retryable', async () => {
   assert.match(err.remediation ?? '', /^Wait until 2026-01-01T00:00:00\.500Z \(1 s\)/);
 });
 
+test('cc-b3 ttRequest ignores a 429 Retry-After beyond the Date range', async () => {
+  for (const header of ['8640000000000', '1'.repeat(307)]) {
+    const clock = mockClock();
+    const play = playFetch([
+      new Response('<html>rate limited</html>', {
+        status: 429,
+        headers: { 'retry-after': header },
+      }),
+    ]);
+    const err = ttError(
+      await withFetch(play.fetch, () =>
+        rejection(
+          drive(
+            clock,
+            ttRequest({
+              method: 'GET',
+              url: API_URL,
+              retryClass: 'read',
+              maxAttempts: 1,
+              clock,
+            }),
+          ),
+        ),
+      ),
+    );
+    assert.equal(err.code, 'rate_limited', header);
+    assert.equal(err.retryable, true, header);
+    assert.match(
+      err.remediation ?? '',
+      /^Wait until 2026-01-01T00:00:00\.500Z \(1 s\)/,
+      header,
+    );
+  }
+});
+
 test('cc-b3 ttRequest honours Retry-After in delay-seconds form', async () => {
   const clock = mockClock();
   const { logger, records } = recordingLogger();
@@ -1518,6 +1553,8 @@ test('cc-b3 ttRequest falls back to backoff for a malformed Retry-After', async 
     '   ',
     'Thu, 99 Xxx 2026 00:00:00 GMT',
     '9'.repeat(400), // all digits, but Number() makes it Infinity
+    '8640000000000', // finite ms, but now + delay is past the Date range
+    '1'.repeat(307), // finite as seconds, Infinity once scaled to ms
   ]) {
     const clock = mockClock();
     const { logger, records } = recordingLogger();

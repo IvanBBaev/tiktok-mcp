@@ -45,8 +45,9 @@ export async function sleepUntil(
 
 /**
  * CC-B3: `Retry-After` in both documented forms — delay-seconds and HTTP-date.
- * Anything else (empty, negative, fractional, a bare token) yields `undefined`
- * so the caller falls back to exponential backoff; the result is never `NaN`.
+ * Anything else (empty, negative, fractional, a bare token, or a delay whose target instant lies
+ * outside the JS Date range) yields `undefined` so the caller falls back to exponential backoff;
+ * the result is never `NaN`.
  */
 export function parseRetryAfterMs(
   header: string | null,
@@ -56,8 +57,11 @@ export function parseRetryAfterMs(
   const raw = header.trim();
   if (raw === '') return undefined;
   if (/^\d+$/.test(raw)) {
-    const seconds = Number(raw);
-    return Number.isFinite(seconds) ? seconds * 1000 : undefined;
+    const ms = Number(raw) * 1000;
+    // Reject a delay that overflows to Infinity or whose target lies past the Date range: the
+    // rate-limit hint renders `new Date(now + waitMs).toISOString()`, which would throw.
+    if (Number.isNaN(new Date(nowMs + ms).getTime())) return undefined;
+    return ms;
   }
   // An HTTP-date always carries alphabetic month/weekday tokens; requiring them
   // keeps `Date.parse` away from inputs like "-5" whose parse is engine folklore.
