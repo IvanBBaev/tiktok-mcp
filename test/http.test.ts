@@ -1522,28 +1522,35 @@ test('cc-b3 ttRequest honours Retry-After in delay-seconds form', async () => {
   );
 });
 
-test('cc-b3 ttRequest honours Retry-After in HTTP-date form', async () => {
-  const clock = mockClock();
-  const { logger, records } = recordingLogger();
-  const play = playFetch([
-    // BASELINE_NOW_MS is 2026-01-01T00:00:00Z, a Thursday.
-    new Response('busy', {
-      status: 503,
-      headers: { 'retry-after': 'Thu, 01 Jan 2026 00:00:02 GMT' },
-    }),
-    ttEnvelope({ ok: true }),
-  ]);
-  await withFetch(play.fetch, () =>
-    drive(
-      clock,
-      ttRequest({ method: 'GET', url: API_URL, retryClass: 'read', clock, logger }),
-    ),
-  );
-  assert.equal(
-    logsLike(records, 'tiktok request retry')[0]?.fields?.['retry_after_s'],
-    2,
-  );
-});
+// One instant in IMF-fixdate and both obsolete forms that recipients must still accept.
+for (const header of [
+  'Thu, 01 Jan 2026 00:00:02 GMT',
+  'Thursday, 01-Jan-26 00:00:02 GMT',
+  'Thu Jan  1 00:00:02 2026',
+]) {
+  test(`cc-b3 ttRequest honours Retry-After in HTTP-date form: ${header}`, async () => {
+    const clock = mockClock();
+    const { logger, records } = recordingLogger();
+    const play = playFetch([
+      // BASELINE_NOW_MS is 2026-01-01T00:00:00Z, a Thursday.
+      new Response('busy', {
+        status: 503,
+        headers: { 'retry-after': header },
+      }),
+      ttEnvelope({ ok: true }),
+    ]);
+    await withFetch(play.fetch, () =>
+      drive(
+        clock,
+        ttRequest({ method: 'GET', url: API_URL, retryClass: 'read', clock, logger }),
+      ),
+    );
+    assert.equal(
+      logsLike(records, 'tiktok request retry')[0]?.fields?.['retry_after_s'],
+      2,
+    );
+  });
+}
 
 test('cc-b3 ttRequest falls back to backoff for a malformed Retry-After', async () => {
   for (const header of [
@@ -1552,6 +1559,10 @@ test('cc-b3 ttRequest falls back to backoff for a malformed Retry-After', async 
     'soon',
     '   ',
     'Thu, 99 Xxx 2026 00:00:00 GMT',
+    'garbage 12', // Date.parse reads a past date: a zero wait
+    'not a date 2030', // Date.parse reads a far-future date: a years-long wait
+    'Fri, 31 Apr 2026 10:00:00 GMT', // Date.parse rolls 31 April over to 1 May
+    'Thu, 01 Jan 2026 00:00:02', // no GMT zone: never read as local time
     '9'.repeat(400), // all digits, but Number() makes it Infinity
     '8640000000000', // finite ms, but now + delay is past the Date range
     '1'.repeat(307), // finite as seconds, Infinity once scaled to ms
@@ -3163,6 +3174,30 @@ test('cc-b3 ttRequest treats a Retry-After date in the past as no wait at all', 
   );
   const retry = logsLike(records, 'tiktok request retry')[0];
   assert.equal(retry?.fields?.['retry_after_s'], 0);
+  assert.equal(retry?.fields?.['retry_at'], new Date(BASELINE_NOW_MS).toISOString());
+  assert.equal(play.calls.length, 2);
+});
+
+test('cc-b3 ttRequest reads a 50th-year RFC 850 Retry-After as past', async () => {
+  const clock = mockClock();
+  const { logger, records } = recordingLogger();
+  const play = playFetch([
+    // Dec 2076 is past BASELINE_NOW_MS plus 50 years, so this is Dec 1976.
+    new Response('busy', {
+      status: 503,
+      headers: { 'retry-after': 'Wednesday, 01-Dec-76 00:00:00 GMT' },
+    }),
+    ttEnvelope({ ok: true }),
+  ]);
+  await withFetch(play.fetch, () =>
+    drive(
+      clock,
+      ttRequest({ method: 'GET', url: API_URL, retryClass: 'read', clock, logger }),
+    ),
+  );
+  const retry = logsLike(records, 'tiktok request retry')[0];
+  assert.equal(retry?.fields?.['retry_after_s'], 0);
+  // A malformed date would fall back to the 500 ms backoff instead.
   assert.equal(retry?.fields?.['retry_at'], new Date(BASELINE_NOW_MS).toISOString());
   assert.equal(play.calls.length, 2);
 });
