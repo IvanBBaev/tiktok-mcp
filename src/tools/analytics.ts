@@ -378,7 +378,8 @@ async function scan(
       ...(cursor === undefined ? {} : { cursor }),
       ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
     });
-    for (const video of page.videos.slice(0, cap - scanned)) {
+    const room = cap - scanned;
+    for (const video of page.videos.slice(0, room)) {
       scanned += 1;
       const time = video.create_time;
       if (since !== undefined && time !== undefined && time < since) {
@@ -389,6 +390,11 @@ async function scan(
       kept.push(video);
     }
     ctx.progress?.(scanned, cap);
+    // Even a final page can exceed max_count and leave rows unscanned.
+    if (page.videos.length > room) {
+      hasMore = true;
+      break;
+    }
     hasMore = page.hasMore && page.cursor !== '';
     if (hasMore && seen.has(page.cursor)) {
       stuck = true;

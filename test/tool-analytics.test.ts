@@ -351,6 +351,26 @@ test('the cap cuts the walk and the result says so', async () => {
   ]);
 });
 
+test('an oversized final page still leaves the aggregate incomplete', async () => {
+  const stub = scriptFetch([
+    page(
+      [video('a', '2026-10-05T00:00:00Z', 1), video('b', '2026-10-04T00:00:00Z', 1)],
+      0,
+      false,
+    ),
+  ]);
+  const result = await run({}, stub, toolCtx({ TT_FETCH_ALL_CAP: '1' }));
+  const data = dataOf(result);
+  assert.equal(stub.calls.length, 1);
+  assert.equal(data.meta.scanned, 1);
+  assert.deepEqual(data.meta.truncation, {
+    truncated: true,
+    reason: 'item_cap',
+    returned: 1,
+  });
+  assert.match(result.hints?.[0]?.text ?? '', /TT_FETCH_ALL_CAP/);
+});
+
 test('a cap that lands exactly on the end of the list is not truncation', async () => {
   const stub = scriptFetch([page([video('a', '2026-10-05T00:00:00Z', 1)], 0, false)]);
   const result = await run({}, stub, toolCtx({ TT_FETCH_ALL_CAP: '1' }));
