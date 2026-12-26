@@ -434,6 +434,27 @@ test('an expired retry deadline schedules no sleep and spends no extra attempt',
   }
 });
 
+test('emoji crossing the cut is dropped whole', () => {
+  assert.equal(bodySnippet('a'.repeat(199) + '😀'), 'a'.repeat(199) + '…[truncated]');
+  assert.equal(cap('ab😀', 3), 'ab…');
+});
+
+test('emoji fitting just before the cut is kept when a tail overflows', () => {
+  assert.equal(bodySnippet('a'.repeat(198) + '😀b'), 'a'.repeat(198) + '😀…[truncated]');
+  assert.equal(cap('a😀b', 3), 'a😀…');
+});
+
+test('text exactly fitting the budget is unchanged', () => {
+  const exact = 'a'.repeat(198) + '😀';
+  assert.equal(bodySnippet(exact), exact);
+  assert.equal(cap('a😀', 3), 'a😀');
+});
+
+test('zero budget yields only the marker', () => {
+  assert.equal(cap('😀', 0), '…');
+  assert.equal(cap('', 0), '');
+});
+
 test('HTTP snippets truncate only beyond their exact character limit', () => {
   const full = 'x'.repeat(200);
   assert.equal(bodySnippet(full), full);

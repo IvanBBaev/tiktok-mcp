@@ -88,18 +88,24 @@ function redactSnippet(text: string): string {
   return redactText(text).replace(/\s+/g, ' ').trim();
 }
 
+function boundedPrefix(text: string, max: number): string {
+  if (max === 0) return '';
+  const straddles = (text.codePointAt(max - 1) ?? 0) > 0xffff;
+  return text.slice(0, straddles ? max - 1 : max);
+}
+
 /** Whitespace-collapsed, redacted, length-capped body excerpt for a CC-B2 message. */
 export function bodySnippet(text: string): string {
   const oneLine = redactSnippet(text);
   if (oneLine === '') return '<empty body>';
   return oneLine.length <= BODY_SNIPPET_MAX
     ? oneLine
-    : `${oneLine.slice(0, BODY_SNIPPET_MAX)}…[truncated]`;
+    : `${boundedPrefix(oneLine, BODY_SNIPPET_MAX)}…[truncated]`;
 }
 
 export function cap(text: string, max: number): string {
   const oneLine = redactSnippet(text);
-  return oneLine.length <= max ? oneLine : `${oneLine.slice(0, max)}…`;
+  return oneLine.length <= max ? oneLine : `${boundedPrefix(oneLine, max)}…`;
 }
 
 /**
