@@ -346,7 +346,7 @@ interface Scan {
   scanned: number;
   /** The cap ended the walk while older videos inside the window remained. */
   capped: boolean;
-  /** TikTok handed back the cursor it was sent — the walk stopped short. */
+  /** TikTok handed back a previously sent cursor — the walk stopped short. */
   stuck: boolean;
 }
 
@@ -363,6 +363,7 @@ async function scan(
   const cap = ctx.api.settings.fetchAllCap;
   const kept: Video[] = [];
   let scanned = 0;
+  const seen = new Set<string>();
   let cursor: string | undefined;
   let hasMore = true;
   let passedSince = false;
@@ -370,6 +371,7 @@ async function scan(
 
   while (hasMore && !passedSince && scanned < cap) {
     if (ctx.signal?.aborted === true) throw ctx.signal.reason;
+    if (cursor !== undefined) seen.add(cursor);
     const page = await listVideos(ctx.api, {
       maxCount: Math.min(MAX_PAGE_SIZE, cap - scanned),
       fields: ANALYTICS_FIELDS,
@@ -388,7 +390,7 @@ async function scan(
     }
     ctx.progress?.(scanned, cap);
     hasMore = page.hasMore && page.cursor !== '';
-    if (hasMore && cursor !== undefined && page.cursor === cursor) {
+    if (hasMore && seen.has(page.cursor)) {
       stuck = true;
       break;
     }

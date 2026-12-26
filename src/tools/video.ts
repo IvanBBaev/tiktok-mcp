@@ -138,6 +138,7 @@ async function walkPages(
 ): Promise<Walk> {
   const cap = ctx.api.settings.fetchAllCap;
   const videos: Video[] = [];
+  const seen = new Set<string>();
   let cursor = start;
   let hasMore = true;
   let next: string | undefined;
@@ -149,6 +150,7 @@ async function walkPages(
     if (ctx.signal?.aborted === true) throw ctx.signal.reason;
 
     const room = cap - videos.length;
+    if (cursor !== undefined) seen.add(cursor);
     const page = await listVideos(ctx.api, {
       maxCount: Math.min(pageSize, room),
       fields,
@@ -170,7 +172,7 @@ async function walkPages(
       hasMore = true;
       break;
     }
-    if (cursor !== undefined && page.cursor === cursor) {
+    if (seen.has(page.cursor)) {
       // The cursor is dead: handing it back as a resume token would only buy the
       // caller the same page again, so the walk ends without one.
       loop = true;

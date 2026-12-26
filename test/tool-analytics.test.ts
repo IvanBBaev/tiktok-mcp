@@ -376,6 +376,23 @@ test('a cap reached past the since bound is not truncation', async () => {
   assert.equal(dataOf(result).meta.truncation, undefined);
 });
 
+test('run stops when the numeric cursor cycles back to an earlier cursor', async () => {
+  const stub = scriptFetch([
+    page([video('a', '2026-10-05T00:00:00Z', 1)], 5, true),
+    page([], 6, true),
+    page([video('b', '2026-10-06T00:00:00Z', 2)], 5, true),
+    page([video('c', '2026-10-07T00:00:00Z', 3)], 7, false),
+  ]);
+  const meta = dataOf(await run({}, stub)).meta;
+  assert.equal(stub.calls.length, 3);
+  assert.equal(meta.scanned, 2);
+  assert.deepEqual(meta.truncation, {
+    truncated: true,
+    reason: 'cursor_stuck',
+    returned: 2,
+  });
+});
+
 test('a cursor that does not advance stops the walk and is reported', async () => {
   const stub = scriptFetch([
     page([video('a', '2026-10-05T00:00:00Z', 1)], 5, true),

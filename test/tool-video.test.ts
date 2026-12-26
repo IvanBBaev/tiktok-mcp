@@ -275,6 +275,23 @@ test('cc-c2: an empty page with has_more true does not end the walk', async () =
   assert.equal(listData(result).meta.has_more, false);
 });
 
+test('list stops when the cursor cycles back to an earlier cursor', async () => {
+  const stub = scriptFetch([
+    page(['v1'], 'A', true),
+    page([], 'B', true),
+    page(['v2'], 'A', true),
+    page(['v3'], 'C', false),
+  ]);
+  const result = await list({ fetch_all: true }, stub);
+  assert.equal(stub.calls.length, 3);
+  assert.equal(listData(result).meta.next_cursor, undefined);
+  assert.deepEqual(listData(result).meta.truncation, {
+    truncated: true,
+    reason: 'cursor_stuck',
+    returned: 2,
+  });
+});
+
 test('cc-c3: a cursor that does not advance stops the walk instead of looping', async () => {
   const stub = scriptFetch([
     page(['v1'], 'stuck', true),
