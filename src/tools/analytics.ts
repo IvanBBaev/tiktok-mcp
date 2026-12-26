@@ -396,7 +396,7 @@ async function scan(
       break;
     }
     hasMore = page.hasMore && page.cursor !== '';
-    if (hasMore && seen.has(page.cursor)) {
+    if (hasMore && !passedSince && seen.has(page.cursor)) {
       stuck = true;
       break;
     }

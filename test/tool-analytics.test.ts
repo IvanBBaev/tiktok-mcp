@@ -227,6 +227,24 @@ test('since ends the walk at the first video older than the bound', async () => 
   assert.equal(data.meta.truncation, undefined);
 });
 
+test('a repeated cursor cannot truncate an already complete date window', async () => {
+  const stub = scriptFetch([
+    page([video('inside', '2026-10-01T00:00:00Z', 10)], 7, true),
+    page([video('older', '2026-09-30T23:59:59Z', 99)], 7, true),
+  ]);
+  const result = await run({ since: '2026-10-01' }, stub);
+  const data = dataOf(result);
+
+  assert.equal(stub.calls.length, 2);
+  assert.equal(data.meta.scanned, 2);
+  assert.deepEqual(
+    data.top_videos.map((row) => row.id),
+    ['inside'],
+  );
+  assert.equal(data.meta.truncation, undefined);
+  assert.equal(result.hints, undefined);
+});
+
 test('a bare-date until includes that whole UTC day', async () => {
   const stub = scriptFetch([
     page(
