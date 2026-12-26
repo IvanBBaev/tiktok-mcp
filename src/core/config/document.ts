@@ -563,6 +563,17 @@ function presentValue(
 const ISO_INSTANT =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
+// Check the written date before applying the offset. Date.parse rolls some invalid days forward.
+function hasCalendarDate(value: string): boolean {
+  if (Number.isNaN(Date.parse(value))) return false;
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.toISOString().slice(0, 10) === value.slice(0, 10);
+}
+
 const APP_SETUP_GUIDANCE =
   'Create an app at developers.tiktok.com, then set TT_CLIENT_KEY and TT_CLIENT_SECRET in the owner-only env file ' +
   '(TT_ENV_FILE, ~/.config/tiktok-mcp-ai/.env or %LOCALAPPDATA%\\tiktok-mcp-ai\\.env on Windows). ' +
@@ -634,7 +645,7 @@ export function readProfile(
     const key = envKeyFor(profile, field);
     const value = lookup(key);
     if (value === undefined) return undefined;
-    if (!ISO_INSTANT.test(value) || !Number.isFinite(Date.parse(value))) {
+    if (!ISO_INSTANT.test(value) || !hasCalendarDate(value)) {
       throw configError({
         code: 'invalid_timestamp',
         message: `${key}: expected an ISO-8601 UTC timestamp, got ${JSON.stringify(value)}`,

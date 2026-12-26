@@ -758,6 +758,30 @@ test('cc-h2 an expiry that is not a parseable timestamp is rejected on read', ()
     );
     assert.equal(zoneless.code, 'invalid_timestamp', value);
   }
+  for (const value of [
+    '2025-02-29T00:00:00Z',
+    '2024-02-30T12:00:00+02:00',
+    '2025-04-31T23:59:59.500-05:00',
+    '2025-06-31T00:30:00+14:00',
+    '0099-02-29T00:00:00Z',
+    '0000-02-30T00:00:00Z',
+  ]) {
+    assert.equal(
+      throws(() =>
+        readProfile('DEFAULT', snapshotOf({ ...base, TT_TOKEN_EXPIRES_AT: value }), {}),
+      ).code,
+      'invalid_timestamp',
+      value,
+    );
+  }
+
+  const leapDay = '2024-02-29T23:30:00-02:00';
+  assert.equal(
+    readProfile('DEFAULT', snapshotOf({ ...base, TT_TOKEN_EXPIRES_AT: leapDay }), {})
+      .accessExpiresAt,
+    leapDay,
+  );
+
   const offset = readProfile(
     'DEFAULT',
     snapshotOf({ ...base, TT_TOKEN_EXPIRES_AT: '2026-01-02T02:00:00+02:00' }),
