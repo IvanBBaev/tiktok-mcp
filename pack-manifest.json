@@ -153,6 +153,8 @@
     "build/src/tools/embed.js",
     "build/src/tools/index.d.ts",
     "build/src/tools/index.js",
+    "build/src/tools/pagination.d.ts",
+    "build/src/tools/pagination.js",
     "build/src/tools/prompts.d.ts",
     "build/src/tools/prompts.js",
     "build/src/tools/publish-batch.d.ts",

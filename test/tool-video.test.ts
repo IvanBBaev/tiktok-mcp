@@ -320,17 +320,31 @@ test('cc-c3: a cursor that does not advance stops the walk instead of looping', 
   assert.ok(hint.text.includes('same pagination cursor twice'));
 });
 
-test('cc-c3: a page that carries no cursor at all cannot advance either', async () => {
+test('cc-c1: zero is a usable continuation even on an empty page', async () => {
+  const stub = scriptFetch([page([], 0, true), page(['v1'], 0, false)]);
+  const result = await list({ fetch_all: true }, stub);
+  assert.equal(stub.calls.length, 2);
+  assert.equal(bodyOf(stub.calls[1])['cursor'], 0);
+  assert.equal(listData(result).meta.truncation, undefined);
+  assert.equal(listData(result).meta.next_cursor, undefined);
+});
+
+test('cc-c3: never send an empty cursor when a continuation token is missing', async () => {
   const stub = scriptFetch([
-    ttEnvelope({ videos: [{ id: 'v1' }], has_more: true }),
+    page(['v1'], 'A', true),
     ttEnvelope({ videos: [{ id: 'v2' }], has_more: true }),
+    page(['v1'], 'A', true),
   ]);
   const result = await list({ fetch_all: true }, stub);
 
   assert.equal(stub.calls.length, 2);
   assert.equal(listData(result).meta.next_cursor, undefined);
-  assert.equal(listData(result).meta.truncation?.reason, 'cursor_stuck');
-  assert.ok(result.hints?.[0]?.text.includes('same pagination cursor twice'));
+  assert.deepEqual(listData(result).meta.truncation, {
+    truncated: true,
+    reason: 'cursor_stuck',
+    returned: 2,
+  });
+  assert.match(result.hints?.[0]?.text ?? '', /no usable pagination cursor/);
 });
 
 test('a clamp note and a cap note can both be reported, clamp first', async () => {

@@ -2779,6 +2779,15 @@ export interface ManifestEntry {
 export declare function describeAllTools(packages?: readonly ToolPackageSpec[]): readonly ManifestEntry[];
 ```
 
+## src-tools-pagination
+
+[`src/tools/pagination.ts`](../../src/tools/pagination.ts)
+
+```ts
+export declare function cursorProblem(cursor: string, sent: ReadonlySet<string>): "no usable pagination cursor" | "the same pagination cursor twice" | undefined;
+export type CursorProblem = ReturnType<typeof cursorProblem>;
+```
+
 ## src-tools-prompts
 
 [`src/tools/prompts.ts`](../../src/tools/prompts.ts)

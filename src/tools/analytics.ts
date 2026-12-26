@@ -17,6 +17,7 @@
  */
 
 import { z } from 'zod';
+import { cursorProblem, type CursorProblem } from './pagination.js';
 
 import { listVideos, MAX_PAGE_SIZE, type Video, type VideoField } from '../api/video.js';
 import { TikTokError } from '../core/errors.js';
@@ -346,8 +347,8 @@ interface Scan {
   scanned: number;
   /** The cap ended the walk while older videos inside the window remained. */
   capped: boolean;
-  /** TikTok handed back a previously sent cursor — the walk stopped short. */
-  stuck: boolean;
+  /** A missing or repeated token prevented further paging. */
+  problem: CursorProblem;
 }
 
 /**
@@ -367,7 +368,7 @@ async function scan(
   let cursor: string | undefined;
   let hasMore = true;
   let passedSince = false;
-  let stuck = false;
+  let problem: CursorProblem;
 
   while (hasMore && !passedSince && scanned < cap) {
     if (ctx.signal?.aborted === true) throw ctx.signal.reason;
@@ -395,15 +396,19 @@ async function scan(
       hasMore = true;
       break;
     }
-    hasMore = page.hasMore && page.cursor !== '';
-    if (hasMore && !passedSince && seen.has(page.cursor)) {
-      stuck = true;
-      break;
-    }
+    hasMore = page.hasMore;
+    if (!hasMore || passedSince) break;
+    problem = cursorProblem(page.cursor, seen);
+    if (problem !== undefined) break;
     cursor = page.cursor;
   }
 
-  return { videos: kept, scanned, capped: hasMore && !passedSince && !stuck, stuck };
+  return {
+    videos: kept,
+    scanned,
+    capped: hasMore && !passedSince && problem === undefined,
+    problem,
+  };
 }
 
 function capNote(cap: number): Hint {
@@ -415,11 +420,11 @@ function capNote(cap: number): Hint {
   };
 }
 
-function stuckNote(scanned: number): Hint {
+function stuckNote(scanned: number, problem: NonNullable<CursorProblem>): Hint {
   return {
     type: 'note',
     text:
-      `TikTok returned the same pagination cursor twice, so reading stopped after ${scanned} ` +
+      `TikTok returned ${problem}, so reading stopped after ${scanned} ` +
       'videos. The figures cover a partial list; try again later.',
   };
 }
@@ -528,14 +533,16 @@ export const getVideoAnalyticsTool = defineTool<VideoAnalyticsInput, VideoAnalyt
       meta.top = top;
       hints.push(topClampNote(requestedTop, top));
     }
-    if (walk.capped || walk.stuck) {
+    if (walk.capped || walk.problem !== undefined) {
       meta.truncation = {
         truncated: true,
-        reason: walk.stuck ? 'cursor_stuck' : 'item_cap',
+        reason: walk.problem !== undefined ? 'cursor_stuck' : 'item_cap',
         returned: walk.videos.length,
       };
       hints.push(
-        walk.stuck ? stuckNote(walk.scanned) : capNote(ctx.api.settings.fetchAllCap),
+        walk.problem !== undefined
+          ? stuckNote(walk.scanned, walk.problem)
+          : capNote(ctx.api.settings.fetchAllCap),
       );
     }
 

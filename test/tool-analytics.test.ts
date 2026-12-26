@@ -452,14 +452,27 @@ test('a cursor that does not advance stops the walk and is reported', async () =
   );
 });
 
-test('has_more without a usable cursor ends the walk without truncation', async () => {
+test('a missing cursor past the since bound does not truncate a complete window', async () => {
+  const stub = scriptFetch([
+    ttEnvelope({ videos: [video('a', '2026-09-01T00:00:00Z', 1)], has_more: true }),
+  ]);
+  const result = await run({ since: '2026-10-01' }, stub);
+  assert.equal(stub.calls.length, 1);
+  assert.equal(dataOf(result).meta.truncation, undefined);
+});
+
+test('has_more without a usable cursor reports partial figures', async () => {
   const stub = scriptFetch([
     ttEnvelope({ videos: [video('a', undefined, 1)], has_more: true }),
   ]);
-  const data = dataOf(await run({}, stub));
-
+  const result = await run({}, stub);
   assert.equal(stub.calls.length, 1);
-  assert.equal(data.meta.truncation, undefined);
+  assert.deepEqual(dataOf(result).meta.truncation, {
+    truncated: true,
+    reason: 'cursor_stuck',
+    returned: 1,
+  });
+  assert.match(result.hints?.[0]?.text ?? '', /no usable pagination cursor/);
 });
 
 test('a live signal is forwarded; an aborted one stops before any request', async () => {

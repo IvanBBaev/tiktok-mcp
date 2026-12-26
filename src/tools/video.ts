@@ -15,6 +15,7 @@
  */
 
 import { z } from 'zod';
+import { cursorProblem, type CursorProblem } from './pagination.js';
 
 import {
   DEFAULT_VIDEO_FIELDS,
@@ -94,11 +95,11 @@ function capNote(cap: number, returned: number, resumable: boolean): Hint {
 }
 
 /** CC-C3: a cursor that does not advance ends the walk — never an endless loop. */
-function loopNote(returned: number): Hint {
+function loopNote(returned: number, problem: NonNullable<CursorProblem>): Hint {
   return {
     type: 'note',
     text:
-      `TikTok returned the same pagination cursor twice, so paging stopped after ${returned} ` +
+      `TikTok returned ${problem}, so paging stopped after ${returned} ` +
       'videos instead of looping. The list may be incomplete; try again later.',
   };
 }
@@ -119,7 +120,7 @@ interface Walk {
   /** Cursor to continue from, when one is usable. */
   next: string | undefined;
   truncated: boolean;
-  loop: boolean;
+  problem: CursorProblem;
 }
 
 /**
@@ -142,7 +143,7 @@ async function walkPages(
   let cursor = start;
   let hasMore = true;
   let next: string | undefined;
-  let loop = false;
+  let problem: CursorProblem;
 
   while (videos.length < cap && hasMore) {
     // CC-G4: cancellation is checked between pages as well as inside the
@@ -172,20 +173,21 @@ async function walkPages(
       hasMore = true;
       break;
     }
-    if (seen.has(page.cursor)) {
+    if (!hasMore) break;
+    problem = cursorProblem(page.cursor, seen);
+    if (problem !== undefined) {
       // The cursor is dead: handing it back as a resume token would only buy the
       // caller the same page again, so the walk ends without one.
-      loop = true;
       next = undefined;
       break;
     }
     // CC-C2: an empty page with `has_more: true` is legal — keep going as long
     // as the cursor advances.
     cursor = page.cursor;
-    next = page.cursor === '' ? undefined : page.cursor;
+    next = page.cursor;
   }
 
-  return { videos, hasMore, next, truncated: hasMore, loop };
+  return { videos, hasMore, next, truncated: hasMore, problem };
 }
 
 const LIST_DESCRIPTION =
@@ -270,14 +272,14 @@ export const listVideosTool = defineTool<ListVideosInput, ListVideosData>({
         truncated: true,
         // Two different stories, and the caller acts differently on each: the
         // cap is resumable (`resume_cursor` follows), a dead cursor is not.
-        reason: walk.loop ? 'cursor_stuck' : 'item_cap',
+        reason: walk.problem !== undefined ? 'cursor_stuck' : 'item_cap',
         returned: walk.videos.length,
       };
       if (walk.next !== undefined) truncation.resume_cursor = walk.next;
       meta.truncation = truncation;
       hints.push(
-        walk.loop
-          ? loopNote(walk.videos.length)
+        walk.problem !== undefined
+          ? loopNote(walk.videos.length, walk.problem)
           : capNote(
               ctx.api.settings.fetchAllCap,
               walk.videos.length,
