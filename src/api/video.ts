@@ -159,7 +159,8 @@ function readVideos(page: VideoPage, endpoint: string): Video[] {
     if (
       typeof video !== 'object' ||
       video === null ||
-      typeof (video as Video).id !== 'string'
+      typeof (video as Video).id !== 'string' ||
+      (video as Video).id.trim() === ''
     ) {
       throw malformedPayload(endpoint, 'videos[].id');
     }

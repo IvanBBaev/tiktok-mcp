@@ -183,6 +183,8 @@ for (const [label, element] of [
   ['a string', 'v1'],
   ['an object without an id', { title: 'no id' }],
   ['an object with a numeric id', { id: 42 }],
+  ['an object with an empty id', { id: '' }],
+  ['an object with a whitespace-only id', { id: ' \t ' }],
 ] as const) {
   test(`a videos element that is ${label} reads as an upstream shape change`, async () => {
     const stub = scriptFetch([
@@ -319,20 +321,22 @@ test('a missing videos member on query is an empty answer, not a crash', async (
   assert.deepEqual(result, { videos: [], missingIds: ['v1'] });
 });
 
-test('a query answer whose element has no string id is an upstream shape change', async () => {
-  // Without the check, `missingIds` would be computed against `undefined` and
-  // report a video TikTok did return as missing.
-  const stub = scriptFetch([ttEnvelope({ videos: [{ title: 'no id' }] })]);
-  await withFetch(stub, async () => {
-    await assert.rejects(queryVideos(apiCtx(), ['v1']), (error: unknown) => {
-      assert.ok(isTikTokError(error));
-      assert.equal(error.code, 'upstream_error');
-      assert.ok(error.message.includes('/v2/video/query/'));
-      assert.ok(error.message.includes('videos[].id'));
-      return true;
+for (const element of [{ title: 'no id' }, { id: '' }, { id: '   ' }]) {
+  test(`query rejects an unusable video id in ${JSON.stringify(element)}`, async () => {
+    // Without the check, `missingIds` would be computed against an unusable id and
+    // report a video TikTok did return as missing.
+    const stub = scriptFetch([ttEnvelope({ videos: [element] })]);
+    await withFetch(stub, async () => {
+      await assert.rejects(queryVideos(apiCtx(), ['v1']), (error: unknown) => {
+        assert.ok(isTikTokError(error));
+        assert.equal(error.code, 'upstream_error');
+        assert.ok(error.message.includes('/v2/video/query/'));
+        assert.ok(error.message.includes('videos[].id'));
+        return true;
+      });
     });
   });
-});
+}
 
 test('an already-aborted signal stops the query at the transport', async () => {
   const stub = scriptFetch([ttEnvelope({ videos: [] })]);
