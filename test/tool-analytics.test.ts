@@ -282,6 +282,57 @@ test('a date-time until is used exactly as given', async () => {
   );
 });
 
+test('fractional bounds exclude the preceding second and preserve the exact window', async () => {
+  const stub = scriptFetch([
+    page(
+      [
+        video('inside', '2026-10-19T12:00:01Z', 4),
+        video('before', '2026-10-19T12:00:00Z', 5),
+      ],
+      0,
+      false,
+    ),
+  ]);
+  const data = dataOf(
+    await run(
+      {
+        since: '2026-10-19T14:00:00.500+02:00',
+        until: '2026-10-19T12:00:01.125Z',
+      },
+      stub,
+    ),
+  );
+  assert.deepEqual(
+    data.top_videos.map((row) => row.id),
+    ['inside'],
+  );
+  assert.equal(data.meta.since, '2026-10-19T12:00:00.500Z');
+  assert.equal(data.meta.until, '2026-10-19T12:00:01.125Z');
+});
+
+test('the same millisecond is a valid window even when seconds are inexact', async () => {
+  const instant = '1970-01-01T00:00:01.001Z';
+  const data = dataOf(
+    await run({ since: instant, until: instant }, scriptFetch([page([], 0, false)])),
+  );
+  assert.equal(data.meta.since, instant);
+  assert.equal(data.meta.until, instant);
+});
+
+test('a reversed subsecond window fails before any video request', async () => {
+  const stub = scriptFetch([page([], 0, false)]);
+  await withFetch(stub, async () => {
+    await assert.rejects(
+      getVideoAnalyticsTool.handler(
+        { since: '2026-10-19T12:00:00.500Z', until: '2026-10-19T12:00:00.100Z' },
+        toolCtx(),
+      ),
+      invalidParams(/since must not be later than until/),
+    );
+  });
+  assert.equal(stub.calls.length, 0);
+});
+
 test('every argument is validated before the first request', async () => {
   const stub = scriptFetch([]);
   await withFetch(stub, async () => {

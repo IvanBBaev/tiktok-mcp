@@ -139,7 +139,8 @@ export function parseInstant(name: string, value: string, endOfDay = false): num
   if (Number.isNaN(ms)) {
     throw invalid(`${name} must be an ISO-8601 date or date-time such as 2026-10-01`);
   }
-  const seconds = Math.floor(ms / 1000);
+  // Video timestamps are whole seconds, but a lower bound can fall between them.
+  const seconds = ms / 1000;
   return endOfDay && /^\d{4}-\d{2}-\d{2}$/.test(value) ? seconds + 86_399 : seconds;
 }
 
@@ -241,8 +242,12 @@ export function median(values: readonly number[]): number {
   return middle.reduce((sum, value) => sum + value, 0) / middle.length;
 }
 
+// Date truncates fractional milliseconds. Round away conversion noise in e.g. 1.001 s.
+const isoInstant = (epochS: number): string =>
+  new Date(Math.round(epochS * 1000)).toISOString();
+
 const isoOf = (epochS: number | undefined): string | undefined =>
-  epochS === undefined ? undefined : new Date(epochS * 1000).toISOString();
+  epochS === undefined ? undefined : isoInstant(epochS);
 
 export function ranked(video: Video): RankedVideo {
   const views = count(video.view_count);
@@ -529,8 +534,8 @@ export const getVideoAnalyticsTool = defineTool<VideoAnalyticsInput, VideoAnalyt
       rank_by: rankBy,
       scanned: walk.scanned,
     };
-    if (since !== undefined) meta.since = new Date(since * 1000).toISOString();
-    if (until !== undefined) meta.until = new Date(until * 1000).toISOString();
+    if (since !== undefined) meta.since = isoInstant(since);
+    if (until !== undefined) meta.until = isoInstant(until);
     if (top !== requestedTop) {
       meta.top = top;
       hints.push(topClampNote(requestedTop, top));
