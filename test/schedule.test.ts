@@ -217,6 +217,18 @@ test('parseRunAt: needs an explicit zone, the future, and at most 7 days', () =>
   assert.ok(!far.ok && far.problem.includes('7 days'));
 });
 
+test('parseRunAt: validates the written date before applying its time zone', () => {
+  const now = Date.parse('2026-02-27T00:00:00Z');
+  for (const date of ['2026-02-29T12:00:00Z', '2026-02-29T00:30:00+02:00']) {
+    const parsed = parseRunAt(date, now);
+    assert.ok(!parsed.ok && parsed.problem.includes('ISO-8601'), date);
+  }
+  assert.deepEqual(
+    parseRunAt('2024-02-29T00:30:00+02:00', Date.parse('2024-02-27T00:00:00Z')),
+    { ok: true, at: Date.parse('2024-02-28T22:30:00Z') },
+  );
+});
+
 test('store: a missing file is empty; writes are 0600; a damaged file is refused', async () => {
   await withHarness({}, async (h) => {
     assert.deepEqual(await readSchedule(h.schedule), []);

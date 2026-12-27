@@ -31,6 +31,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { parseCalendarInstant } from '../core/calendar.js';
 import type { Clock } from '../core/clock.js';
 import { displayPath, resolveEnvFilePath } from '../core/config.js';
 import { withEnvLock } from '../core/env-lock.js';
@@ -322,7 +323,7 @@ export function parseRunAt(
   runAt: string,
   now: number,
 ): { ok: true; at: number } | { ok: false; problem: string } {
-  const at = RUN_AT_PATTERN.test(runAt) ? Date.parse(runAt) : Number.NaN;
+  const at = RUN_AT_PATTERN.test(runAt) ? parseCalendarInstant(runAt) : Number.NaN;
   if (!Number.isFinite(at)) {
     return {
       ok: false,
