@@ -582,6 +582,18 @@ test('an empty list yields zeros and no calendar rows', () => {
   });
 });
 
+test('post bounds handle more timestamps than a single function call can accept', () => {
+  const videos = Array<Video>(150_000).fill({ id: 'middle', create_time: 60 });
+  videos[1] = { id: 'last', create_time: 120 };
+  videos[2] = { id: 'undated' };
+  videos[3] = { id: 'first', create_time: 0 };
+
+  const { summary } = computeAnalytics(videos, UTC);
+  assert.equal(summary.video_count, videos.length);
+  assert.equal(summary.first_post, '1970-01-01T00:00:00.000Z');
+  assert.equal(summary.last_post, '1970-01-01T00:02:00.000Z');
+});
+
 test('undated videos count in the totals but not on the calendar', () => {
   const computed = computeAnalytics([video('a', undefined, 10, 1)], UTC);
 

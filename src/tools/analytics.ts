@@ -291,17 +291,13 @@ export function computeAnalytics(
   format: Intl.DateTimeFormat = zoneFormatter(options.timezone),
 ): Omit<VideoAnalyticsData, 'meta'> {
   const totals = totalsOf(videos);
-  const times = videos
-    .map((video) => video.create_time)
-    .filter((time): time is number => time !== undefined);
-  const firstPost = times.length === 0 ? undefined : isoOf(Math.min(...times));
-  const lastPost = times.length === 0 ? undefined : isoOf(Math.max(...times));
-
   const top = videos
     .map(ranked)
     .sort((a, b) => rankKey(b, options.rankBy) - rankKey(a, options.rankBy))
     .slice(0, options.top);
 
+  let earliest: number | undefined;
+  let latest: number | undefined;
   const byPeriod = new Map<string, Video[]>();
   const byWeekday = WEEKDAYS.map((weekday) => ({ weekday, videos: [] as Video[] }));
   const byHour: Video[][] = Array.from({ length: 24 }, () => []);
@@ -309,6 +305,9 @@ export function computeAnalytics(
     // A video without a timestamp still counts in the totals; it just has no
     // place on a calendar.
     if (video.create_time === undefined) continue;
+    if (earliest === undefined || video.create_time < earliest)
+      earliest = video.create_time;
+    if (latest === undefined || video.create_time > latest) latest = video.create_time;
     const parts = localParts(format, video.create_time);
     const label = periodLabel(parts, options.period);
     const bucket = byPeriod.get(label) ?? [];
@@ -318,6 +317,8 @@ export function computeAnalytics(
     byHour[parts.hour]?.push(video);
   }
 
+  const firstPost = isoOf(earliest);
+  const lastPost = isoOf(latest);
   return {
     summary: {
       ...totals,
