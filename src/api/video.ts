@@ -164,6 +164,15 @@ function readVideos(page: VideoPage, endpoint: string): Video[] {
     ) {
       throw malformedPayload(endpoint, 'videos[].id');
     }
+    // Undated videos are valid. A supplied timestamp must survive UTC formatting.
+    const seconds = (video as Video).create_time;
+    if (
+      seconds !== undefined &&
+      (!Number.isSafeInteger(seconds) ||
+        !Number.isFinite(new Date(seconds * 1000).getTime()))
+    ) {
+      throw malformedPayload(endpoint, 'videos[].create_time');
+    }
   }
   return videos as Video[];
 }

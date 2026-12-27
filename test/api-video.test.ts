@@ -202,6 +202,33 @@ for (const [label, element] of [
   });
 }
 
+for (const value of [null, '123', 1.25, 8_640_000_000_001]) {
+  test(`rejects invalid creation time ${JSON.stringify(value)} before analytics`, async () => {
+    const page = { videos: [{ id: 'v1', create_time: value }] };
+    const stub = scriptFetch([ttEnvelope(page), ttEnvelope(page)]);
+    await withFetch(stub, async () => {
+      for (const request of [
+        () => listVideos(apiCtx(), {}),
+        () => queryVideos(apiCtx(), ['v1']),
+      ]) {
+        await assert.rejects(request(), (error: unknown) => {
+          assert.ok(isTikTokError(error));
+          assert.equal(error.code, 'upstream_error');
+          assert.ok(error.message.includes('videos[].create_time'));
+          return true;
+        });
+      }
+    });
+  });
+}
+
+test('preserves both Unix epoch zero and an absent creation time', async () => {
+  const videos = [{ id: 'v1', create_time: 0 }, { id: 'v2' }];
+  const stub = scriptFetch([ttEnvelope({ videos })]);
+  const page = await withFetch(stub, async () => listVideos(apiCtx(), {}));
+  assert.deepEqual(page.videos, videos);
+});
+
 test('an undocumented field name fails locally, before any request', async () => {
   const stub = scriptFetch([]);
   await withFetch(stub, async () => {
