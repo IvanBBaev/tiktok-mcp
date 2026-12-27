@@ -436,8 +436,15 @@ test('an unparsable since is an argument error, not an empty answer', async () =
 test('since is strict on its form: what Date.parse merely tolerates is refused', async () => {
   // "1" and "Jan 1 2026" parse; a zone-less date-time parses in the host's
   // local time. A well-formed but impossible date passes the form and fails
-  // the parse. All four are argument errors.
-  for (const since of ['1', 'Jan 1 2026', '2026-01-01T12:05:00', '2026-13-45']) {
+  // the parse. Others roll into the next month despite a successful parse.
+  for (const since of [
+    '1',
+    'Jan 1 2026',
+    '2026-01-01T12:05:00',
+    '2026-13-45',
+    '2026-02-29',
+    '2026-04-31T00:30:00+02:00',
+  ]) {
     const result = await withJournal(
       [{ attemptId: 'A1', ts: AT(0), outcome: 'ok' }],
       async (ctx) => listPublishJournalTool.handler({ since }, ctx),
@@ -452,6 +459,7 @@ test('since takes a bare date as UTC midnight, and a Z or an explicit offset', a
   const cases: readonly [string, readonly string[]][] = [
     ['2026-01-01', [AT(10), AT(5), AT(0)]],
     ['2026-01-02', []],
+    ['2024-02-29T00:30:00+02:00', [AT(10), AT(5), AT(0)]],
     ['2026-01-01T12:05Z', [AT(10), AT(5)]],
     ['2026-01-01T12:05:00.000Z', [AT(10), AT(5)]],
     ['2026-01-01T14:05:00+02:00', [AT(10), AT(5)]],

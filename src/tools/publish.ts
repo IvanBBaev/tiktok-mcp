@@ -42,6 +42,7 @@ import {
   type PublishStatus,
 } from '../api/publish.js';
 import { displayPath, canonicalProfileName } from '../core/config.js';
+import { parseCalendarInstant } from '../core/calendar.js';
 import type { Clock } from '../core/clock.js';
 import { UPSTREAM_NOTICE, defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
 import { invalidParamsError, publishToolError } from '../mcp/errors.js';
@@ -648,7 +649,7 @@ export const listPublishJournalTool = defineTool<ListJournalInput, ListJournalDa
       args.since === undefined
         ? undefined
         : ISO_UTC_TIMESTAMP.test(args.since)
-          ? Date.parse(args.since)
+          ? parseCalendarInstant(args.since)
           : Number.NaN;
     if (sinceMs !== undefined && !Number.isFinite(sinceMs))
       return {

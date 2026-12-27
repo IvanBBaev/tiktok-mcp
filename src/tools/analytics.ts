@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { cursorProblem, type CursorProblem } from './pagination.js';
 
 import { listVideos, MAX_PAGE_SIZE, type Video, type VideoField } from '../api/video.js';
+import { parseCalendarInstant } from '../core/calendar.js';
 import { TikTokError } from '../core/errors.js';
 import { UPSTREAM_NOTICE, defineTool, toolInput, type ToolCtx } from '../mcp/define.js';
 import type { Hint, ToolResult, TruncationInfo } from '../mcp/result.js';
@@ -134,16 +135,8 @@ function invalid(detail: string): TikTokError {
  * window nobody meant.
  */
 export function parseInstant(name: string, value: string, endOfDay = false): number {
-  const ms = Date.parse(value);
-  // Check the written day before applying any offset. Date.parse rolls February 30 into March.
-  const day = value.slice(0, 10);
-  const midnight = new Date(day + 'T00:00:00Z');
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
-    Number.isNaN(ms) ||
-    Number.isNaN(midnight.getTime()) ||
-    midnight.toISOString().slice(0, 10) !== day
-  ) {
+  const ms = parseCalendarInstant(value);
+  if (Number.isNaN(ms)) {
     throw invalid(`${name} must be an ISO-8601 date or date-time such as 2026-10-01`);
   }
   const seconds = Math.floor(ms / 1000);

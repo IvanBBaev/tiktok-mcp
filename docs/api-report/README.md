@@ -933,6 +933,14 @@ export declare function runQueue(opts: RunQueueOptions): Promise<RunOutcome[]>;
 export declare function runRunQueue(deps?: CliDeps): Promise<number>;
 ```
 
+## src-core-calendar
+
+[`src/core/calendar.ts`](../../src/core/calendar.ts)
+
+```ts
+export declare function parseCalendarInstant(value: string): number;
+```
+
 ## src-core-clock
 
 [`src/core/clock.ts`](../../src/core/clock.ts)
