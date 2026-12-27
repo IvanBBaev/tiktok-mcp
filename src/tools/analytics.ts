@@ -135,7 +135,15 @@ function invalid(detail: string): TikTokError {
  */
 export function parseInstant(name: string, value: string, endOfDay = false): number {
   const ms = Date.parse(value);
-  if (!/^\d{4}-\d{2}-\d{2}/.test(value) || Number.isNaN(ms)) {
+  // Check the written day before applying any offset. Date.parse rolls February 30 into March.
+  const day = value.slice(0, 10);
+  const midnight = new Date(day + 'T00:00:00Z');
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+    Number.isNaN(ms) ||
+    Number.isNaN(midnight.getTime()) ||
+    midnight.toISOString().slice(0, 10) !== day
+  ) {
     throw invalid(`${name} must be an ISO-8601 date or date-time such as 2026-10-01`);
   }
   const seconds = Math.floor(ms / 1000);

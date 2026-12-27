@@ -299,6 +299,14 @@ test('every argument is validated before the first request', async () => {
       invalidParams(/until must be an ISO-8601 date/),
     );
     await assert.rejects(
+      getVideoAnalyticsTool.handler({ since: '2026-02-29' }, ctx),
+      invalidParams(/since must be an ISO-8601 date/),
+    );
+    await assert.rejects(
+      getVideoAnalyticsTool.handler({ until: '2026-04-31T00:30:00+02:00' }, ctx),
+      invalidParams(/until must be an ISO-8601 date/),
+    );
+    await assert.rejects(
       getVideoAnalyticsTool.handler({ since: '2026-10-02', until: '2026-10-01' }, ctx),
       invalidParams(/since must not be later than until/),
     );
@@ -629,6 +637,10 @@ test('rate rounds to four decimals and is null without views', () => {
 });
 
 test('parseInstant accepts dates and date-times and shifts only bare-date upper bounds', () => {
+  assert.equal(
+    parseInstant('since', '2024-02-29T00:30:00+02:00'),
+    at('2024-02-28T22:30:00Z'),
+  );
   assert.equal(parseInstant('since', '2026-10-01'), at('2026-10-01T00:00:00Z'));
   assert.equal(parseInstant('until', '2026-10-01', true), at('2026-10-01T23:59:59Z'));
   assert.equal(
