@@ -939,6 +939,7 @@ export declare function runRunQueue(deps?: CliDeps): Promise<number>;
 
 ```ts
 export declare function parseCalendarInstant(value: string): number;
+export declare function isRenderableUnixTime(value: unknown): value is number;
 ```
 
 ## src-core-clock

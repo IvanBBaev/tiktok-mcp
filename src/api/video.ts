@@ -13,6 +13,7 @@
  * (plus the shared api context).
  */
 
+import { isRenderableUnixTime } from '../core/calendar.js';
 import { TikTokError } from '../core/errors.js';
 import { apiRequest, malformedPayload, type ApiContext } from './context.js';
 
@@ -168,8 +169,7 @@ function readVideos(page: VideoPage, endpoint: string): Video[] {
     const seconds = (video as Video).create_time;
     if (
       seconds !== undefined &&
-      (!Number.isSafeInteger(seconds) ||
-        !Number.isFinite(new Date(seconds * 1000).getTime()))
+      (!Number.isSafeInteger(seconds) || !isRenderableUnixTime(seconds))
     ) {
       throw malformedPayload(endpoint, 'videos[].create_time');
     }

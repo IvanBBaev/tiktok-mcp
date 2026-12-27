@@ -17,6 +17,8 @@
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
+import { isRenderableUnixTime } from '../core/calendar.js';
+
 /** The header TikTok signs with; Node lower-cases incoming header names. */
 export const SIGNATURE_HEADER = 'tiktok-signature';
 
@@ -137,7 +139,7 @@ export function parseWebhookEvent(rawBody: Buffer): WebhookEvent | undefined {
   const { client_key, event, create_time, user_openid, content } = body;
   if (typeof client_key !== 'string' || client_key === '') return undefined;
   if (typeof event !== 'string' || event === '') return undefined;
-  if (typeof create_time !== 'number' || !Number.isFinite(create_time)) return undefined;
+  if (!isRenderableUnixTime(create_time)) return undefined;
   const name = canonicalWebhookEvent(event);
   if (user_openid === undefined) {
     if (!allowsMissingWebhookUser(name)) return undefined;

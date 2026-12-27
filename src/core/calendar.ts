@@ -11,3 +11,8 @@ export function parseCalendarInstant(value: string): number {
     return Number.NaN;
   return Date.parse(value);
 }
+
+/** Unix seconds that can be rendered as an ISO date. */
+export function isRenderableUnixTime(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(new Date(value * 1000).getTime());
+}

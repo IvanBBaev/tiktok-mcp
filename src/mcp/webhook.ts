@@ -42,6 +42,7 @@ import {
   parseWebhookEvent,
   verifyWebhookSignature,
 } from '../api/webhook.js';
+import { isRenderableUnixTime } from '../core/calendar.js';
 import { systemClock, type Clock } from '../core/clock.js';
 import {
   displayPath,
@@ -152,7 +153,7 @@ export function isWebhookRecord(value: unknown): value is WebhookRecord {
     typeof r['received_at'] === 'string' &&
     typeof r['digest'] === 'string' &&
     typeof r['event'] === 'string' &&
-    typeof r['create_time'] === 'number' &&
+    isRenderableUnixTime(r['create_time']) &&
     (typeof r['user_openid'] === 'string' ||
       (r['user_openid'] === undefined &&
         r['profile'] === undefined &&

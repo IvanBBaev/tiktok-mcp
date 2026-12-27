@@ -180,6 +180,17 @@ test('no log yet: a note that says how to set the receiver up — or how to chec
   });
 });
 
+test('an unrenderable event time cannot hide a valid event behind the limit', async () => {
+  const result = await withLog(
+    [record(0, { create_time: 0.125 }), record(1, { create_time: 8_640_000_000_001 })],
+    async (env) => listWebhookEventsTool.handler({ limit: 1 }, toolCtx(env)),
+  );
+  const { events, meta } = dataOf(result);
+  assert.equal(meta.skipped_lines, 1);
+  assert.equal(meta.total_matching, 1);
+  assert.equal(events[0]?.created_at, '1970-01-01T00:00:00.125Z');
+});
+
 test('unreadable lines are counted and noted', async () => {
   await withLog([record(0)], async (env, dir) => {
     await writeFile(join(dir, 'webhooks.ndjson'), '{"torn":\n', { flag: 'a' });

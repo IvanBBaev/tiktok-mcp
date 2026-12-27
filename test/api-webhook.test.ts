@@ -176,10 +176,13 @@ test('parseWebhookEvent: an unusable envelope is undefined', () => {
     ['event', ''],
     ['event', null],
     ['create_time', '1'],
+    ['create_time', 8_640_000_000_001],
+    ['create_time', -8_640_000_000_001],
     ['user_openid', 3],
   ] as const) {
     assert.equal(parseWebhookEvent(body({ ...good, [key]: value })), undefined, key);
   }
+  assert.equal(parseWebhookEvent(body({ ...good, create_time: 1.5 }))?.create_time, 1.5);
   // JSON cannot carry a non-finite number, so the finiteness guard is reached
   // only through a huge literal that parses to Infinity.
   const infinite = Buffer.from(
