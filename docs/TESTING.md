@@ -128,9 +128,14 @@ export function fsSandbox(): Promise<{ dir: string; cleanup(): Promise<void> }>;
 - **Upload simulator** — a scriptable dispatcher plugged into `withFetch`
   (no real sockets). It parses each PUT's `Content-Range`, rejects any range
   whose first byte ≠ bytes accepted so far (one rule enforces sequential,
-  contiguous, gap-free upload), buffers every request body, and on
-  `assertComplete()` verifies: concatenated bodies byte-equal the source
-  file, no PUT after the final 201, no `Authorization` header on any PUT,
+  contiguous, gap-free upload), and compares each block against the matching
+  source slice as it arrives. The shared `drainBytes` reader releases its
+  lock on success and failure. Byte-count checks do not store the chunk.
+  Arrival order assigns the scripted failures, even if a body is slow.
+  Every attempt, including a rejected one, must send the right bytes and
+  range. A declared `Content-Length` must match the streamed length.
+  `assertComplete()` checks the accepted byte count and content, no concurrent
+  or unfinished PUTs, no PUT after the final 201, no `Authorization` header,
   and every scripted failure entry was consumed (so a test that expects a
   retry *proves* the retry happened). Per-chunk scripts inject 5xx, 4xx,
   416, 403, and hangs (paired with `mockClock` driving

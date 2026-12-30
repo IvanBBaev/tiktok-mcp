@@ -53,6 +53,7 @@ import { isTikTokError, type TikTokError } from '../src/core/errors.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import { uploadSimulator } from './harness/upload-simulator.js';
+import { drainBytes } from './harness/stream-body.js';
 import {
   baselineEnv,
   fsSandbox,
@@ -156,20 +157,14 @@ function lowerHeaders(raw: RequestInit['headers']): Record<string, string> {
   return out;
 }
 
-/**
- * The bytes of a request body. Draining matters even where the content is
- * ignored: an unread `fs.createReadStream` keeps its file descriptor open.
- */
+/** Collect only in tests comparing the body itself. Other stubs just count. */
 async function drainBody(body: unknown): Promise<Uint8Array> {
-  if (!(body instanceof ReadableStream)) return new Uint8Array(0);
-  const reader = (body as ReadableStream<Uint8Array>).getReader();
   const parts: Buffer[] = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value !== undefined) parts.push(Buffer.from(value));
-  }
-  return new Uint8Array(Buffer.concat(parts));
+  const length = await drainBytes(body, (part) => {
+    parts.push(Buffer.from(part));
+  });
+  const result = Buffer.concat(parts, length);
+  return new Uint8Array(result.buffer, result.byteOffset, result.byteLength);
 }
 
 /** What the real endpoint sends back: a status, and no JSON body. */
@@ -202,13 +197,13 @@ function putStub(answer: (ordinal: number, put: SeenPut) => Response | Error): {
     puts,
     fetch: async (input, init) => {
       const headers = lowerHeaders(init?.headers);
-      const body = await drainBody(init?.body);
+      const bodyBytes = await drainBytes(init?.body);
       const put: SeenPut = {
         url: typeof input === 'string' ? input : input.toString(),
         method: (init?.method ?? 'GET').toUpperCase(),
         headers,
         contentRange: headers['content-range'],
-        bodyBytes: body.length,
+        bodyBytes,
       };
       puts.push(put);
       const outcome = answer(puts.length, put);
@@ -484,7 +479,7 @@ function hangingPut(): { fetch: FetchStub; puts: string[] } {
     puts,
     fetch: async (_input, init) => {
       puts.push(lowerHeaders(init?.headers)['content-range'] ?? '');
-      await drainBody(init?.body);
+      await drainBytes(init?.body);
       const signal = init?.signal;
       return await new Promise<Response>((_resolve, reject) => {
         if (signal === null || signal === undefined) return;
@@ -615,7 +610,7 @@ function lostThen(answer: (ordinal: number) => Response | Error): {
     fetch: async (input, init) => {
       puts.push(lowerHeaders(init?.headers)['content-range'] ?? '');
       if (puts.length === 1) return await hanging.fetch(input, init);
-      await drainBody(init?.body);
+      await drainBytes(init?.body);
       const outcome = answer(puts.length);
       if (outcome instanceof Error) throw outcome;
       return outcome;
@@ -746,6 +741,66 @@ test('cc-g4 a lost answer on a non-final chunk followed by a failure stays uploa
         stub.puts.map((put) => put.contentRange),
         ['bytes 0-9999/25000', 'bytes 0-9999/25000'],
       );
+    });
+  }
+});
+
+test('cc-d6 rechecks the pinned file after backoff, before sending another byte', async () => {
+  for (const [final, lost, sameSize] of [
+    [false, false, false],
+    [false, true, true],
+    [true, false, true],
+    [true, true, false],
+    [true, true, true],
+  ] as const) {
+    await withMedia({ size: 25_000 }, async (media) => {
+      const clock = mockClock();
+      const ctx = apiCtx({ TT_CHUNK_RETRIES: '1' }, clock);
+      const stub = putStub((ordinal) => {
+        if (ordinal !== 1) return bare(201);
+        return lost ? new TypeError('fetch failed') : bare(500);
+      });
+      let changes = 0;
+      // Zero jitter makes the first backoff 500 ms. Change the open file
+      // after the initial re-stat and before that sleep returns to the loop.
+      const upload: ApiContext = {
+        ...ctx,
+        clock: {
+          now: () => clock.now(),
+          async sleep(ms, signal) {
+            await clock.sleep(ms, signal);
+            if (ms !== 500) return;
+            changes += 1;
+            if (sameSize) await rewriteSameSize(media);
+            else await appendFile(media.path, 'extra');
+          },
+        },
+      };
+      const error = ttError(
+        await withFetch(stub.fetch, () =>
+          rejection(
+            runVirtual(
+              clock,
+              uploadFile(upload, {
+                filePath: media.path,
+                plan: final ? planChunks(media.bytes.length) : ladder(25_000, 10_000),
+                uploadUrl: UPLOAD_URL,
+                random: () => 0,
+              }),
+            ),
+          ),
+        ),
+      );
+      assert.equal(changes, 1);
+      assert.equal(stub.puts.length, 1, 'never retry a changed file');
+      assert.equal(stub.puts[0]?.bodyBytes, final ? 25_000 : 10_000);
+      if (final && lost) {
+        assert.equal(error.code, 'network_ambiguous');
+        assert.match(error.message, /may have reached TikTok/);
+      } else {
+        assert.equal(error.code, 'upload_interrupted');
+        assert.match(error.message, /file was modified during the upload/);
+      }
     });
   }
 });
@@ -2050,7 +2105,7 @@ test('a file truncated while its chunk body is being read fails the upload loudl
     const shrink: FetchStub = async (_input, init) => {
       puts += 1;
       if (puts === 1) await truncate(media.path, 1_048_576);
-      await drainBody(init?.body);
+      await drainBytes(init?.body);
       return bare(201);
     };
 

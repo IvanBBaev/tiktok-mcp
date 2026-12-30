@@ -98,6 +98,7 @@ import {
 import { postPhotosTool, uploadPhotosDraftTool } from '../src/tools/publish-photos.js';
 import { failRecovery } from '../src/tools/publish.js';
 import { mp4File, type MovieOpts } from './harness/mp4.js';
+import { drainBytes } from './harness/stream-body.js';
 import {
   BASELINE_SCOPES,
   fsSandbox,
@@ -266,25 +267,6 @@ interface FakeApi extends FetchStub {
   readonly puts: readonly FakePut[];
 }
 
-/**
- * Read a streamed request body to its end and report its length.
- *
- * `uploadFile` streams a chunk straight off the disk, so a body the stub never
- * reads leaves that file handle open for the rest of the process — and the
- * byte count is the only proof the plan and the transfer agree.
- */
-async function drainBytes(body: unknown): Promise<number> {
-  if (!(body instanceof ReadableStream)) return 0;
-  const reader = (body as ReadableStream<Uint8Array>).getReader();
-  let bytes = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value?.length ?? 0;
-  }
-  return bytes;
-}
-
 function fakeApi(script: ApiScript = {}): FakeApi {
   const calls: FakeCall[] = [];
   const puts: FakePut[] = [];
@@ -294,7 +276,7 @@ function fakeApi(script: ApiScript = {}): FakeApi {
   const answerPut = async (
     url: string,
     init: RequestInit | undefined,
-    answer: Response | Promise<Response>,
+    n: number,
   ): Promise<Response> => {
     const headers = new Headers(init?.headers);
     const bytes = await drainBytes(init?.body);
@@ -304,7 +286,8 @@ function fakeApi(script: ApiScript = {}): FakeApi {
       contentType: headers.get('content-type') ?? undefined,
       bytes,
     });
-    return await answer;
+    // A lost response still means the complete chunk reached the upload endpoint.
+    return await (script.chunk?.(n) ?? bare(201));
   };
 
   const stub = (input: string | URL, init?: RequestInit): Promise<Response> => {
@@ -321,7 +304,7 @@ function fakeApi(script: ApiScript = {}): FakeApi {
     if ((init?.method ?? 'GET').toUpperCase() === 'PUT') {
       const n = seen.chunk;
       seen.chunk += 1;
-      return answerPut(String(input), init, script.chunk?.(n) ?? bare(201));
+      return answerPut(String(input), init, n);
     }
     if (path.endsWith('/creator_info/query/')) {
       const n = seen.creator;

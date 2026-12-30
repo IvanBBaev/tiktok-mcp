@@ -528,9 +528,11 @@ Binding retry rules (rationale: SYNTHESIS § 2.13):
 - **The file is pinned for the whole transfer:** opened once, every chunk and
   retry read from that descriptor by positional reads in 1 MiB slices (a
   re-PUT is byte-identical even if the path is renamed or replaced). Identity mismatch against the verified file ⇒
-  `plan_mismatch` before the first PUT; a size/mtime change between chunks ⇒
-  `upload_interrupted` ("the media file was modified during the upload"). The
-  file is re-checked once more after TikTok completes the upload; a change
+  `plan_mismatch` before the first PUT. A size or modification time change
+  between chunks or during retry backoff stops the next PUT. This reports
+  `upload_interrupted`, unless a previous final PUT lost its response and
+  may have completed the upload (`network_ambiguous`). The file is
+  re-checked once more after TikTok completes the upload; a change
   there ⇒ `network_ambiguous` with the same detail, since TikTok holds a
   complete upload that may mix old and new bytes and may post it (CC-G4).
 - **Resume algorithm after an ambiguous outcome** (timeout / connection reset

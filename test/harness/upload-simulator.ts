@@ -35,6 +35,7 @@
 import assert from 'node:assert/strict';
 
 import type { FetchStub } from '../helpers.js';
+import { drainBytes } from './stream-body.js';
 
 /** A failure to answer a PUT with, instead of accepting the chunk. */
 export type InjectedOutcome =
@@ -124,36 +125,40 @@ function headerLookup(init: RequestInit | undefined, name: string): string | und
 }
 
 /**
- * The bytes of a request body, draining a stream if that is what it is.
- *
- * A streamed body is the production shape, not an exotic one: a chunk can be
- * 128 MB, so the client reads it off the disk rather than into a buffer. The
- * simulator drains it — including on the `hang` path, where an undrained
- * `fs.createReadStream` would keep its file descriptor (and the test runner's
- * event loop) alive.
+ * Compare received bytes while draining the body, even for an injected
+ * failure. An upload stream owns its buffers and may reuse them after a PUT.
+ * Keep only the count and comparison result, never a borrowed byte view.
  */
-async function toBytes(body: unknown): Promise<Uint8Array> {
-  if (body === undefined || body === null) return new Uint8Array(0);
-  if (typeof body === 'string') return new TextEncoder().encode(body);
-  if (body instanceof Uint8Array) return body;
-  if (body instanceof ArrayBuffer) return new Uint8Array(body);
-  if (body instanceof ReadableStream) {
-    const parts: Uint8Array[] = [];
-    const reader = (body as ReadableStream<Uint8Array>).getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value !== undefined) parts.push(value);
+async function inspectBody(
+  body: unknown,
+  source: Uint8Array,
+  offset: number,
+): Promise<{ length: number; matches: boolean }> {
+  let length = 0;
+  let matches = true;
+  function consume(part: Uint8Array): void {
+    const start = offset + length;
+    length += part.byteLength;
+    if (matches && Buffer.compare(part, source.subarray(start, offset + length)) !== 0) {
+      matches = false;
     }
-    return new Uint8Array(Buffer.concat(parts.map((part) => Buffer.from(part))));
   }
-  if (ArrayBuffer.isView(body)) {
-    return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+
+  if (body instanceof ReadableStream) {
+    await drainBytes(body, consume);
+  } else if (typeof body === 'string') {
+    consume(new TextEncoder().encode(body));
+  } else if (body instanceof ArrayBuffer) {
+    consume(new Uint8Array(body));
+  } else if (ArrayBuffer.isView(body)) {
+    consume(new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
+  } else if (body !== undefined && body !== null) {
+    throw new TypeError(
+      'uploadSimulator: a chunk body must be bytes, a string or a ReadableStream, got ' +
+        Object.prototype.toString.call(body),
+    );
   }
-  throw new TypeError(
-    'uploadSimulator: a chunk body must be bytes, a string or a ReadableStream, got ' +
-      Object.prototype.toString.call(body),
-  );
+  return { length, matches };
 }
 
 function bare(status: number, headers?: Readonly<Record<string, string>>): Response {
@@ -178,19 +183,40 @@ export function uploadSimulator(opts: UploadSimulatorOptions): UploadSimulator {
   const puts: RecordedPut[] = [];
   const problems: string[] = [];
   const reached = new Set<number>();
-  const accepted: Uint8Array[] = [];
+  let acceptedMatches = true;
   let acceptedBytes = 0;
   let finalStatusSeen = false;
 
+  // Assign the script position before a stream yields. The order in which
+  // bodies finish draining need not match the order in which PUTs started.
+  let started = 0;
+  let active = 0;
   const stub: FetchStub = async (input, init) => {
-    const ordinal = puts.length + 1;
+    const ordinal = ++started;
+    if (active > 0) {
+      problems.push(`put #${String(ordinal)}: started while another PUT was pending`);
+    }
+    active += 1;
+    try {
+      return await respond(ordinal, input, init);
+    } finally {
+      active -= 1;
+    }
+  };
+
+  async function respond(
+    ordinal: number,
+    input: string | URL,
+    init?: RequestInit,
+  ): Promise<Response> {
     const url = typeof input === 'string' ? input : input.toString();
     const method = (init?.method ?? 'GET').toUpperCase();
     const contentRange = headerLookup(init, 'content-range');
     const range = parseRange(contentRange);
-    const body = await toBytes(init?.body);
+    const body = await inspectBody(init?.body, source, acceptedBytes);
 
     const answer = (answered: number | 'hang'): void => {
+      const previous = puts.at(-1)?.ordinal ?? 0;
       puts.push({
         ordinal,
         url,
@@ -200,6 +226,7 @@ export function uploadSimulator(opts: UploadSimulatorOptions): UploadSimulator {
         bodyBytes: body.length,
         answered,
       });
+      if (previous > ordinal) puts.sort((a, b) => a.ordinal - b.ordinal);
     };
 
     if (url !== uploadUrl) {
@@ -220,8 +247,46 @@ export function uploadSimulator(opts: UploadSimulatorOptions): UploadSimulator {
     }
 
     const injected = inject[ordinal];
+    // A scripted failure must not mask a malformed first attempt. Retries
+    // are new requests and have their own headers and body streams.
+    const length = headerLookup(init, 'content-length')?.trim();
+    if (
+      length !== undefined &&
+      (!/^\d+$/.test(length) || Number(length) !== body.length)
+    ) {
+      problems.push(`put #${String(ordinal)}: Content-Length does not match the body`);
+    }
+    // The one rule that makes the upload sequential, contiguous and gap-free.
+    if (range === undefined) {
+      problems.push(
+        `put #${String(ordinal)}: Content-Range missing or malformed (${String(contentRange)})`,
+      );
+    } else {
+      if (range.total !== source.length) {
+        problems.push(
+          `put #${String(ordinal)}: declared total ${String(range.total)}, ` +
+            `source is ${String(source.length)} bytes`,
+        );
+      }
+      if (range.first !== acceptedBytes) {
+        problems.push(
+          `put #${String(ordinal)}: starts at byte ${String(range.first)}, ` +
+            `but ${String(acceptedBytes)} bytes have been accepted`,
+        );
+      }
+      if (range.last !== range.first + body.length - 1) {
+        problems.push(
+          `put #${String(ordinal)}: range ${String(range.first)}-${String(range.last)} ` +
+            `does not match a ${String(body.length)}-byte body`,
+        );
+      }
+    }
+
     if (injected !== undefined) {
       reached.add(ordinal);
+      if (!body.matches) {
+        problems.push(`put #${String(ordinal)}: rejected bytes differ from the source`);
+      }
       if ('hang' in injected) {
         answer('hang');
         return new Promise<Response>((_resolve, reject) => {
@@ -247,48 +312,25 @@ export function uploadSimulator(opts: UploadSimulatorOptions): UploadSimulator {
       return bare(injected.status, injected.headers);
     }
 
-    // The one rule that makes the upload sequential, contiguous and gap-free.
-    if (range === undefined) {
-      problems.push(
-        `put #${String(ordinal)}: Content-Range missing or malformed (${String(contentRange)})`,
-      );
-    } else {
-      if (range.total !== source.length) {
-        problems.push(
-          `put #${String(ordinal)}: declared total ${String(range.total)}, ` +
-            `source is ${String(source.length)} bytes`,
-        );
-      }
-      if (range.first !== acceptedBytes) {
-        problems.push(
-          `put #${String(ordinal)}: starts at byte ${String(range.first)}, ` +
-            `but ${String(acceptedBytes)} bytes have been accepted`,
-        );
-        answer(416);
-        return bare(416, {
-          // TikTok documents this as `bytes 0-{UPLOADED_BYTES}/{TOTAL}`, so the
-          // literal byte COUNT goes where a last-byte index would normally sit.
-          // That off-by-one ambiguity is real and unresolved (probe P-11), and
-          // reproducing it verbatim is the point: a client that assumes one
-          // reading must be caught here rather than in production.
-          'content-range': `bytes 0-${String(acceptedBytes)}/${String(source.length)}`,
-        });
-      }
-      if (range.last !== range.first + body.length - 1) {
-        problems.push(
-          `put #${String(ordinal)}: range ${String(range.first)}-${String(range.last)} ` +
-            `does not match a ${String(body.length)}-byte body`,
-        );
-      }
+    if (range !== undefined && range.first !== acceptedBytes) {
+      answer(416);
+      return bare(416, {
+        // TikTok documents this as `bytes 0-{UPLOADED_BYTES}/{TOTAL}`, so the
+        // literal byte COUNT goes where a last-byte index would normally sit.
+        // That off-by-one ambiguity is real and unresolved (probe P-11), and
+        // reproducing it verbatim is the point: a client that assumes one
+        // reading must be caught here rather than in production.
+        'content-range': `bytes 0-${String(acceptedBytes)}/${String(source.length)}`,
+      });
     }
 
-    accepted.push(body);
+    acceptedMatches = acceptedMatches && body.matches;
     acceptedBytes += body.length;
     const status = acceptedBytes >= source.length ? 201 : 206;
     if (status === 201) finalStatusSeen = true;
     answer(status);
     return bare(status);
-  };
+  }
 
   return {
     fetch: stub,
@@ -301,6 +343,14 @@ export function uploadSimulator(opts: UploadSimulatorOptions): UploadSimulator {
         .filter((ordinal) => !reached.has(ordinal))
         .sort((a, b) => a - b);
       const all = [...problems];
+      for (const [index, put] of puts.entries()) {
+        const prior = puts[index - 1];
+        if (!prior || (prior.answered !== 'hang' && prior.answered < 500)) continue;
+        if (prior.contentRange !== put.contentRange) {
+          all.push(`put #${String(put.ordinal)}: retry changed the Content-Range`);
+        }
+      }
+      if (active) all.push(`${String(active)} PUT(s) still pending`);
       if (missed.length > 0) {
         all.push(
           `injected failures at put(s) ${missed.join(', ')} were never reached — ` +
@@ -313,10 +363,9 @@ export function uploadSimulator(opts: UploadSimulatorOptions): UploadSimulator {
             `${String(source.length)} bytes accepted, no 201 issued`,
         );
       }
-      const uploaded = Buffer.concat(accepted.map((chunk) => Buffer.from(chunk)));
-      if (!uploaded.equals(Buffer.from(source))) {
+      if (!acceptedMatches || acceptedBytes !== source.length) {
         all.push(
-          `the uploaded bytes differ from the source (${String(uploaded.length)} ` +
+          `the uploaded bytes differ from the source (${String(acceptedBytes)} ` +
             `vs ${String(source.length)} bytes)`,
         );
       }

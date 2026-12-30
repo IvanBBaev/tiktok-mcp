@@ -709,6 +709,10 @@ async function putChunkWithRetries(
   let lastError: unknown;
   for (let attempt = 1; attempt <= opts.attempts; attempt += 1) {
     opts.signal?.throwIfAborted();
+    // The pinned descriptor can change during backoff. Do not start a new
+    // stream for those bytes. Preserve the previous error so the caller can
+    // distinguish a failed chunk from a lost final response.
+    if (attempt > 1 && (await fileModified(opts.handle, opts.pinned))) break;
     try {
       return await putChunk({
         uploadUrl: opts.uploadUrl,

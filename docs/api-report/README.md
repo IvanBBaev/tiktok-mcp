@@ -3192,7 +3192,7 @@ import { type ScheduledData } from "./schedule.js";
 export type PostVideoData = WritePreview | AppliedData | ScheduledData;
 export type UploadDraftData = DraftPreview | AppliedData | ScheduledData;
 export declare const postVideoTool: import("../mcp/define.js").ToolSpec<{
-    source: "url" | "file";
+    source: "file" | "url";
     account?: string | undefined;
     file_path?: string | undefined;
     video_url?: string | undefined;
@@ -3212,7 +3212,7 @@ export declare const postVideoTool: import("../mcp/define.js").ToolSpec<{
     run_at?: string | undefined;
 }, PostVideoData>;
 export declare const uploadVideoDraftTool: import("../mcp/define.js").ToolSpec<{
-    source: "url" | "file";
+    source: "file" | "url";
     account?: string | undefined;
     file_path?: string | undefined;
     video_url?: string | undefined;
@@ -3502,12 +3502,12 @@ export declare const listVideosTool: import("../mcp/define.js").ToolSpec<{
     cursor?: string | undefined;
     max_count?: number | undefined;
     fetch_all?: boolean | undefined;
-    fields?: ("title" | "id" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
+    fields?: ("id" | "title" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
 }, ListVideosData>;
 export declare const queryVideosTool: import("../mcp/define.js").ToolSpec<{
     video_ids: string[];
     account?: string | undefined;
-    fields?: ("title" | "id" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
+    fields?: ("id" | "title" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
 }, QueryVideosData>;
 ```
 
@@ -3687,6 +3687,14 @@ export interface Rng {
     bytes(n: number): Uint8Array;
 }
 export declare function makeRng(seed: number): Rng;
+```
+
+## test-harness-stream-body
+
+[`test/harness/stream-body.ts`](../../test/harness/stream-body.ts)
+
+```ts
+export declare function drainBytes(body: unknown, inspect?: (part: Uint8Array) => void): Promise<number>;
 ```
 
 ## test-harness-token-stub

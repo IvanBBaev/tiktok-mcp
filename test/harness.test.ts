@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import { deferred, flush } from './harness/deferred.js';
 import { runContendingChildren } from './harness/multi-process.js';
 import { makeRng } from './harness/rng.js';
+import { drainBytes } from './harness/stream-body.js';
 import { startTokenStub } from './harness/token-stub.js';
 import { uploadSimulator, type UploadSimulator } from './harness/upload-simulator.js';
 import { baselineEnv, fsSandbox, withEnv } from './helpers.js';
@@ -234,6 +235,55 @@ test('an injected 500 is re-sent as the same range and the upload still complete
   );
 });
 
+test('a late stream keeps its own injection and exposes concurrent PUTs', async () => {
+  const source = makeRng(31).bytes(8);
+  const sim = uploadSimulator({
+    source,
+    uploadUrl: UPLOAD_URL,
+    inject: { 1: { status: 500 } },
+  });
+  const gate = deferred();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      await gate.promise;
+      controller.enqueue(source.subarray(0, 4));
+      controller.close();
+    },
+  });
+  const first = sim.fetch(UPLOAD_URL, {
+    method: 'PUT',
+    headers: { 'content-range': 'bytes 0-3/8' },
+    body,
+  });
+  const second = await chunkPut(sim, source, 0, 4);
+  gate.resolve(undefined);
+  assert.equal((await first).status, 500);
+  assert.equal(second.status, 206);
+  assert.equal((await chunkPut(sim, source, 4, 4)).status, 201);
+  assert.equal(sim.accepted, 8);
+  assert.deepEqual(
+    sim.puts.map((put) => [put.ordinal, put.answered]),
+    [
+      [1, 500],
+      [2, 206],
+      [3, 201],
+    ],
+  );
+  assert.throws(
+    () => sim.assertComplete(),
+    /put #2: started while another PUT was pending/,
+  );
+});
+
+test('assertComplete refuses to certify an upload with a pending PUT', async () => {
+  const source = makeRng(32).bytes(4);
+  const sim = uploadSimulator({ source, uploadUrl: UPLOAD_URL });
+  const pending = chunkPut(sim, source, 0, 4);
+  assert.throws(() => sim.assertComplete(), /1 PUT\(s\) still pending/);
+  assert.equal((await pending).status, 201);
+  sim.assertComplete();
+});
+
 test('an out-of-order chunk is answered 416 and reported by assertComplete', async () => {
   const source = makeRng(4).bytes(30);
   const sim = uploadSimulator({ source, uploadUrl: UPLOAD_URL });
@@ -333,6 +383,23 @@ test('a declared total that disagrees with the source is reported', async () => 
   assert.throws(() => sim.assertComplete(), /declared total 9, source is 8 bytes/);
 });
 
+test('streamed PUT byte counts respect short views and release their reader', async () => {
+  const bytes = Uint8Array.of(1, 2, 3, 4);
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes.subarray(1, 3));
+      controller.enqueue(bytes.subarray(4));
+      controller.enqueue(bytes.subarray(3));
+      controller.close();
+    },
+  });
+  const sizes: number[] = [];
+  assert.equal(await drainBytes(stream, (part) => sizes.push(part.length)), 3);
+  assert.deepEqual(sizes, [2, 0, 1]);
+  assert.equal(stream.locked, false);
+  assert.equal(await drainBytes(null), 0);
+});
+
 test('a streamed chunk body is drained and accepted like a byte array', async () => {
   // The production client streams each chunk off the disk rather than buffering
   // it, so a simulator that only understood `Uint8Array` would reject the one
@@ -356,6 +423,113 @@ test('a streamed chunk body is drained and accepted like a byte array', async ()
   assert.equal(response.status, 201);
   assert.equal(sim.puts[0]?.bodyBytes, 12);
   sim.assertComplete();
+});
+
+test('a caller can reuse a byte view after the simulator accepted the PUT', async () => {
+  const source = Uint8Array.of(1, 2, 3, 4, 5, 6);
+  const buffer = new Uint8Array(8);
+  const chunk = buffer.subarray(2, 5);
+  const sim = uploadSimulator({ source, uploadUrl: UPLOAD_URL });
+  for (const first of [0, 3]) {
+    chunk.set(source.subarray(first, first + 3));
+    const reply = await sim.fetch(UPLOAD_URL, {
+      method: 'PUT',
+      headers: { 'content-range': `bytes ${String(first)}-${String(first + 2)}/6` },
+      body: chunk,
+    });
+    assert.equal(reply.status, first === 0 ? 206 : 201);
+    chunk.fill(0);
+  }
+  assert.equal(sim.accepted, 6);
+  sim.assertComplete();
+});
+
+test('mutating a corrupt request back to the source cannot repair its receipt', async () => {
+  const source = Uint8Array.of(1, 2, 3, 4);
+  const chunk = Uint8Array.of(1, 2, 0, 4);
+  const sim = uploadSimulator({ source, uploadUrl: UPLOAD_URL });
+  await chunkPut(sim, chunk, 0, 4);
+  chunk.set(source);
+  assert.throws(() => sim.assertComplete(), /uploaded bytes differ from the source/);
+});
+
+test('a stream mismatch drains the tail and releases the reader even on error', async () => {
+  const source = Uint8Array.of(1, 2, 3, 4);
+  const sim = uploadSimulator({ source, uploadUrl: UPLOAD_URL });
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(Uint8Array.of(0));
+      controller.enqueue(source.subarray(1));
+      controller.close();
+    },
+  });
+  const request = { method: 'PUT', headers: { 'content-range': 'bytes 0-3/4' } };
+  await sim.fetch(UPLOAD_URL, { ...request, body });
+  assert.equal(body.locked, false);
+  assert.equal(sim.puts[0]?.bodyBytes, 4);
+  assert.throws(() => sim.assertComplete(), /uploaded bytes differ/);
+
+  const broken = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.error(new Error('synthetic read error'));
+    },
+  });
+  const retry = uploadSimulator({ source, uploadUrl: UPLOAD_URL });
+  await assert.rejects(
+    retry.fetch(UPLOAD_URL, { ...request, body: broken }),
+    /synthetic read/,
+  );
+  assert.equal(broken.locked, false);
+  assert.equal(retry.accepted, 0);
+});
+
+test('a later good PUT cannot hide malformed bytes or headers on a scripted failure', async () => {
+  const source = Uint8Array.of(1, 2, 3, 4);
+  const sim = uploadSimulator({
+    source,
+    uploadUrl: UPLOAD_URL,
+    inject: { 1: { status: 500 } },
+  });
+  const reply = await sim.fetch(UPLOAD_URL, {
+    method: 'PUT',
+    headers: new Headers({ 'Content-Range': 'bytes 0-2/4', 'Content-Length': '3' }),
+    body: Uint8Array.of(0, 0, 0, 0),
+  });
+  assert.equal(reply.status, 500);
+  assert.equal(sim.accepted, 0);
+  assert.equal((await chunkPut(sim, source, 0, 4)).status, 201);
+  assert.throws(() => sim.assertComplete(), /put #1: Content-Length does not match/);
+  assert.throws(() => sim.assertComplete(), /range 0-2 does not match a 4-byte body/);
+  assert.throws(() => sim.assertComplete(), /put #1: rejected bytes differ/);
+});
+
+test('retries must keep the original byte range even if both bodies match the source', async () => {
+  const source = Uint8Array.of(1, 2, 3, 4);
+  const sim = uploadSimulator({
+    source,
+    uploadUrl: UPLOAD_URL,
+    inject: { 1: { status: 500 } },
+  });
+  assert.equal((await chunkPut(sim, source, 0, 2)).status, 500);
+  assert.equal((await chunkPut(sim, source, 0, 4)).status, 201);
+  assert.throws(() => sim.assertComplete(), /put #2: retry changed the Content-Range/);
+});
+
+test('the declared length counts encoded bytes and must be a decimal integer', async () => {
+  const source = new TextEncoder().encode('á');
+  for (const length of ['2', '1', '2.0', '2e0', '0x02', '-2', '']) {
+    const sim = uploadSimulator({ source, uploadUrl: UPLOAD_URL });
+    await sim.fetch(UPLOAD_URL, {
+      method: 'PUT',
+      headers: [
+        ['Content-Length', length],
+        ['Content-Range', 'bytes 0-1/2'],
+      ],
+      body: 'á',
+    });
+    if (length === '2') sim.assertComplete();
+    else assert.throws(() => sim.assertComplete(), /Content-Length does not match/);
+  }
 });
 
 test('an injected 416 can carry the resync Content-Range the client reads', async () => {

@@ -153,6 +153,12 @@ plumbing stay in the commit history where they belong.
 - Warn operators using `TT_WRITE_MODE=apply` about the Direct Post audit
   requirement at startup, in `doctor` and on public writes without a dialog.
 
+### Fixed
+
+- A video changed while a chunk retry was waiting could send the replacement
+  bytes. Uploads now stop before retrying a changed file. A lost final response
+  still requires checking the post status before starting another upload.
+
 ## [1.0.0] - 2026-10-23
 
 The first version published to npm, and the first stable one: from here on
