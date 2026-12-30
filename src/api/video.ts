@@ -270,6 +270,13 @@ export async function queryVideos(
   });
 
   const videos = readVideos(page, '/v2/video/query/');
-  const returned = new Set(videos.map((video) => video.id));
-  return { videos, missingIds: ids.filter((id) => !returned.has(id)) };
+  // A repeated or unrelated row would make the returned and missing counts
+  // contradict the request. Match each requested video at most once.
+  const remaining = new Set(ids);
+  for (const video of videos) {
+    if (!remaining.delete(video.id)) {
+      throw malformedPayload('/v2/video/query/', 'unique subset of requested video ids');
+    }
+  }
+  return { videos, missingIds: ids.filter((id) => remaining.has(id)) };
 }

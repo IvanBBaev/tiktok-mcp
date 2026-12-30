@@ -796,7 +796,9 @@ Notes:
 
 - **Output:** `{ videos: [...], meta: { requested, returned,
   missing_ids: [...] } }` (CC-C7).
-- **Errors:** shared catalog only.
+- **Errors:** A duplicate response ID or an ID outside the requested set
+  yields `upstream_error`. A reordered subset is valid. Omitted IDs are
+  listed in request order.
 
 ### 3.5 `tiktok_get_creator_info`
 

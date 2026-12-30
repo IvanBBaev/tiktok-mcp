@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Video queries reject duplicate and unrequested response IDs before
+  reporting how many requested videos were found.
 - Manual video paging now flags missing or repeated continuation tokens and
   keeps the current page without offering a cursor that would loop.
 - A file change after the final bytes were sent cannot turn a lost reply

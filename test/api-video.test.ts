@@ -277,6 +277,35 @@ test('queryVideos filters by id and returns what TikTok sent', async () => {
   assert.deepEqual(result.missingIds, []);
 });
 
+for (const extra of ['unexpected-row', 'returned-row']) {
+  test(`cc-c7: query rejects a mismatched response with ${extra}`, async () => {
+    const videos = [{ id: 'returned-row' }, { id: extra }];
+    const stub = scriptFetch([ttEnvelope({ videos })]);
+    await withFetch(stub, async () => {
+      await assert.rejects(
+        queryVideos(apiCtx(), ['requested-row', 'returned-row']),
+        (error: unknown) => {
+          assert.ok(isTikTokError(error));
+          assert.equal(error.code, 'upstream_error');
+          assert.match(error.message, /unique subset of requested video ids/);
+          assert.ok(!error.message.includes(extra));
+          return true;
+        },
+      );
+    });
+    assert.equal(stub.calls.length, 1);
+  });
+}
+
+test('cc-c7: a reordered subset preserves response order and request-order gaps', async () => {
+  const videos = [{ id: 'v4' }, { id: 'v2' }];
+  const stub = scriptFetch([ttEnvelope({ videos })]);
+  const result = await withFetch(stub, async () =>
+    queryVideos(apiCtx(), ['v1', 'v2', 'v3', 'v4']),
+  );
+  assert.deepEqual(result, { videos, missingIds: ['v1', 'v3'] });
+});
+
 test('cc-c7: ids TikTok omits are reported back rather than silently dropped', async () => {
   const stub = scriptFetch([ttEnvelope({ videos: [{ id: 'v2' }] })]);
   const result = await withFetch(stub, async () =>
