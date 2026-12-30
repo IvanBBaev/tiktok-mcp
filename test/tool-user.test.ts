@@ -203,6 +203,25 @@ test('a scope granted for only part of the request keeps the rest', async () => 
   assert.deepEqual(dataOf(result).meta.omitted_fields, ['username']);
 });
 
+test('cc-a7: extra response fields cannot undo scope or caller omissions', async () => {
+  const stub = scriptFetch([
+    ttEnvelope({ user: { ...UPSTREAM_USER, follower_count: 0 } }),
+  ]);
+  const result = await withScopes('user.info.basic,user.info.stats', async (ctx) =>
+    withFetch(stub, async () =>
+      getUserInfoTool.handler({ fields: ['profile_web_link', 'follower_count'] }, ctx),
+    ),
+  );
+  assert.deepEqual(dataOf(result), {
+    user: {
+      open_id_masked: 'test…AULT',
+      display_name: UPSTREAM_USER.display_name,
+      follower_count: 0,
+    },
+    meta: { omitted_fields: ['profile_web_link'] },
+  });
+});
+
 test('an explicit field list narrows the request but keeps the identity fields', async () => {
   const stub = scriptFetch([
     ttEnvelope({

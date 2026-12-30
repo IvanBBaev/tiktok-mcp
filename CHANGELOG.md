@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- User info now ignores extra response fields outside the caller's selection
+  and granted scopes. A field listed as omitted stays out of the profile.
 - Video analytics count each video once when pages overlap. Repeated rows
   still consume the scan budget.
 - Video queries reject duplicate and unrequested response IDs before

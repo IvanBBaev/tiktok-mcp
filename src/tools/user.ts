@@ -89,23 +89,18 @@ export interface UserInfoData {
 }
 
 /**
- * Rename upstream's members into result names. Only fields that were requested
- * can be present, so a member missing here means it was not asked for (or
- * TikTok had nothing for it) — never that it was silently dropped.
+ * The response can include more fields than requested. Apply the same
+ * scope-filtered selection on the way out, before renaming the fields.
  */
-function render(info: UserInfo): UserProfile {
+function render(info: UserInfo, fields: readonly UserField[]): UserProfile {
   const user: UserProfile = {};
   if (info.open_id !== undefined) user.open_id_masked = maskOpenId(info.open_id);
-  if (info.display_name !== undefined) user.display_name = info.display_name;
-  if (info.avatar_url !== undefined) user.avatar_url = info.avatar_url;
-  if (info.bio_description !== undefined) user.bio_description = info.bio_description;
-  if (info.username !== undefined) user.username = info.username;
-  if (info.profile_deep_link !== undefined)
-    user.profile_web_link = info.profile_deep_link;
-  if (info.follower_count !== undefined) user.follower_count = info.follower_count;
-  if (info.following_count !== undefined) user.following_count = info.following_count;
-  if (info.likes_count !== undefined) user.likes_count = info.likes_count;
-  if (info.video_count !== undefined) user.video_count = info.video_count;
+  for (const name of SELECTABLE_FIELDS) {
+    const field = UPSTREAM_FIELD[name];
+    if (!fields.includes(field)) continue;
+    const value = info[field];
+    if (value !== undefined) Object.assign(user, { [name]: value });
+  }
   return user;
 }
 
@@ -165,6 +160,7 @@ export const getUserInfoTool = defineTool<UserInfoInput, UserInfoData>({
       ctx.signal === undefined ? {} : { signal: ctx.signal },
     );
 
-    return { ok: true, data: { user: render(info), meta: { omitted_fields: omitted } } };
+    const user = render(info, fields);
+    return { ok: true, data: { user, meta: { omitted_fields: omitted } } };
   },
 });

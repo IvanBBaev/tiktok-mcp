@@ -736,7 +736,8 @@ Notes:
 - **Output:** `{ user: { open_id_masked, display_name, avatar_url?,
   bio_description?, username?, profile_web_link?, follower_count?,
   following_count?, likes_count?, video_count? }, meta:
-  { omitted_fields: string[] } }`.
+  { omitted_fields: string[] } }`. The profile only includes fields in the
+  scope-filtered request, even if the response carries additional fields.
 - **Errors:** shared catalog only.
 
 ### 3.3 `tiktok_list_videos`
