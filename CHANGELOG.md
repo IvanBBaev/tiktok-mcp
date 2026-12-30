@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Video analytics count each video once when pages overlap. Repeated rows
+  still consume the scan budget.
 - Video queries reject duplicate and unrequested response IDs before
   reporting how many requested videos were found.
 - Manual video paging now flags missing or repeated continuation tokens and

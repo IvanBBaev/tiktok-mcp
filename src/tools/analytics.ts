@@ -370,6 +370,7 @@ async function scan(
 ): Promise<Scan> {
   const cap = ctx.api.settings.fetchAllCap;
   const kept: Video[] = [];
+  const counted = new Set<string>();
   let scanned = 0;
   const seen = new Set<string>();
   let cursor: string | undefined;
@@ -395,6 +396,10 @@ async function scan(
         continue;
       }
       if (until !== undefined && time !== undefined && time > until) continue;
+      // Pages can overlap. Count the first in-window snapshot of each video,
+      // but every row still consumes the scan budget.
+      if (counted.has(video.id)) continue;
+      counted.add(video.id);
       kept.push(video);
     }
     ctx.progress?.(scanned, cap);

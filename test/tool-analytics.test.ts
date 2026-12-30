@@ -428,6 +428,40 @@ test('the cap cuts the walk and the result says so', async () => {
   ]);
 });
 
+test('overlapping pages count each video once across all analytics', async () => {
+  const first = video('a', '2026-10-05T00:00:00Z', 20, 2);
+  const again = { ...first, view_count: 600 };
+  const other = video('b', '2026-10-04T00:00:00Z', 10, 1);
+  const stub = scriptFetch([page([first], 11, true), page([again, other], 0, false)]);
+  const data = dataOf(await run({}, stub));
+  assert.equal(stub.calls.length, 2);
+  assert.equal(data.meta.scanned, 3);
+  assert.equal(data.meta.truncation, undefined);
+  assert.equal(data.summary.video_count, 2);
+  assert.equal(data.summary.views, 30);
+  assert.equal(data.summary.likes, 3);
+  assert.equal(data.periods[0]?.video_count, 2);
+  assert.equal(data.posting_times.by_hour[0]?.video_count, 2);
+  assert.deepEqual(
+    data.top_videos.map((row) => row.id),
+    ['a', 'b'],
+  );
+});
+
+test('duplicate rows still consume the cap without requesting a replacement', async () => {
+  const row = video('a', '2026-10-05T00:00:00Z', 20);
+  const stub = scriptFetch([page([row, row], 11, true)]);
+  const data = dataOf(await run({}, stub, toolCtx({ TT_FETCH_ALL_CAP: '2' })));
+  assert.equal(stub.calls.length, 1);
+  assert.equal(data.meta.scanned, 2);
+  assert.deepEqual(data.meta.truncation, {
+    truncated: true,
+    reason: 'item_cap',
+    returned: 1,
+  });
+  assert.equal(data.summary.views, 20);
+});
+
 test('an oversized final page still leaves the aggregate incomplete', async () => {
   const stub = scriptFetch([
     page(

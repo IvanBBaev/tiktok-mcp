@@ -1389,7 +1389,9 @@ Notes:
   Posting-time rows with no videos are omitted.
 - **Walk:** `video/list` newest first with only the counted fields, ending at the
   end of the list, at the first video older than `since`, or at
-  `TT_FETCH_ALL_CAP` videos read (`meta.scanned`). A cap that cuts the window
+  `TT_FETCH_ALL_CAP` rows read (`meta.scanned`). Overlapping rows still count
+  toward the cap. Aggregates and rankings use the first in-window row per
+  video ID. A cap that cuts the window
   reports `truncation.reason: "item_cap"` and a `note`: the figures then cover
   the newest part of the window only. A non-advancing cursor reports
   `cursor_stuck` (as § 3.3). Neither carries a `resume_cursor` — an aggregate
