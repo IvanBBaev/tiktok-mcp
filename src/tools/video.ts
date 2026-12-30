@@ -84,13 +84,15 @@ function clampNote(requested: number, size: number): Hint {
 }
 
 /** CC-C4: the cap cut the stream — say so, and say how to continue. */
-function capNote(cap: number, returned: number, resumable: boolean): Hint {
+function capNote(cap: number, resumable: boolean): Hint {
+  // A later character-budget cut preserves hints but drops the cursor.
+  // Manual paging also avoids hitting the same cap on an oversized page.
   const how = resumable
-    ? 'Call tiktok_list_videos again with cursor set to meta.truncation.resume_cursor to continue.'
-    : 'Call tiktok_list_videos with an explicit cursor to continue.';
+    ? 'If meta.truncation.resume_cursor is present, pass it as cursor. Otherwise retry from the original starting point with fewer fields or a smaller max_count.'
+    : 'Retry the first page without a cursor and request fewer fields or a smaller max_count.';
   return {
     type: 'note',
-    text: `Stopped at the server cap of ${cap} videos after ${returned}; more pages remain. ${how}`,
+    text: `Reached the server cap of ${cap} videos. Call tiktok_list_videos with fetch_all:false. ${how}`,
   };
 }
 
@@ -290,11 +292,7 @@ export const listVideosTool = defineTool<ListVideosInput, ListVideosData>({
       hints.push(
         walk.problem !== undefined
           ? loopNote(walk.videos.length, walk.problem)
-          : capNote(
-              ctx.api.settings.fetchAllCap,
-              walk.videos.length,
-              walk.next !== undefined,
-            ),
+          : capNote(ctx.api.settings.fetchAllCap, walk.next !== undefined),
       );
     }
 

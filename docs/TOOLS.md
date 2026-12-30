@@ -768,7 +768,11 @@ Notes:
 
 - **Output:** `{ videos: [...], meta: { has_more, next_cursor?,
   truncation? } }`. A `char_budget` truncation removes `next_cursor` (§ 2.4):
-  shrink `max_count` rather than paging on from an elided result.
+  retry from the original starting point with `fetch_all: false` and fewer
+  fields or a smaller `max_count`. This also applies if the walk hit the item
+  cap first. Use `meta.truncation.resume_cursor` only when present. If an
+  oversized first page was cut without a starting cursor, retry it manually
+  with the cursor omitted.
   Each row keeps the video ID and only the selected fields present in the
   response. The default selection excludes embed markup and cover URLs.
 - **Errors:** shared catalog only. If `has_more` is true but the continuation

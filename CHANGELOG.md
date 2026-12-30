@@ -155,6 +155,9 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Video list recovery now explains how to retry with manual paging when
+  the response budget removes a continuation or the first page exceeds
+  the item cap without a starting cursor.
 - User info now rejects scalar and array responses and non-string identifiers
   before producing an empty profile or failing to mask the identifier.
 - User info now ignores extra response fields outside the caller's selection

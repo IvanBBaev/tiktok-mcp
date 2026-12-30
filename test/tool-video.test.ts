@@ -21,7 +21,7 @@ import { RuntimeState } from '../src/core/runtime-state.js';
 import { createLogger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import type { ToolCtx } from '../src/mcp/define.js';
-import type { ToolResult } from '../src/mcp/result.js';
+import { truncateResult, type ToolResult } from '../src/mcp/result.js';
 import {
   listVideosTool,
   queryVideosTool,
@@ -243,6 +243,45 @@ test('cc-c4: a walk cut by the server cap reports truncation and how to resume',
   assert.ok(hint.text.includes('meta.truncation.resume_cursor'));
 });
 
+test('cc-c4: a character cut after the item cap leaves usable retry guidance', async () => {
+  const stub = scriptFetch([
+    ttEnvelope({
+      videos: [{ id: 'one' }, { id: 'two', title: 'x'.repeat(2_000) }],
+      cursor: 'after-two',
+      has_more: true,
+    }),
+  ]);
+  const result = await list(
+    { fetch_all: true, cursor: 'original-page' },
+    stub,
+    toolCtx({ TT_FETCH_ALL_CAP: '2' }),
+  );
+  assert.equal(listData(result).meta.truncation?.resume_cursor, 'after-two');
+  const out = truncateResult(result, 1_000);
+  const data = out.result.data as ListVideosData;
+  assert.deepEqual(data.videos, [{ id: 'one' }]);
+  assert.deepEqual(data.meta.truncation, {
+    truncated: true,
+    reason: 'char_budget',
+    returned: 1,
+  });
+  assert.equal(data.meta.next_cursor, undefined);
+  assert.doesNotMatch(out.text, /original-page|after-two/u);
+  const hint = out.result.hints?.[0]?.text ?? '';
+  assert.match(hint, /fetch_all:false.*If meta\.truncation\.resume_cursor is present/u);
+  assert.match(hint, /Otherwise retry from the original starting point/u);
+
+  const retry = scriptFetch([page(['one', 'two'], 'after-two', true)]);
+  const recovered = await list(
+    { fetch_all: false, cursor: 'original-page', fields: ['id'] },
+    retry,
+  );
+  assert.equal(bodyOf(retry.calls[0])['cursor'], 'original-page');
+  assert.deepEqual(listData(recovered).videos, [{ id: 'one' }, { id: 'two' }]);
+  assert.equal(listData(recovered).meta.next_cursor, 'after-two');
+  assert.equal(truncateResult(recovered, 1_000).truncated, false);
+});
+
 test('the walk never asks for more videos than the cap has room for', async () => {
   const stub = scriptFetch([page(['v1', 'v2'], 'c1', true), page(['v3'], 'c2', true)]);
   await list({ fetch_all: true }, stub, toolCtx({ TT_FETCH_ALL_CAP: '3' }));
@@ -276,15 +315,16 @@ test('an over-long first page has no cursor to resume from and says so', async (
     toolCtx({ TT_FETCH_ALL_CAP: '2' }),
   );
 
-  // Nothing was sent, so there is nothing to hand back: the caller is told to
-  // supply a cursor rather than offered one that would repeat the same page.
+  // There is no cursor before the first page. Retry that page manually.
   assert.deepEqual(listData(result).meta.truncation, {
     truncated: true,
     reason: 'item_cap',
     returned: 2,
   });
   assert.equal(listData(result).meta.next_cursor, undefined);
-  assert.ok(result.hints?.[0]?.text.includes('with an explicit cursor'));
+  const hint = result.hints?.[0]?.text ?? '';
+  assert.match(hint, /fetch_all:false.*first page without a cursor/u);
+  assert.ok(!hint.includes('resume_cursor'));
 });
 
 test('cc-c2: an empty page with has_more true does not end the walk', async () => {
