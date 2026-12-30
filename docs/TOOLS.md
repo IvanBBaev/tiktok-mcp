@@ -767,9 +767,10 @@ Notes:
 - **Output:** `{ videos: [...], meta: { has_more, next_cursor?,
   truncation? } }`. A `char_budget` truncation removes `next_cursor` (§ 2.4):
   shrink `max_count` rather than paging on from an elided result.
-- **Errors:** shared catalog only. Cursor-loop guard (CC-C2): a non-advancing
-  upstream cursor terminates the fetch with `truncated: true` and a `note`
-  hint.
+- **Errors:** shared catalog only. If `has_more` is true but the continuation
+  is missing or repeats a cursor sent in this call, both manual paging and
+  `fetch_all` report `cursor_stuck` with a `note` and omit the continuation
+  (CC-C3). The current page's videos remain available.
 
 ### 3.4 `tiktok_query_videos`
 

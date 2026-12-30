@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Manual video paging now flags missing or repeated continuation tokens and
+  keeps the current page without offering a cursor that would loop.
 - A file change after the final bytes were sent cannot turn a lost reply
   into a safe retry. Check the post status before uploading again.
 - A broken response body after HTTP 201 no longer causes the last upload

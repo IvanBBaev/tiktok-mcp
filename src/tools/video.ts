@@ -255,7 +255,17 @@ export const listVideosTool = defineTool<ListVideosInput, ListVideosData>({
         ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
       });
       meta.has_more = page.hasMore;
-      if (page.hasMore && page.cursor !== '') meta.next_cursor = page.cursor;
+      if (page.hasMore) {
+        const sent = new Set(args.cursor === undefined ? [] : [args.cursor]);
+        const problem = cursorProblem(page.cursor, sent);
+        if (problem === undefined) {
+          meta.next_cursor = page.cursor;
+        } else {
+          const returned = page.videos.length;
+          meta.truncation = { truncated: true, reason: 'cursor_stuck', returned };
+          hints.push(loopNote(returned, problem));
+        }
+      }
       const result: ToolResult<ListVideosData> = {
         ok: true,
         data: { videos: page.videos, meta },

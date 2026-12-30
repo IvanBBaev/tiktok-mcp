@@ -138,6 +138,34 @@ test('has_more without a usable cursor advertises no resume token', async () => 
 
   assert.equal(listData(result).meta.has_more, true);
   assert.equal(listData(result).meta.next_cursor, undefined);
+  assert.deepEqual(listData(result).meta.truncation, {
+    truncated: true,
+    reason: 'cursor_stuck',
+    returned: 0,
+  });
+  assert.match(result.hints?.[0]?.text ?? '', /no usable pagination cursor/);
+});
+
+test('cc-c3: manual paging does not send the caller back to the same page', async () => {
+  const cursor = 'upstream-marker';
+  const stub = scriptFetch([page(['v1'], cursor, true)]);
+  const result = await list({ cursor, max_count: 21 }, stub);
+  assert.equal(stub.calls.length, 1);
+  assert.deepEqual(listData(result).meta, {
+    has_more: true,
+    max_count: 20,
+    truncation: { truncated: true, reason: 'cursor_stuck', returned: 1 },
+  });
+  assert.equal(result.hints?.length, 2);
+  assert.match(result.hints?.[1]?.text ?? '', /same pagination cursor twice/);
+  assert.ok(!JSON.stringify(result.hints).includes(cursor));
+});
+
+test('cc-c3: a repeated zero on a final manual page is harmless', async () => {
+  const stub = scriptFetch([page(['v1'], 0, false)]);
+  const result = await list({ cursor: '0' }, stub);
+  assert.deepEqual(listData(result).meta, { has_more: false });
+  assert.equal(result.hints, undefined);
 });
 
 test('cc-c5: max_count out of range is clamped locally and explained, not rejected', async () => {
