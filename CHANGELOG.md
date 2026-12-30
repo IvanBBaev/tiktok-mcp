@@ -161,6 +161,8 @@ plumbing stay in the commit history where they belong.
   and granted scopes. A field listed as omitted stays out of the profile.
 - Video analytics count each video once when pages overlap. Repeated rows
   still consume the scan budget.
+- Video lists and queries reject wrongly typed fields. Analytics no longer
+  treats a malformed view count as zero.
 - Video queries reject duplicate and unrequested response IDs before
   reporting how many requested videos were found.
 - Manual video paging now flags missing or repeated continuation tokens and

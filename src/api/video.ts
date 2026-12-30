@@ -60,6 +60,17 @@ export const VIDEO_FIELDS = Object.freeze([
 
 export type VideoField = (typeof VIDEO_FIELDS)[number];
 
+const NUMERIC_VIDEO_FIELDS = new Set<VideoField>([
+  'create_time',
+  'duration',
+  'height',
+  'width',
+  'like_count',
+  'comment_count',
+  'share_count',
+  'view_count',
+]);
+
 /**
  * The default set (TOOLS.md § 3.3): identity, the human-readable bits, the
  * stable link and the counts. `cover_image_url`, `embed_html` and `embed_link`
@@ -185,7 +196,14 @@ function readVideos(
     const row: Video = { id: source.id };
     for (const field of VIDEO_FIELDS) {
       if (field !== 'id' && selected.has(field) && Object.hasOwn(source, field)) {
-        Object.assign(row, { [field]: source[field] });
+        // A missing counter can be omitted. A malformed one must not become
+        // a measured zero in analytics (CC-C8).
+        const value = source[field];
+        const valid = NUMERIC_VIDEO_FIELDS.has(field)
+          ? Number.isFinite(value)
+          : typeof value === 'string';
+        if (!valid) throw malformedPayload(endpoint, `videos[].${field}`);
+        Object.assign(row, { [field]: value });
       }
     }
     rows.push(row);

@@ -167,6 +167,9 @@ there.
 - **CC-C7 — deleted/private video ids in query.** Response simply omits them;
   the result includes a `missing_ids` list so the model does not re-request
   forever.
+- **CC-C8 — malformed selected video field.** A requested field can be
+  absent. If present, a value of the wrong type fails the read with
+  `upstream_error` before analytics can count a malformed counter as zero.
 
 ## D. FILE_UPLOAD & media handling
 

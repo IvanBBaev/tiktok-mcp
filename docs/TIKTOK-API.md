@@ -199,7 +199,10 @@ user at consent time. A granted-scope mismatch surfaces as
   `create_time` descending. Only **public** videos of the authorized user.
   A `videos[]` entry that is not an object with a string `id` makes the whole
   answer a malformed payload (`upstream_error`), on this endpoint and on
-  `video/query`.
+  `video/query`. Requested optional fields can be absent. When present,
+  counters, dimensions and duration must be finite numbers, creation time
+  must be a representable whole Unix second, and text and links must be
+  strings (CC-C8). Errors identify the field without quoting its value.
 - Video fields, and the exact vocabulary this server accepts (`VIDEO_FIELDS` in
   `src/api/video.ts`): `id`, `create_time`, `title`, `video_description`,
   `duration`, `height`, `width`, `cover_image_url`, `share_url`, `embed_html`,

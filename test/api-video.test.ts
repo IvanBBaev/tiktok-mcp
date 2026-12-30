@@ -96,6 +96,34 @@ test('list and query only return the selected fields plus the video id', async (
   });
 });
 
+test('cc-c8: list and query reject malformed selected video fields', async () => {
+  for (const [field, value] of [
+    ['title', { text: 'private-marker' }],
+    ['share_url', ['private-marker']],
+    ['view_count', 'private-marker'],
+    ['duration', null],
+  ] as const) {
+    const data = { videos: [{ id: 'v1', [field]: value }] };
+    const stub = scriptFetch([ttEnvelope(data), ttEnvelope(data), ttEnvelope(data)]);
+    await withFetch(stub, async () => {
+      for (const request of [
+        () => listVideos(apiCtx(), { fields: [field] }),
+        () => queryVideos(apiCtx(), ['v1'], { fields: [field] }),
+      ]) {
+        await assert.rejects(request(), (error: unknown) => {
+          assert.ok(isTikTokError(error));
+          assert.equal(error.code, 'upstream_error');
+          assert.ok(error.message.includes(`videos[].${field}`));
+          assert.ok(!error.message.includes('private-marker'));
+          return true;
+        });
+      }
+      const { videos } = await listVideos(apiCtx(), { fields: ['id'] });
+      assert.deepEqual(videos, [{ id: 'v1' }]);
+    });
+  }
+});
+
 test('the id is always requested, whatever fields the caller asked for', async () => {
   const stub = scriptFetch([ttEnvelope({ videos: [], has_more: false })]);
   await withFetch(stub, async () => listVideos(apiCtx(), { fields: ['title'] }));
