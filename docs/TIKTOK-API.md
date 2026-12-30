@@ -191,6 +191,10 @@ user at consent time. A granted-scope mismatch surfaces as
   filters requested fields by the token's granted scopes so the error path is
   never exercised in normal operation. Actual upstream behavior (hard error vs
   silent omit) is **probe P-4**.
+- A selected field may be absent. When present, counts must be finite numbers,
+  `is_verified` a boolean and text fields strings. A supplied `open_id` must
+  always be a string for masking. A type mismatch returns `upstream_error`
+  with the field name and no profile value (CC-C9).
 
 ### 3.2 `POST /v2/video/list/?fields=…` — recent videos
 

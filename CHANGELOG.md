@@ -162,6 +162,8 @@ plumbing stay in the commit history where they belong.
   before producing an empty profile or failing to mask the identifier.
 - User info now ignores extra response fields outside the caller's selection
   and granted scopes. A field listed as omitted stays out of the profile.
+- User info now rejects a malformed display name or count before it can
+  appear in a successful response. Missing fields are still allowed.
 - Video analytics count each video once when pages overlap. Repeated rows
   still consume the scan budget.
 - Video lists and queries reject wrongly typed fields. Analytics no longer

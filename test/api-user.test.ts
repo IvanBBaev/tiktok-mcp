@@ -145,6 +145,42 @@ test('malformed user results fail before rendering or masking the identifier', a
   }
 });
 
+test('cc-c9: a malformed selected value fails without quoting its contents', async () => {
+  for (const [field, value] of [
+    ['display_name', { name: 'private-marker' }],
+    ['profile_deep_link', ['private-marker']],
+    ['is_verified', 'false'],
+    ['follower_count', 'private-marker'],
+    ['following_count', null],
+    ['likes_count', false],
+    ['video_count', {}],
+  ] as const) {
+    const stub = scriptFetch([ttEnvelope({ user: { [field]: value } })]);
+    await withFetch(stub, async () => {
+      await assert.rejects(getUserInfo(apiCtx(), [field]), (error: unknown) => {
+        assert.ok(isTikTokError(error));
+        assert.equal(error.code, 'upstream_error');
+        assert.equal(error.retryable, false);
+        assert.ok(error.message.includes(`user.${field}`));
+        assert.doesNotMatch(error.message, /private-marker/);
+        return true;
+      });
+    });
+    assert.equal(stub.calls.length, 1);
+  }
+});
+
+test('cc-c9: omitted fields, false and zero survive malformed extras', async () => {
+  const user = { is_verified: false, video_count: 0, likes_count: 'extra' };
+  const stub = scriptFetch([ttEnvelope({ user })]);
+  const result = await withFetch(stub, async () =>
+    getUserInfo(apiCtx(), ['is_verified', 'video_count', 'username']),
+  );
+  assert.equal(result.is_verified, false);
+  assert.equal(result.video_count, 0);
+  assert.equal(result.username, undefined);
+});
+
 test('a user object can omit an unrequested identifier', async () => {
   const user = { display_name: 'Example' };
   const stub = scriptFetch([ttEnvelope({ user })]);

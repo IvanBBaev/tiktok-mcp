@@ -170,6 +170,10 @@ there.
 - **CC-C8 — malformed selected video field.** A requested field can be
   absent. If present, a value of the wrong type fails the read with
   `upstream_error` before analytics can count a malformed counter as zero.
+- **CC-C9 — malformed profile fields.** Validate selected fields before
+  displaying a profile. Zero counts and a false verification flag are valid.
+  Ignore malformed extras outside the selection except for `open_id`, which
+  the tool always masks.
 
 ## D. FILE_UPLOAD & media handling
 

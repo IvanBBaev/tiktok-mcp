@@ -75,6 +75,12 @@ export const USER_FIELD_SCOPES: Readonly<Record<UserField, string>> = Object.fre
   video_count: 'user.info.stats',
 });
 
+function validUserValue(field: UserField, value: unknown): boolean {
+  if (field === 'is_verified') return typeof value === 'boolean';
+  if (field.endsWith('_count')) return Number.isFinite(value);
+  return typeof value === 'string';
+}
+
 /**
  * Fetch the authenticated user's profile.
  *
@@ -117,9 +123,14 @@ export async function getUserInfo(
   if (typeof user !== 'object' || user === null || Array.isArray(user)) {
     throw malformedPayload('/v2/user/info/', 'user object');
   }
-  // The result renderer masks the identifier by slicing its string value.
-  if ('open_id' in user && typeof user.open_id !== 'string') {
-    throw malformedPayload('/v2/user/info/', 'user.open_id string');
+  // The renderer masks open_id and copies selected values verbatim (CC-C9).
+  // Extra fields outside the caller's selection do not invalidate this read.
+  const record = user as Record<string, unknown>;
+  for (const field of USER_FIELDS) {
+    if (field !== 'open_id' && !fields.includes(field)) continue;
+    if (Object.hasOwn(record, field) && !validUserValue(field, record[field])) {
+      throw malformedPayload('/v2/user/info/', `user.${field}`);
+    }
   }
   return user;
 }
