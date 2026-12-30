@@ -1216,6 +1216,7 @@ export { assertAllowedUrl } from "./http/egress.js";
 export { pinnedAgent, pinnedLookup, outboundLookup } from "./http/dns.js";
 export { hostSlotsInUse, OEMBED_MAX_BYTES } from "./http/transport.js";
 export { ttRequest, oauthRequest, putChunk } from "./http/index.js";
+export { chunkRetryWait, sleepUntil } from "./http/retry.js";
 ```
 
 ## src-core-http-dns
@@ -1347,6 +1348,16 @@ export declare function waitForAttempt(opts: {
     attempt: number;
     retryAfterMs: number | undefined;
     remainingBudgetMs: number;
+    random: () => number;
+}): number;
+export declare class ChunkServerError extends TikTokError {
+    readonly retryAtMs: number | undefined;
+    constructor(message: string, retryAtMs: number | undefined);
+}
+export declare function chunkRetryWait(error: TikTokError, opts: {
+    attempt: number;
+    nowMs: number;
+    deadlineMs: number;
     random: () => number;
 }): number;
 export type Outcome<T> = {
@@ -3259,7 +3270,7 @@ import { type ScheduledData } from "./schedule.js";
 export type PostVideoData = WritePreview | AppliedData | ScheduledData;
 export type UploadDraftData = DraftPreview | AppliedData | ScheduledData;
 export declare const postVideoTool: import("../mcp/define.js").ToolSpec<{
-    source: "file" | "url";
+    source: "url" | "file";
     account?: string | undefined;
     file_path?: string | undefined;
     video_url?: string | undefined;
@@ -3279,7 +3290,7 @@ export declare const postVideoTool: import("../mcp/define.js").ToolSpec<{
     run_at?: string | undefined;
 }, PostVideoData>;
 export declare const uploadVideoDraftTool: import("../mcp/define.js").ToolSpec<{
-    source: "file" | "url";
+    source: "url" | "file";
     account?: string | undefined;
     file_path?: string | undefined;
     video_url?: string | undefined;
@@ -3569,12 +3580,12 @@ export declare const listVideosTool: import("../mcp/define.js").ToolSpec<{
     cursor?: string | undefined;
     max_count?: number | undefined;
     fetch_all?: boolean | undefined;
-    fields?: ("id" | "title" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
+    fields?: ("title" | "id" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
 }, ListVideosData>;
 export declare const queryVideosTool: import("../mcp/define.js").ToolSpec<{
     video_ids: string[];
     account?: string | undefined;
-    fields?: ("id" | "title" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
+    fields?: ("title" | "id" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
 }, QueryVideosData>;
 ```
 

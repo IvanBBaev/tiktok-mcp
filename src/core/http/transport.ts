@@ -219,8 +219,25 @@ async function sendOnce(
         // Not in the DOM `RequestInit`; Node's `fetch` reads it (P-15 § 3).
         ...(dispatcher === undefined ? {} : { dispatcher }),
       } as RequestInit);
-      const bodyText = await readBoundedBody(response, cap);
-      return { status: response.status, headers: response.headers, bodyText };
+      const rawChunk = ctx.retryClass === 'chunk' && ctx.method === 'PUT';
+      const { status, headers } = response;
+      // Chunk receipts and terminal refusals are raw HTTP (§ 4.8). Losing an
+      // optional body after a 201 must not submit the last bytes a second time.
+      if (rawChunk && status < 500) {
+        const body: ReadableStream<Uint8Array> | null = response.body;
+        if (body !== null) void body.cancel().catch(() => undefined);
+        return { status, headers, bodyText: '' };
+      }
+      try {
+        return { status, headers, bodyText: await readBoundedBody(response, cap) };
+      } catch (error) {
+        // A 5xx diagnostic can be truncated independently of Retry-After.
+        // Leave the size cap, cancellation and timeout dispositions intact.
+        if (!rawChunk || controller.signal.aborted || error instanceof ResponseTooLarge) {
+          throw error;
+        }
+        return { status, headers, bodyText: '' };
+      }
     } catch (error) {
       if (firstCause === 'caller') throw abortReason;
       if (firstCause === 'timeout') throw timeoutFailure(ctx);

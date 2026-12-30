@@ -202,3 +202,4 @@ export { assertAllowedUrl } from './http/egress.js';
 export { pinnedAgent, pinnedLookup, outboundLookup } from './http/dns.js';
 export { hostSlotsInUse, OEMBED_MAX_BYTES } from './http/transport.js';
 export { ttRequest, oauthRequest, putChunk } from './http/index.js';
+export { chunkRetryWait, sleepUntil } from './http/retry.js';

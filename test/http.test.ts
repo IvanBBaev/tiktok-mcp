@@ -2598,6 +2598,33 @@ test('the last 5xx status retries a chunk once with the same range', async () =>
   );
 });
 
+test('chunk status and range survive an unreadable or unfinished response body', async () => {
+  for (const status of [201, 206, 400, 403, 404, 416]) {
+    const clock = mockClock();
+    let calls = 0;
+    let cancelled = 0;
+    const fetch: FetchStub = () => {
+      calls += 1;
+      const body = new ReadableStream<Uint8Array>({
+        cancel() {
+          cancelled += 1;
+          return Promise.reject(new Error('diagnostic stream closed'));
+        },
+      });
+      return Promise.resolve(
+        new Response(body, { status, headers: { 'content-range': 'bytes 0-3/8' } }),
+      );
+    };
+    const result = await withFetch(fetch, () =>
+      drive(clock, putChunk(chunkOptions({ clock, random: () => 0 }))),
+    );
+    assert.deepEqual(result, { status, uploadedBytes: 3 });
+    assert.equal(calls, 1);
+    assert.equal(cancelled, 1);
+    assert.equal(clock.pending(), 0);
+  }
+});
+
 test('putChunk exposes uploaded_bytes from the response Content-Range', async () => {
   const { logger, records } = recordingLogger();
   const clock = mockClock();

@@ -37,7 +37,7 @@ import { isAbsolute, relative, resolve as resolvePath } from 'node:path';
 
 import { displayPath } from '../core/config.js';
 import { isTikTokError, TikTokError } from '../core/errors.js';
-import { assertAllowedUrl, putChunk } from '../core/http.js';
+import { assertAllowedUrl, chunkRetryWait, putChunk, sleepUntil } from '../core/http.js';
 import type { ApiContext } from './context.js';
 import { chunkBody } from './upload/chunk-body.js';
 import { chunkReporter, type ChunkObserver } from './upload/progress.js';
@@ -341,12 +341,6 @@ export function contentTypeFor(filePath: string): string {
   return MIME_BY_EXTENSION.get(ext) ?? DEFAULT_CONTENT_TYPE;
 }
 
-/** ARCHITECTURE § 6: `min(500 · 2^(n-1), 8000)` plus up to 25 % jitter. */
-function backoffMs(attempt: number, random: () => number): number {
-  const base = Math.min(500 * 2 ** (attempt - 1), 8000);
-  return Math.round(base * (1 + random() * 0.25));
-}
-
 function interrupted(
   chunk: ChunkRange,
   total: number,
@@ -477,7 +471,7 @@ export async function uploadFile(
       const contentRange = `bytes ${String(chunk.start)}-${String(chunk.end)}/${String(total)}`;
 
       const final = index === chunkCount - 1;
-      const trace = { lostResponse: false };
+      const trace = { lostResponse: false, attempts: 0 };
       let result;
       try {
         result = await putChunkWithRetries(ctx, {
@@ -516,7 +510,7 @@ export async function uploadFile(
         throw interrupted(
           chunk,
           chunkCount,
-          problem ?? `${String(attempts)} attempt(s) failed — ${cause.message}`,
+          problem ?? `${String(trace.attempts)} attempt(s) failed — ${cause.message}`,
           REPLAN,
           cause,
         );
@@ -694,8 +688,8 @@ function resyncIndex(
 }
 
 interface ChunkAttemptOptions {
-  /** Set when an attempt lost its answer and was replayed. */
-  trace: { lostResponse: boolean };
+  /** Count actual sends and remember a lost answer across retries. */
+  trace: { lostResponse: boolean; attempts: number };
   chunk: ChunkRange;
   chunkCount: number;
   contentRange: string;
@@ -722,6 +716,7 @@ async function putChunkWithRetries(
   ctx: ApiContext,
   opts: ChunkAttemptOptions,
 ): Promise<{ status: number; uploadedBytes?: number }> {
+  const deadlineMs = ctx.clock.now() + ctx.settings.uploadTimeoutMs * opts.attempts;
   let lastError: unknown;
   for (let attempt = 1; attempt <= opts.attempts; attempt += 1) {
     opts.signal?.throwIfAborted();
@@ -729,6 +724,7 @@ async function putChunkWithRetries(
     // stream for those bytes. Preserve the previous error so the caller can
     // distinguish a failed chunk from a lost final response.
     if (attempt > 1 && (await fileProblem(opts.handle, opts.pinned)) !== undefined) break;
+    opts.trace.attempts = attempt;
     const source = chunkBody(opts.handle, opts.chunk);
     try {
       return await putChunk({
@@ -762,13 +758,20 @@ async function putChunkWithRetries(
       if (problem === MODIFIED) break;
       if (lost) opts.trace.lostResponse = true;
       if (problem !== undefined) break;
-      const wait = backoffMs(attempt, opts.random);
+      const nowMs = ctx.clock.now();
+      if (nowMs >= deadlineMs) break;
+      const wait = chunkRetryWait(error, {
+        attempt,
+        nowMs,
+        deadlineMs,
+        random: opts.random,
+      });
       ctx.log.debug('retrying chunk', {
         chunk_index: opts.chunk.index,
         attempt,
         backoff_ms: wait,
       });
-      await ctx.clock.sleep(wait, opts.signal);
+      await sleepUntil(ctx.clock, nowMs + wait, opts.signal);
     }
   }
   throw lastError;

@@ -22,7 +22,12 @@ import { guardUrl, guardOauthUrl } from './egress.js';
 import { registerSecret } from '../redact.js';
 import { type RequestSpec, performRequest, type RawResponse } from './transport.js';
 import { type FailureContext, upstreamFailure } from './errors.js';
-import { withRetries, outcomeFromThrow, parseRetryAfterMs } from './retry.js';
+import {
+  ChunkServerError,
+  withRetries,
+  outcomeFromThrow,
+  parseRetryAfterMs,
+} from './retry.js';
 import { preflightDns } from './dns.js';
 import { decodeEnvelope } from './envelope.js';
 
@@ -402,21 +407,18 @@ export async function putChunk(opts: PutChunkOptions): Promise<ChunkPutResult> {
 
       // 5xx is officially retryable with an identical Content-Range (§ 4.8).
       if (raw.status >= 500 && raw.status <= 599) {
+        const now = clock.now();
+        const retryAfterMs = parseRetryAfterMs(raw.headers.get('retry-after'), now);
         return {
           ok: false,
           status: raw.status,
-          retryAfterMs: parseRetryAfterMs(raw.headers.get('retry-after'), clock.now()),
+          retryAfterMs,
           retryable: true,
-          error: new TikTokError({
-            kind: 'network',
-            code: 'upstream_error',
-            message:
-              `TikTok answered chunk PUT ${shownUrl} (${opts.contentRange}) with HTTP ` +
+          error: new ChunkServerError(
+            `TikTok answered chunk PUT ${shownUrl} (${opts.contentRange}) with HTTP ` +
               `${raw.status}: ${bodySnippet(raw.bodyText)}`,
-            retryable: true,
-            remediation:
-              'The identical byte range may be re-sent; the upload URL stays valid for about an hour after init.',
-          }),
+            retryAfterMs === undefined ? undefined : now + retryAfterMs,
+          ),
         };
       }
 

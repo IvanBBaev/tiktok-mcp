@@ -173,6 +173,37 @@ export function waitForAttempt(opts: {
   return Math.min(base + jitter, ceiling);
 }
 
+/** Carry a parsed retry time through a single-use stream PUT, never the raw header. */
+export class ChunkServerError extends TikTokError {
+  readonly retryAtMs: number | undefined;
+
+  constructor(message: string, retryAtMs: number | undefined) {
+    super({
+      kind: 'network',
+      code: 'upstream_error',
+      message,
+      retryable: true,
+      remediation:
+        'The identical byte range may be re-sent; the upload URL stays valid for about an hour after init.',
+    });
+    this.retryAtMs = retryAtMs;
+  }
+}
+
+/** A file-backed retry reconstructs the stream outside the HTTP retry loop. */
+export function chunkRetryWait(
+  error: TikTokError,
+  opts: { attempt: number; nowMs: number; deadlineMs: number; random: () => number },
+): number {
+  const at = error instanceof ChunkServerError ? error.retryAtMs : undefined;
+  return waitForAttempt({
+    attempt: opts.attempt,
+    retryAfterMs: at === undefined ? undefined : Math.max(0, at - opts.nowMs),
+    remainingBudgetMs: opts.deadlineMs - opts.nowMs,
+    random: opts.random,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // retry engine
 // ---------------------------------------------------------------------------

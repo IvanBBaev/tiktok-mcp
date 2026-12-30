@@ -812,6 +812,45 @@ test('cc-g4 a resync after a lost final response needs proof of completion', asy
   }
 });
 
+test('cc-g4 a receipt after a rewind still describes the entire upload', async () => {
+  for (const prefix of [25_000, 24_999]) {
+    await withMedia({ size: 25_000 }, async (media) => {
+      const clock = mockClock();
+      const stub = putStub((n) => {
+        if (n === 1) return bare(206);
+        if (n === 2) return new TypeError('fetch failed');
+        if (n === 3) return bare(416, { 'content-range': 'bytes 0-0/25000' });
+        if (n === 4)
+          return bare(416, { 'content-range': `bytes 0-${String(prefix)}/25000` });
+        return bare(403);
+      });
+      const positions: number[] = [];
+      const result = withFetch(stub.fetch, () =>
+        runVirtual(
+          clock,
+          uploadFile(apiCtx({ TT_CHUNK_RETRIES: '1' }, clock), {
+            filePath: media.path,
+            plan: ladder(25_000, 10_000),
+            uploadUrl: UPLOAD_URL,
+            onProgress: (index) => positions.push(index),
+            random: () => 0,
+          }),
+        ),
+      );
+      if (prefix === 25_000) {
+        await result;
+        assert.deepEqual(positions, [0, -1, 1]);
+      } else {
+        const error = ttError(await rejection(result));
+        assert.equal(error.code, 'network_ambiguous');
+        assert.match(error.message, /final chunk 2\/2/);
+        assert.deepEqual(positions, [0, -1]);
+      }
+      assert.equal(stub.puts.length, 4);
+    });
+  }
+});
+
 test('cc-g4 a lost answer on a non-final chunk followed by a failure stays upload_interrupted', async () => {
   const cases: [Response, RegExp][] = [
     [bare(500), /2 attempt\(s\) failed — .*HTTP 500/],
@@ -852,6 +891,111 @@ test('cc-g4 a lost answer on a non-final chunk followed by a failure stays uploa
       );
     });
   }
+});
+
+test('cc-d6 lost body text does not erase HTTP waits, completion or a terminal failure', async () => {
+  await withMedia({ size: 25_000 }, async (media) => {
+    for (const status of [201, 403]) {
+      const clock = mockClock();
+      const start = clock.now();
+      const ctx = apiCtx({ TT_CHUNK_RETRIES: '2' }, clock);
+      const stub = putStub((ordinal) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.error(new TypeError('response stream ended unexpectedly'));
+          },
+        });
+        return new Response(body, {
+          status: ordinal === 1 ? 503 : status,
+          headers: { 'retry-after': '7' },
+        });
+      });
+      const result = withFetch(stub.fetch, () =>
+        runVirtual(
+          clock,
+          uploadFile(ctx, {
+            filePath: media.path,
+            plan: planChunks(media.bytes.length),
+            uploadUrl: UPLOAD_URL,
+            random: () => 0,
+          }),
+        ),
+      );
+      if (status === 201) await result;
+      else assert.match(ttError(await rejection(result)).message, /upload URL expired/);
+      assert.equal(clock.now() - start, 7_000);
+      assert.deepEqual(
+        stub.puts.map((put) => put.bodyBytes),
+        [25_000, 25_000],
+      );
+      assert.equal(clock.pending(), 0);
+    }
+  });
+});
+
+test('cc-b3 a streamed file PUT honors Retry-After on the same byte range', async () => {
+  await withMedia({ size: 25_000 }, async (media) => {
+    const start = mockClock().now();
+    for (const [hint, delay] of [
+      ['7', 7_000],
+      [new Date(start + 9_000).toUTCString(), 9_000],
+      ['31', 30_000],
+      ['0', 0],
+      ['invalid', 500],
+    ] as const) {
+      const clock = mockClock(start);
+      const ctx = apiCtx({ TT_CHUNK_RETRIES: '1' }, clock);
+      const times: number[] = [];
+      const stub = putStub((ordinal) => {
+        times.push(clock.now() - start);
+        return ordinal === 1 ? bare(503, { 'retry-after': hint }) : bare(201);
+      });
+      await withFetch(stub.fetch, () =>
+        runVirtual(
+          clock,
+          uploadFile(ctx, {
+            filePath: media.path,
+            plan: planChunks(media.bytes.length),
+            uploadUrl: UPLOAD_URL,
+            random: () => 0,
+          }),
+        ),
+      );
+      assert.deepEqual(times, [0, delay], hint);
+      for (const put of stub.puts) {
+        assert.equal(put.contentRange, 'bytes 0-24999/25000');
+        assert.equal(put.bodyBytes, 25_000);
+      }
+    }
+  });
+});
+
+test('cc-b3 stream retries stop once a capped wait has spent the chunk budget', async () => {
+  await withMedia({ size: 25_000 }, async (media) => {
+    const clock = mockClock();
+    const start = clock.now();
+    const ctx = apiCtx({ TT_CHUNK_RETRIES: '2', TT_UPLOAD_TIMEOUT_MS: '1000' }, clock);
+    const stub = putStub(() => bare(503, { 'retry-after': '7' }));
+    const error = ttError(
+      await withFetch(stub.fetch, () =>
+        rejection(
+          runVirtual(
+            clock,
+            uploadFile(ctx, {
+              filePath: media.path,
+              plan: planChunks(media.bytes.length),
+              uploadUrl: UPLOAD_URL,
+              random: () => 0,
+            }),
+          ),
+        ),
+      ),
+    );
+    assert.equal(clock.now() - start, 3_000);
+    assert.equal(stub.puts.length, 2);
+    assert.equal(error.code, 'upload_interrupted');
+    assert.match(error.message, /2 attempt\(s\) failed — .*HTTP 503/);
+  });
 });
 
 test('cc-d6 rechecks the pinned file after backoff, before sending another byte', async () => {
@@ -1548,7 +1692,7 @@ test('cc-d6 the resync cap limits more PUTs without discarding a final receipt',
 
 test('cc-d6 a 416 ping-pong is failed once the resync budget is spent, not spun on', async () => {
   await withMedia({ size: 30_000 }, async (media) => {
-    // Chunk 1 is told "you are at 20000", chunk 2 is told "you are at 0", for
+    // Chunk 1 is told "you are at 20000", chunk 3 is told "you are at 0", for
     // ever: progress that oscillates without the upload advancing.
     const stub = putStub((_ordinal, put) =>
       put.contentRange === 'bytes 0-9999/30000'
@@ -1573,6 +1717,7 @@ test('cc-d6 a 416 ping-pong is failed once the resync budget is spent, not spun 
     assert.match(error.message, /rejected the byte range 4 times without the upload/);
     // One resync per chunk is the budget; the fourth ends it.
     assert.equal(stub.puts.length, 4);
+    assert.equal(stub.puts[1]?.contentRange, 'bytes 20000-29999/30000');
   });
 });
 
@@ -2484,43 +2629,4 @@ test('a body cancelled by the transport does not spoil the retry that follows', 
     assert.equal(bodies.length, 1);
     assert.deepEqual(bodies[0], media.bytes);
   });
-});
-
-test('cc-g4 a receipt after a rewind still describes the entire upload', async () => {
-  for (const prefix of [25_000, 24_999]) {
-    await withMedia({ size: 25_000 }, async (media) => {
-      const clock = mockClock();
-      const stub = putStub((n) => {
-        if (n === 1) return bare(206);
-        if (n === 2) return new TypeError('fetch failed');
-        if (n === 3) return bare(416, { 'content-range': 'bytes 0-0/25000' });
-        if (n === 4)
-          return bare(416, { 'content-range': `bytes 0-${String(prefix)}/25000` });
-        return bare(403);
-      });
-      const positions: number[] = [];
-      const result = withFetch(stub.fetch, () =>
-        runVirtual(
-          clock,
-          uploadFile(apiCtx({ TT_CHUNK_RETRIES: '1' }, clock), {
-            filePath: media.path,
-            plan: ladder(25_000, 10_000),
-            uploadUrl: UPLOAD_URL,
-            onProgress: (index) => positions.push(index),
-            random: () => 0,
-          }),
-        ),
-      );
-      if (prefix === 25_000) {
-        await result;
-        assert.deepEqual(positions, [0, -1, 1]);
-      } else {
-        const error = ttError(await rejection(result));
-        assert.equal(error.code, 'network_ambiguous');
-        assert.match(error.message, /final chunk 2\/2/);
-        assert.deepEqual(positions, [0, -1]);
-      }
-      assert.equal(stub.puts.length, 4);
-    });
-  }
 });

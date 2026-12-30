@@ -503,7 +503,10 @@ The `upload_url` is valid for **1 hour** from init. Expiry surfaces as HTTP
 
 ### 4.8 Chunk-PUT responses and retry semantics (normative)
 
-Raw HTTP responses on chunk PUTs (no JSON envelope — § 1.3):
+Chunk PUTs return a raw HTTP status and optional range (§ 1.3). No JSON
+envelope is required. After receiving the status, the uploader can act on
+completion, progress or a terminal refusal without waiting for body text.
+A truncated 5xx diagnostic still leaves the retry headers available.
 
 | HTTP | Meaning (verbatim gist) | Action |
 |---|---|---|
@@ -520,7 +523,10 @@ Binding retry rules (rationale: SYNTHESIS § 2.13):
 - **Chunk PUTs are a retryable request class** — distinct from both idempotent
   reads and publish inits (CC-B7). A 5xx on a chunk PUT is retried in-call
   with an **identical `Content-Range`**, bounded by `TT_CHUNK_RETRIES`
-  (default **3**) with backoff; the byte range is what makes the re-PUT safe.
+  (default **3**). Both file streams and byte arrays honor a 5xx
+  `Retry-After` delay or HTTP date up to 30 seconds or the remaining
+  per-chunk budget, whichever is smaller. An absent or invalid header uses
+  exponential backoff with jitter.
 - **4xx is terminal** for the in-flight upload. 403 means the upload URL
   expired — never auto-re-init. 416 means the server is ahead — resync from
   `uploaded_bytes` and advance (CC-D6).
