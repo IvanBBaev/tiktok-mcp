@@ -473,6 +473,10 @@ test('parseResourceUri splits ?account= off into the account', () => {
     uri: 'tiktok://auth/status',
     account: 'w ork',
   });
+  assert.deepEqual(parseResourceUri('tiktok://auth/status?account=%20Work%20'), {
+    uri: 'tiktok://auth/status',
+    account: ' Work ',
+  });
 });
 
 test('parseResourceUri refuses another scheme, including http(s)', () => {
@@ -504,6 +508,9 @@ test('parseResourceUri refuses any query key other than account', () => {
 test('parseResourceUri refuses a blank or repeated account', () => {
   for (const raw of [
     'tiktok://videos/recent?account=',
+    'tiktok://videos/recent?account=%20',
+    'tiktok://publish/journal?account=%09%20',
+    'tiktok://publish/v_1/status?account=%C2%A0',
     'tiktok://videos/recent?account',
     'tiktok://videos/recent?account=a&account=b',
     'tiktok://videos/recent?account=a&account=a',
@@ -587,6 +594,22 @@ test('parseResourceUri refuses userinfo, a password and a port rather than dropp
   ]) {
     assert.equal(parseResourceUri(raw), undefined, raw);
   }
+});
+
+test('parseResourceUri rejects empty authority markers and trimmed path endings', () => {
+  for (const raw of [
+    'tiktok://@videos/recent',
+    'tiktok://:@videos/recent?account=work',
+    'tiktok://videos:/recent',
+    'tiktok://videos/recent ',
+    'tiktok://videos/recent\u001f',
+  ]) {
+    const url = new URL(raw);
+    assert.equal(url.host + url.pathname, 'videos/recent');
+    assert.equal(parseResourceUri(raw), undefined, JSON.stringify(raw));
+  }
+  const uri = 'tiktok://publish/a@b:c/status';
+  assert.deepEqual(parseResourceUri(uri), { uri });
 });
 
 test('parseResourceUri refuses a tab or a line break that URL would strip', () => {

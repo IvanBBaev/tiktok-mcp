@@ -1884,6 +1884,27 @@ test('resources/read returns the tool envelope as JSON text under the requested 
   }
 });
 
+test('a whitespace-only resource account cannot select the default profile', async () => {
+  const contexts: string[] = [];
+  const { client, handle, close } = await connectedClient({
+    resources: [videosResource()],
+    runtime: runtimeOf({ onContext: (profile) => contexts.push(profile) }),
+  });
+  try {
+    const uri = 'tiktok://videos/recent?account=%20';
+    const unknown = protocolError(
+      ErrorCode.InvalidParams,
+      /Unknown resource: tiktok:\/\/videos\/recent\?account=%20$/,
+    );
+    await assert.rejects(client.readResource({ uri }), unknown);
+    await assert.rejects(client.subscribeResource({ uri }), unknown);
+    assert.deepEqual(contexts, []);
+    assert.equal(await handle.notifyResourcesUpdated(() => true), 0);
+  } finally {
+    await close();
+  }
+});
+
 test('resources/read hands back an ok:false envelope as data, not as a protocol error', async () => {
   const { client, close } = await connectedClient({ resources: [videosResource()] });
   try {
@@ -1904,6 +1925,8 @@ test('resources/read of a uri the server never listed is a protocol error', asyn
     for (const uri of [
       'tiktok://videos/unknown',
       'tiktok://videos/recent/',
+      'tiktok://@videos/recent',
+      'tiktok://videos:/recent',
       'http://videos/recent',
       'tiktok://videos/recent?foo=bar',
     ]) {
@@ -2983,6 +3006,13 @@ test('resources/subscribe of an unknown uri is invalid params', async () => {
     await assert.rejects(
       client.subscribeResource({ uri: 'tiktok://nope' }),
       protocolError(ErrorCode.InvalidParams, /Unknown resource: tiktok:\/\/nope/),
+    );
+    await assert.rejects(
+      client.subscribeResource({ uri: 'tiktok://videos:/recent' }),
+      protocolError(
+        ErrorCode.InvalidParams,
+        /Unknown resource: tiktok:\/\/videos:\/recent/,
+      ),
     );
     // Unsubscribing from anything is fine.
     assert.deepEqual(await client.unsubscribeResource({ uri: 'tiktok://nope' }), {});

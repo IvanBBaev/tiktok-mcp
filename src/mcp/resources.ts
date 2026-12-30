@@ -322,10 +322,15 @@ export function parseResourceUri(raw: string): ParsedResourceUri | undefined {
   // `URL` repairs what a canonical URI never contains — userinfo and a port
   // dropped or kept, dot segments resolved, tabs and line breaks stripped —
   // so a repaired URI would be read as a different one. Refuse it instead.
-  if (url.username !== '' || url.password !== '' || url.port !== '') return undefined;
   if (/[\t\n\r]/.test(raw)) return undefined;
   const queryAt = raw.indexOf('?');
   const rawPath = queryAt === -1 ? raw : raw.slice(0, queryAt);
+  // An empty userinfo or port leaves no trace in URL.username or URL.port.
+  // Look only at the authority: an opaque path parameter can contain @ or :.
+  const authority = rawPath.slice(RESOURCE_SCHEME.length).split('/', 1)[0];
+  if (authority !== url.hostname) return undefined;
+  // URL also trims trailing ASCII controls and spaces from a bare path.
+  if (queryAt === -1 && raw.charCodeAt(raw.length - 1) <= 0x20) return undefined;
   if (rawPath.split('/').some((segment) => DOT_SEGMENT_RE.test(segment)))
     return undefined;
   // The query is read raw as well: the key is compared as written (no escape
@@ -337,7 +342,8 @@ export function parseResourceUri(raw: string): ParsedResourceUri | undefined {
     const key = eq === -1 ? pair : pair.slice(0, eq);
     if (key !== ACCOUNT_PARAM || account !== undefined || eq === -1) return undefined;
     const value = decodedOrUndefined(pair.slice(eq + 1));
-    if (value === undefined || value === '') return undefined;
+    // A blank selector would silently choose the default profile or drop a journal filter.
+    if (value === undefined || value.trim() === '') return undefined;
     account = value;
   }
   const uri = `${RESOURCE_SCHEME}${url.host}${url.pathname}`;

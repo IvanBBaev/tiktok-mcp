@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Resource reads and subscriptions now reject whitespace-only `account`
+  values that could select the default profile or drop a journal filter.
 - Video list recovery now explains how to retry with manual paging when
   the response budget removes a continuation or the first page exceeds
   the item cap without a starting cursor.
@@ -198,6 +200,8 @@ plumbing stay in the commit history where they belong.
   history name the last chunk of the video instead of a nonexistent next one.
 - A lost final upload reply still triggers the duplicate-post check when a
   retry returns only partial progress or a later range correction fails.
+- Resource reads and subscriptions now reject empty userinfo and port
+  delimiters or trailing path characters that URL parsing would discard.
 
 ## [1.0.0] - 2026-10-23
 

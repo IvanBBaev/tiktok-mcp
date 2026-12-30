@@ -1840,7 +1840,9 @@ are contract:
   that costs an unbounded number of requests.
 - **Unknown URI.** A URI that does not name a listed resource — a scheme other
   than `tiktok://`, a trailing slash, a fragment (any `#`, an empty trailing
-  one included), userinfo or a port, a tab, CR or LF anywhere in it, a `.` or `..` path segment (plain or `%2e`-encoded), a
+  one included), userinfo or a port (even an empty `@` or `:` in the
+  authority), a bare path ending in an ASCII control or space, a tab, CR or
+  LF anywhere in it, a `.` or `..` path segment (plain or `%2e`-encoded), a
   query key that is not literally `account` (an escape never spells it), an
   `account` without `=`, an empty pair (`?&account=x`), a repeated or blank
   `account`, a path that no concrete URI and no template matches, or a
@@ -1848,7 +1850,8 @@ are contract:
   `Unknown resource: <uri as sent>`. These are refused rather than repaired
   because the WHATWG `URL` parser would silently normalize them into a
   different URI. The `account` value is percent-decoded only — `+` stays a
-  plus, never a space.
+  plus, never a space. An empty or whitespace-only decoded value is blank.
+  Omit the query to use the resource's default profile or filter.
 - **Availability.** A resource carries the same `[UNAVAILABLE: …]` marker as its
   tool (§ 6.1), in front of its description — the template too: the status
   resource lists as `[UNAVAILABLE: requires scope video.publish or
