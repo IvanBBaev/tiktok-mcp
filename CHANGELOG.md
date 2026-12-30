@@ -202,6 +202,8 @@ plumbing stay in the commit history where they belong.
   retry returns only partial progress or a later range correction fails.
 - Resource reads and subscriptions now reject empty userinfo and port
   delimiters or trailing path characters that URL parsing would discard.
+- Ending a resource subscription now cancels queued polls and notifications
+  even if a client subscribes again to the same URI.
 
 ## [1.0.0] - 2026-10-23
 

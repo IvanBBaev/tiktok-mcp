@@ -1931,7 +1931,9 @@ reads it. `resources/unsubscribe` answers `{}` for any URI, subscribed or not.
 
 - **Per session.** A subscription belongs to the MCP session that made it and
   ends with it. Subscribing twice to one URI is one subscription; two spellings
-  of a URI (`?account=work` and none) are two.
+  of a URI (`?account=work` and none) are two. A poll or notification waiting
+  for a different URI to finish is skipped if its subscription ended, even
+  when the client has subscribed again to that URI in the meantime.
 - **Unknown URI.** The § 7.2 rule: a URI `resources/read` would refuse ⇒
   `-32602 Unknown resource: <uri as sent>`, so a subscription can never watch
   something that cannot be read.

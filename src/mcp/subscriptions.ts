@@ -176,6 +176,9 @@ export function createSubscriptionHub(opts: SubscriptionHubOptions): Subscriptio
         }
         for (const [uri, entry] of [...entries]) {
           if (stopping.signal.aborted) return;
+          // A preceding read yielded. The URI may now have a new subscriber
+          // with its own baseline, or no subscriber to spend a request on.
+          if (entries.get(uri) !== entry) continue;
           if (polled(entry)) await track(check(uri, entry));
         }
       }
@@ -202,6 +205,8 @@ export function createSubscriptionHub(opts: SubscriptionHubOptions): Subscriptio
       const matching = [...entries].filter(([, entry]) => predicate(entry.match));
       let sent = 0;
       for (const [uri, entry] of matching) {
+        // A previous send can outlive a subscription or the whole session.
+        if (entries.get(uri) !== entry) continue;
         // The pushed change is announced here; the next poll re-seeds
         // silently instead of announcing it again.
         delete entry.fingerprint;

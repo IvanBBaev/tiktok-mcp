@@ -237,6 +237,67 @@ test('notify reaches only the subscriptions the predicate accepts and counts the
   await f.hub.close();
 });
 
+test('a queued push stops at unsubscribe or close, even if a URI is reused', async () => {
+  for (const replace of [false, true]) {
+    const gate = deferred();
+    const sent: string[] = [];
+    const f = fixture([], {
+      send: (uri) => {
+        sent.push(uri);
+        return gate.promise;
+      },
+    });
+    const alias = URI + '?account=work';
+    const match = matchOf(specOf());
+    f.hub.subscribe(URI, match, parsedOf(URI));
+    f.hub.subscribe(alias, match, { uri: URI, account: 'work' });
+    const pushing = f.hub.notify(() => true);
+    assert.deepEqual(sent, [URI]);
+    if (replace) {
+      f.hub.unsubscribe(alias);
+      f.hub.subscribe(alias, match, { uri: URI, account: 'work' });
+    } else {
+      await f.hub.close();
+    }
+    gate.resolve();
+    assert.equal(await pushing, 1);
+    assert.deepEqual(sent, [URI]);
+    if (replace) {
+      assert.equal(await f.hub.notify(() => true), 2);
+      assert.deepEqual(sent, [URI, URI, alias]);
+    }
+    await f.hub.close();
+  }
+});
+
+test('a queued poll never spends a read on a replaced subscription', async () => {
+  const pending = deferred<ToolResult<unknown>>();
+  const reads: string[] = [];
+  const f = fixture([], {
+    read: (_match, parsed) => {
+      reads.push(parsed.uri);
+      return reads.length === 3
+        ? pending.promise
+        : Promise.resolve(statusResult('PROCESSING_UPLOAD'));
+    },
+  });
+  const other = 'tiktok://publish/v_2/status';
+  const spec = specOf(STATUS_WATCH);
+  f.hub.subscribe(URI, matchOf(spec), parsedOf(URI));
+  f.hub.subscribe(other, matchOf(spec, 'v_2'), parsedOf(other));
+  await flush();
+  await f.clock.advance(DEFAULT_SUBSCRIPTION_POLL_MS);
+  assert.deepEqual(reads, [URI, other, URI]);
+  f.hub.unsubscribe(other);
+  f.hub.subscribe(other, matchOf(spec, 'v_2'), parsedOf(other));
+  pending.resolve(statusResult('PUBLISH_COMPLETE'));
+  await flush();
+  // Only the replacement's baseline may run for the second URI on this tick.
+  assert.deepEqual(reads, [URI, other, URI, other]);
+  assert.deepEqual(f.sent, [URI]);
+  await f.hub.close();
+});
+
 test('a rejected notification is logged and not counted', async () => {
   const f = fixture([statusResult('PROCESSING_UPLOAD')], {
     send: () => Promise.reject(new Error('Not connected')),
