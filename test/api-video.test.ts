@@ -73,6 +73,29 @@ test('listVideos requests the default field set and the full page size', async (
   assert.deepEqual(page, { videos: [], cursor: '0', hasMore: false });
 });
 
+test('list and query only return the selected fields plus the video id', async () => {
+  const row = {
+    id: 'v1',
+    title: 'selected by default',
+    view_count: 0,
+    embed_html: '<div>extra</div>',
+    cover_image_url: 'https://example.invalid/cover',
+    unexpected: 'extra',
+  };
+  const stub = scriptFetch([
+    ttEnvelope({ videos: [row], has_more: false }),
+    ttEnvelope({ videos: [row] }),
+  ]);
+  await withFetch(stub, async () => {
+    const page = await listVideos(apiCtx(), {});
+    assert.deepEqual(page.videos, [{ id: row.id, title: row.title, view_count: 0 }]);
+    const query = await queryVideos(apiCtx(), [row.id], {
+      fields: ['cover_image_url', 'like_count'],
+    });
+    assert.deepEqual(query.videos, [{ id: 'v1', cover_image_url: row.cover_image_url }]);
+  });
+});
+
 test('the id is always requested, whatever fields the caller asked for', async () => {
   const stub = scriptFetch([ttEnvelope({ videos: [], has_more: false })]);
   await withFetch(stub, async () => listVideos(apiCtx(), { fields: ['title'] }));

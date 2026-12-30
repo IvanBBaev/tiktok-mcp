@@ -768,6 +768,8 @@ Notes:
 - **Output:** `{ videos: [...], meta: { has_more, next_cursor?,
   truncation? } }`. A `char_budget` truncation removes `next_cursor` (§ 2.4):
   shrink `max_count` rather than paging on from an elided result.
+  Each row keeps the video ID and only the selected fields present in the
+  response. The default selection excludes embed markup and cover URLs.
 - **Errors:** shared catalog only. If `has_more` is true but the continuation
   is missing or repeats a cursor sent in this call, both manual paging and
   `fetch_all` report `cursor_stuck` with a `note` and omit the continuation
@@ -796,7 +798,8 @@ Notes:
   | `fields` | string[] | no | as § 3.3 | (as § 3.3) |
 
 - **Output:** `{ videos: [...], meta: { requested, returned,
-  missing_ids: [...] } }` (CC-C7).
+  missing_ids: [...] } }` (CC-C7). The field selection rule in § 3.3 applies
+  to every returned row.
 - **Errors:** A duplicate response ID or an ID outside the requested set
   yields `upstream_error`. A reordered subset is valid. Omitted IDs are
   listed in request order.

@@ -151,11 +151,17 @@ function readCursor(cursor: unknown): string {
   return '';
 }
 
-/** The upstream `videos` member, validated as an array of objects carrying an id. */
-function readVideos(page: VideoPage, endpoint: string): Video[] {
+/** Validate the rows and keep only the fields requested for this call. */
+function readVideos(
+  page: VideoPage,
+  endpoint: string,
+  fields: readonly string[],
+): Video[] {
   const { videos } = page;
   if (videos === undefined) return [];
   if (!Array.isArray(videos)) throw malformedPayload(endpoint, 'videos array');
+  const selected = new Set(fields);
+  const rows: Video[] = [];
   for (const video of videos as unknown[]) {
     if (
       typeof video !== 'object' ||
@@ -166,15 +172,25 @@ function readVideos(page: VideoPage, endpoint: string): Video[] {
       throw malformedPayload(endpoint, 'videos[].id');
     }
     // Undated videos are valid. A supplied timestamp must survive UTC formatting.
-    const seconds = (video as Video).create_time;
+    const source = video as Video;
+    const seconds = source.create_time;
     if (
       seconds !== undefined &&
       (!Number.isSafeInteger(seconds) || !isRenderableUnixTime(seconds))
     ) {
       throw malformedPayload(endpoint, 'videos[].create_time');
     }
+    // Unrequested embed snippets and temporary URLs can otherwise crowd
+    // selected fields out of a size-limited response.
+    const row: Video = { id: source.id };
+    for (const field of VIDEO_FIELDS) {
+      if (field !== 'id' && selected.has(field) && Object.hasOwn(source, field)) {
+        Object.assign(row, { [field]: source[field] });
+      }
+    }
+    rows.push(row);
   }
-  return videos as Video[];
+  return rows;
 }
 
 export interface ListVideosOptions {
@@ -222,7 +238,7 @@ export async function listVideos(
   });
 
   return {
-    videos: readVideos(page, '/v2/video/list/'),
+    videos: readVideos(page, '/v2/video/list/', fields),
     cursor: readCursor(page.cursor),
     hasMore: page.has_more === true,
   };
@@ -269,7 +285,7 @@ export async function queryVideos(
     ...(opts.signal === undefined ? {} : { signal: opts.signal }),
   });
 
-  const videos = readVideos(page, '/v2/video/query/');
+  const videos = readVideos(page, '/v2/video/query/', fields);
   // A repeated or unrelated row would make the returned and missing counts
   // contradict the request. Match each requested video at most once.
   const remaining = new Set(ids);

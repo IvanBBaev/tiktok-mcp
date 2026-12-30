@@ -163,6 +163,8 @@ plumbing stay in the commit history where they belong.
   reporting how many requested videos were found.
 - Manual video paging now flags missing or repeated continuation tokens and
   keeps the current page without offering a cursor that would loop.
+- Video lists and queries discard unrequested response fields so extra
+  embed snippets and cover URLs cannot consume the result budget.
 - A file change after the final bytes were sent cannot turn a lost reply
   into a safe retry. Check the post status before uploading again.
 - A broken response body after HTTP 201 no longer causes the last upload
