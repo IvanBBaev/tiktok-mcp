@@ -39,6 +39,14 @@ import { displayPath } from '../core/config.js';
 import { isTikTokError, TikTokError } from '../core/errors.js';
 import { assertAllowedUrl, putChunk } from '../core/http.js';
 import type { ApiContext } from './context.js';
+import { chunkReporter, type ChunkObserver } from './upload/progress.js';
+import {
+  AMBIGUOUS,
+  MODIFIED,
+  assertIntactAtCompletion,
+  closeUpload,
+  fileProblem,
+} from './upload/descriptor.js';
 
 import {
   type ChunkRange,
@@ -272,6 +280,7 @@ async function pinFile(
   filePath: string,
   total: number,
   identity: FileIdentity | undefined,
+  log: ApiContext['log'],
 ): Promise<{ handle: FileHandle; pinned: BigIntStats }> {
   let handle: FileHandle;
   try {
@@ -292,7 +301,7 @@ async function pinFile(
     if (!same) throw fileChanged(filePath);
     return { handle, pinned };
   } catch (error) {
-    await handle.close();
+    await closeUpload(handle, log);
     throw error;
   }
 }
@@ -380,11 +389,6 @@ function lostFinal(
   });
 }
 
-const AMBIGUOUS =
-  'Check the publish status for this publish_id before doing anything else: the ' +
-  'post may exist. Only if it does not should a fresh preview and apply create a ' +
-  'NEW publish attempt.';
-
 /** The recovery every terminal upload failure shares: a new attempt, not a resume. */
 const REPLAN =
   'The upload cannot be resumed and this attempt must not be re-initialized ' +
@@ -405,7 +409,7 @@ export interface UploadFileOptions {
    * Fired after TikTok accepts chunk `chunkIndex` (0-based), so `+1` are done.
    * A `416` resync can move it backwards — to `-1` when TikTok holds nothing.
    */
-  onProgress?: (chunkIndex: number, totalChunks: number) => void;
+  onProgress?: ChunkObserver;
   /** Jitter source. Test seam. */
   random?: () => number;
   /**
@@ -444,8 +448,9 @@ export async function uploadFile(
   const random = opts.random ?? Math.random;
   const attempts = 1 + Math.max(0, ctx.settings.chunkRetries);
   const log = ctx.log.child({ total_chunks: chunkCount });
+  const progress = chunkReporter(opts, chunkCount, log);
 
-  const { handle, pinned } = await pinFile(opts.filePath, total, opts.identity);
+  const { handle, pinned } = await pinFile(opts.filePath, total, opts.identity, log);
   try {
     let index = 0;
     // A 416 moves the cursor wherever TikTok says progress actually is, including
@@ -463,9 +468,8 @@ export async function uploadFile(
       if (chunk === undefined) {
         throw invalid(`uploadFile: chunk ${String(index)} is missing from the plan`);
       }
-      if (await fileModified(handle, pinned)) {
-        throw interrupted(chunk, chunkCount, MODIFIED, REPLAN);
-      }
+      const issue = await fileProblem(handle, pinned);
+      if (issue !== undefined) throw interrupted(chunk, chunkCount, issue, REPLAN);
       const contentRange = `bytes ${String(chunk.start)}-${String(chunk.end)}/${String(total)}`;
 
       const final = index === chunkCount - 1;
@@ -493,8 +497,9 @@ export async function uploadFile(
           throw lostFinal(chunk, chunkCount, cause.message, cause);
         }
         // A file cut short under a chunk fails as a transport error; name the cause.
-        if (await fileModified(handle, pinned)) {
-          throw interrupted(chunk, chunkCount, MODIFIED, REPLAN, cause);
+        const problem = await fileProblem(handle, pinned);
+        if (problem === MODIFIED) {
+          throw interrupted(chunk, chunkCount, problem, REPLAN, cause);
         }
         if (final && LOST_RESPONSE.has(cause.code)) {
           // The final chunk is the one whose arrival completes the upload, and
@@ -507,7 +512,7 @@ export async function uploadFile(
         throw interrupted(
           chunk,
           chunkCount,
-          `${String(attempts)} attempt(s) failed — ${cause.message}`,
+          problem ?? `${String(attempts)} attempt(s) failed — ${cause.message}`,
           REPLAN,
           cause,
         );
@@ -523,12 +528,12 @@ export async function uploadFile(
           });
         }
         await assertIntactAtCompletion(handle, pinned, chunk, chunkCount);
-        opts.onProgress?.(chunk.index, chunkCount);
+        progress(chunk.index);
         return;
       }
 
       if (result.status === 206) {
-        opts.onProgress?.(chunk.index, chunkCount);
+        progress(chunk.index);
         index += 1;
         continue;
       }
@@ -550,13 +555,13 @@ export async function uploadFile(
           // response lost to the retry that drew this 416. The progress it reports
           // is the completion the 201 would have signalled.
           await assertIntactAtCompletion(handle, pinned, chunk, chunkCount);
-          opts.onProgress?.(index - 1, chunkCount);
+          progress(index - 1);
           return;
         }
         // The chunks TikTok says it holds count as accepted: the caller reads
         // both its progress and the position of a later failure from here, so a
         // resync backwards moves it back too.
-        if (index !== chunk.index) opts.onProgress?.(index - 1, chunkCount);
+        if (index !== chunk.index) progress(index - 1);
         continue;
       }
 
@@ -586,7 +591,7 @@ export async function uploadFile(
       remediation: REPLAN,
     });
   } finally {
-    await handle.close();
+    await closeUpload(handle, log);
   }
 }
 
@@ -712,7 +717,7 @@ async function putChunkWithRetries(
     // The pinned descriptor can change during backoff. Do not start a new
     // stream for those bytes. Preserve the previous error so the caller can
     // distinguish a failed chunk from a lost final response.
-    if (attempt > 1 && (await fileModified(opts.handle, opts.pinned))) break;
+    if (attempt > 1 && (await fileProblem(opts.handle, opts.pinned)) !== undefined) break;
     try {
       return await putChunk({
         uploadUrl: opts.uploadUrl,
@@ -737,9 +742,11 @@ async function putChunkWithRetries(
       // A modified file fails every replay the same way; stop spending the budget.
       // It is checked before the lost-answer trace on purpose: a file cut short
       // under the body fails as a transport error too, and then nothing arrived.
-      if (attempt === opts.attempts || (await fileModified(opts.handle, opts.pinned)))
-        break;
+      if (attempt === opts.attempts) break;
+      const problem = await fileProblem(opts.handle, opts.pinned);
+      if (problem === MODIFIED) break;
       if (LOST_RESPONSE.has(error.code)) opts.trace.lostResponse = true;
+      if (problem !== undefined) break;
       const wait = backoffMs(attempt, opts.random);
       ctx.log.debug('retrying chunk', {
         chunk_index: opts.chunk.index,
@@ -750,47 +757,6 @@ async function putChunkWithRetries(
     }
   }
   throw lastError;
-}
-
-const MODIFIED = 'the media file was modified during the upload';
-
-/**
- * The re-stat before each chunk cannot see a rewrite that lands while the
- * chunk that completes the upload is being read: there is no next chunk to
- * check before. So completion is checked once more, after TikTok said so.
- *
- * Not `upload_interrupted`: TikTok holds a complete upload and posts what
- * completes, so "failed, it will expire on its own" would be false and would
- * let the duplicate guard wave a second post through. What it received may mix
- * the verified bytes with the new ones, and whether that becomes a post is
- * unknown — the same answer as a final chunk whose 201 was lost (CC-G4).
- * Progress is not reported for the chunk, so the failure names it.
- */
-async function assertIntactAtCompletion(
-  handle: FileHandle,
-  pinned: BigIntStats,
-  chunk: ChunkRange,
-  chunkCount: number,
-): Promise<void> {
-  if (!(await fileModified(handle, pinned))) return;
-  throw new TikTokError({
-    kind: 'network',
-    code: 'network_ambiguous',
-    message:
-      `TikTok accepted chunk ${String(chunk.index + 1)}/${String(chunkCount)} ` +
-      `(bytes ${String(chunk.start)}-${String(chunk.end)}) as the end of the upload, ` +
-      `but ${MODIFIED}: what it received may mix the original bytes with the new ones.`,
-    remediation: AMBIGUOUS,
-  });
-}
-
-/**
- * The descriptor survives a rename, not an in-place rewrite: bytes that change
- * under an open upload would reach TikTok as a different video.
- */
-async function fileModified(handle: FileHandle, pinned: BigIntStats): Promise<boolean> {
-  const current = await handle.stat({ bigint: true });
-  return current.size !== pinned.size || current.mtimeNs !== pinned.mtimeNs;
 }
 
 /** Bytes read per pull — bounds memory whatever the chunk size. */

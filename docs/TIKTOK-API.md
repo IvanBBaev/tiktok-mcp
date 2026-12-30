@@ -532,9 +532,10 @@ Binding retry rules (rationale: SYNTHESIS § 2.13):
   between chunks or during retry backoff stops the next PUT. This reports
   `upload_interrupted`, unless a previous final PUT lost its response and
   may have completed the upload (`network_ambiguous`). The file is
-  re-checked once more after TikTok completes the upload; a change
-  there ⇒ `network_ambiguous` with the same detail, since TikTok holds a
-  complete upload that may mix old and new bytes and may post it (CC-G4).
+  re-checked once more after TikTok completes the upload. A change or
+  an unreadable descriptor at that point gives `network_ambiguous` since
+  TikTok may already have posted it (CC-G4). Closing the local file cannot
+  override the transfer result.
 - **Resume algorithm after an ambiguous outcome** (timeout / connection reset
   mid-PUT):
   1. Query status/fetch → read `uploaded_bytes`.

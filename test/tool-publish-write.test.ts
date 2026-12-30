@@ -3263,6 +3263,35 @@ test('a file apply sends FILE_UPLOAD source_info and PUTs the plan (TIKTOK-API ย
   });
 });
 
+test('a failed progress notification preserves the confirmed upload and the duplicate guard', async () => {
+  await withCtx({}, async (ctx, dir) => {
+    const path = await writeMedia(dir, 'clip.mp4', MEDIA_BYTES);
+    const stub = fakeApi({ init: () => fileInitResponse() });
+    let reports = 0;
+    const disconnected: ToolCtx = {
+      ...ctx,
+      progress: () => {
+        reports += 1;
+        throw new Error('synthetic progress channel failure');
+      },
+    };
+    await withFetch(stub, async () => {
+      const first = previewOf(await run(disconnected, fileArgs(path)));
+      const result = await run(disconnected, fileArgs(path, { plan_id: first.plan_id }));
+      assert.equal(appliedOf(result).publish_id, 'v_pub_file~test.456');
+      assert.equal(reports, 1);
+      const journal = await readJournal(dir);
+      assert.equal(linesOf(journal, 'outcome')[0]?.['result'], 'ok');
+      assert.doesNotMatch(JSON.stringify(journal), /synthetic progress channel failure/);
+      const next = previewOf(await run(ctx, fileArgs(path)));
+      const retry = await run(ctx, fileArgs(path, { plan_id: next.plan_id }));
+      assert.equal(errorOf(retry).code, 'possible_duplicate');
+    });
+    assert.equal(stub.calls.filter((call) => call.path === INIT_PATH).length, 1);
+    assert.equal(stub.puts.length, 1);
+  });
+});
+
 test('every accepted chunk reports progress to the client (ยง 2.7, CC-D7)', async () => {
   await withCtx({}, async (ctx, dir) => {
     const path = await writeMedia(dir, 'clip.mp4', MEDIA_BYTES);

@@ -49,8 +49,13 @@ import test from 'node:test';
 
 import { createApiContext, type ApiContext } from '../src/api/context.js';
 import { planChunks, uploadFile, type ChunkPlan } from '../src/api/upload.js';
+import {
+  assertIntactAtCompletion,
+  closeUpload,
+  fileProblem,
+} from '../src/api/upload/descriptor.js';
 import { isTikTokError, type TikTokError } from '../src/core/errors.js';
-import { createLogger } from '../src/core/log.js';
+import { createLogger, type Logger } from '../src/core/log.js';
 import { loadSettings } from '../src/core/settings.js';
 import { uploadSimulator } from './harness/upload-simulator.js';
 import { drainBytes } from './harness/stream-body.js';
@@ -277,6 +282,43 @@ test('a single-chunk plan is one PUT carrying the whole-file Content-Range', asy
     assert.equal(sim.puts[0]?.contentRange, 'bytes 0-24999/25000');
     assert.equal(sim.puts[0]?.bodyBytes, 25_000);
     assert.deepEqual(progress, [[0, 1]]);
+  });
+});
+
+test('progress failures cannot stop the next chunk or undo the final receipt', async () => {
+  await withMedia({ size: 25_000 }, async (media) => {
+    const sim = uploadSimulator({ source: media.bytes, uploadUrl: UPLOAD_URL });
+    const calls: number[] = [];
+    const notes: string[] = [];
+    const log: Logger = {
+      ...NOOP_LOGGER,
+      child: () => log,
+      debug: (message, fields) => {
+        notes.push(JSON.stringify([message, fields]));
+      },
+    };
+    const ctx = { ...apiCtx(), log };
+    await withFetch(sim.fetch, () =>
+      uploadFile(ctx, {
+        filePath: media.path,
+        plan: ladder(25_000, 10_000),
+        uploadUrl: UPLOAD_URL,
+        onProgress: (index) => {
+          calls.push(index);
+          if (index === 0) throw new Error('synthetic observer closed');
+          return Promise.reject(new Error('synthetic observer rejected'));
+        },
+        random: () => 0,
+      }),
+    );
+    sim.assertComplete();
+    assert.equal(sim.puts.length, 2);
+    assert.deepEqual(calls, [0, 1]);
+    assert.equal(
+      notes.filter((line) => line.includes('progress notification failed')).length,
+      2,
+    );
+    assert.doesNotMatch(notes.join(' '), /synthetic observer/);
   });
 });
 
@@ -1737,6 +1779,44 @@ async function rewriteSameSize(media: Media): Promise<void> {
   );
   await utimes(media.path, before.atime, new Date(before.mtimeMs - 60_000));
 }
+
+test('cc-g4 a failed file check after completion cannot make a repeat safe', async () => {
+  const pinned = { size: 4n, mtimeNs: 10n };
+  const broken = {
+    stat: () => Promise.reject(new Error('synthetic file detail')),
+  };
+  const chunk = { index: 0, start: 0, end: 3, size: 4 };
+  const issue = await fileProblem(broken, pinned);
+  assert.match(issue ?? '', /could not be verified/);
+  const error = ttError(
+    await rejection(assertIntactAtCompletion(broken, pinned, chunk, 1)),
+  );
+  assert.equal(error.code, 'network_ambiguous');
+  assert.match(error.message, /accepted chunk 1\/1.*could not be verified/);
+  assert.doesNotMatch(error.message, /synthetic file detail|was modified/);
+  assert.match(error.remediation ?? '', /Check the publish status/);
+});
+
+test('a close failure cannot overwrite the transfer result or leak file details', async () => {
+  const warnings: string[] = [];
+  const handle = { close: () => Promise.reject(new Error('synthetic file detail')) };
+  const log = { warn: (message: string) => warnings.push(message) };
+  async function finish(result: string | Error): Promise<string> {
+    try {
+      if (result instanceof Error) throw result;
+      return result;
+    } finally {
+      await closeUpload(handle, log);
+    }
+  }
+  assert.equal(await finish('complete'), 'complete');
+  const cause = new Error('transfer interrupted');
+  assert.equal(await rejection(finish(cause)), cause);
+  assert.deepEqual(warnings, [
+    'could not close the upload file descriptor',
+    'could not close the upload file descriptor',
+  ]);
+});
 
 test('cc-g4 a same-size rewrite during the final chunk answered 201 is network_ambiguous', async () => {
   await withMedia({ size: 25_000 }, async (media) => {

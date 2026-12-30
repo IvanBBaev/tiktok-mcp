@@ -432,7 +432,8 @@ once. A scheduled write reports it when queued. See [client support](CLIENTS.md#
   timed-out write call must never be re-run blindly.
 - During chunked uploads the server emits per-chunk MCP progress
   notifications (when the client supplied a `progressToken`), regardless of
-  `wait_for_completion`.
+  `wait_for_completion`. A dropped notification does not change the transfer
+  result. A confirmed upload remains in the journal for duplicate checks.
 
 ### 2.8 Local rate limiting
 

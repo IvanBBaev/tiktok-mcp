@@ -291,6 +291,7 @@ export declare function getPublishStatus(ctx: ApiContext, publishId: string, opt
 
 ```ts
 import type { ApiContext } from "./context.js";
+import { type ChunkObserver } from "./upload/progress.js";
 import { type ChunkPlan } from "./upload/chunks.js";
 export { type ChunkRange, type ChunkPlan, MIN_WHOLE_BYTES, CHUNK_SIZE_BYTES, MAX_FILE_BYTES, MAX_CHUNK_COUNT, MAX_FINAL_CHUNK_BYTES, planChunks, } from "./upload/chunks.js";
 export interface MediaFile {
@@ -310,7 +311,7 @@ export interface UploadFileOptions {
     uploadUrl: string;
     contentType?: string;
     signal?: AbortSignal;
-    onProgress?: (chunkIndex: number, totalChunks: number) => void;
+    onProgress?: ChunkObserver;
     random?: () => number;
     identity?: FileIdentity;
 }
@@ -342,6 +343,42 @@ export interface ChunkPlan {
 export declare function invalid(message: string): TikTokError;
 export declare function planChunks(fileSize: number, chunkSizeOverride?: number): ChunkPlan;
 export declare function planFileSize(plan: ChunkPlan): number;
+```
+
+## src-api-upload-descriptor
+
+[`src/api/upload/descriptor.ts`](../../src/api/upload/descriptor.ts)
+
+```ts
+import type { BigIntStats } from "node:fs";
+import type { FileHandle } from "node:fs/promises";
+import type { Logger } from "../../core/log.js";
+import type { ChunkRange } from "./chunks.js";
+type Stamp = Pick<BigIntStats, "size" | "mtimeNs">;
+interface UploadDescriptor {
+    stat(options: {
+        bigint: true;
+    }): Promise<Stamp>;
+}
+export declare const MODIFIED = "the media file was modified during the upload";
+declare const UNAVAILABLE = "the media file could not be verified during the upload";
+export declare const AMBIGUOUS: string;
+export declare function fileProblem(handle: UploadDescriptor, pinned: Stamp): Promise<typeof MODIFIED | typeof UNAVAILABLE | undefined>;
+export declare function assertIntactAtCompletion(handle: UploadDescriptor, pinned: Stamp, chunk: ChunkRange, chunkCount: number): Promise<void>;
+export declare function closeUpload(handle: Pick<FileHandle, "close">, log: Pick<Logger, "warn">): Promise<void>;
+export {};
+```
+
+## src-api-upload-progress
+
+[`src/api/upload/progress.ts`](../../src/api/upload/progress.ts)
+
+```ts
+import type { Logger } from "../../core/log.js";
+export type ChunkObserver = (chunkIndex: number, totalChunks: number) => unknown;
+export declare function chunkReporter(options: {
+    onProgress?: ChunkObserver;
+}, total: number, log: Pick<Logger, "debug">): (index: number) => void;
 ```
 
 ## src-api-user
@@ -2164,6 +2201,23 @@ export declare function planFailureError(reason: ConsumeFailure, ttlS: number, d
 export declare function localRateLimitedError(refusal: RateLimitRefusal, options?: RateBucketOptions): ToolError;
 export declare function localRateLimitedHint(refusal: RateLimitRefusal): Hint;
 export declare function approvalRequiredHint(planId: string, expiresAt: string): Hint;
+```
+
+## src-mcp-progress
+
+[`src/mcp/progress.ts`](../../src/mcp/progress.ts)
+
+```ts
+import type { Logger } from "../core/log.js";
+import type { ToolCtx } from "./define.js";
+export declare function progressReporter(token: string | number | undefined, send: (notification: {
+    method: "notifications/progress";
+    params: {
+        progressToken: string | number;
+        progress: number;
+        total?: number;
+    };
+}) => Promise<void>, log: Pick<Logger, "debug">): ToolCtx["progress"];
 ```
 
 ## src-mcp-prompts

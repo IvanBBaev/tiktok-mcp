@@ -158,6 +158,12 @@ plumbing stay in the commit history where they belong.
 - A video changed while a chunk retry was waiting could send the replacement
   bytes. Uploads now stop before retrying a changed file. A lost final response
   still requires checking the post status before starting another upload.
+- If the progress channel closes as a video upload completes, the confirmed
+  upload still counts for duplicate checks. A refused progress frame does not
+  cancel the tool call or copy the transport error into the debug log.
+  Upload callbacks can also reject asynchronously without affecting a receipt.
+- If the final local file check fails after the upload, check the post status
+  before retrying. A file close error no longer hides the transfer result.
 
 ## [1.0.0] - 2026-10-23
 

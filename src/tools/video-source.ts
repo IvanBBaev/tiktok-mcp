@@ -300,7 +300,8 @@ export function videoSender(
         // A resync can move `done` back; MCP progress must only increase.
         if (done <= reported) return;
         reported = done;
-        ctx.progress?.(done, totalChunks);
+        // Forward the result so the upload can also observe a rejected notification.
+        return ctx.progress?.(done, totalChunks);
       },
     });
     return started.publishId;

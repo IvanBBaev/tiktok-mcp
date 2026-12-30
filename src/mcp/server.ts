@@ -112,6 +112,7 @@ import {
   type ResourceMatch,
   type ResourceSpec,
 } from './resources.js';
+import { progressReporter } from './progress.js';
 import { createSubscriptionHub } from './subscriptions.js';
 import {
   RESULT_JSON_SCHEMA,
@@ -400,27 +401,6 @@ function stampAccount(result: ToolResult<unknown>, profile: string): ToolResult<
       : {};
   if (merged['account'] === undefined) merged['account'] = profile;
   return { ...result, data: { ...record, meta: merged } };
-}
-
-/** Progress reporter bound to the client's token, or `undefined` when it sent none. */
-function progressReporter(
-  token: string | number | undefined,
-  send: (notification: {
-    method: 'notifications/progress';
-    params: { progressToken: string | number; progress: number; total?: number };
-  }) => Promise<void>,
-  log: Logger,
-): ToolCtx['progress'] {
-  if (token === undefined) return undefined;
-  return (done: number, total: number): void => {
-    void send({
-      method: 'notifications/progress',
-      params: { progressToken: token, progress: Math.min(done, total), total },
-    }).catch((cause: unknown) => {
-      // A dropped progress frame must never fail the call it describes.
-      log.debug('progress notification failed', { reason: String(cause) });
-    });
-  };
 }
 
 /**
