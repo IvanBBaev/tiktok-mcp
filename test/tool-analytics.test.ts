@@ -235,6 +235,52 @@ test('cc-c8: negative or fractional counts cannot skew a multi-page report', asy
   }
 });
 
+test('cc-c8: individually safe counters must also add up exactly', async () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  for (const first of [
+    video('a', undefined, max),
+    video('a', undefined, 1, max),
+    video('a', undefined, 1, 0, max),
+    video('a', undefined, 1, 0, 0, max),
+  ]) {
+    const stub = scriptFetch([
+      page([first], 7, true),
+      page([video('b', undefined, 2, 0, 0, 2)], 0, false),
+    ]);
+    await assert.rejects(run({}, stub), (error: unknown) => {
+      assert.ok(error instanceof TikTokError);
+      assert.equal(error.code, 'upstream_error');
+      assert.equal(error.retryable, false);
+      assert.match(error.message, /safe integer range/);
+      return true;
+    });
+    assert.equal(stub.calls.length, 2);
+  }
+});
+
+test('cc-c8: an exact boundary total ignores overlapping and out-of-window rows', async () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  const first = video('a', '2026-10-03T00:00:00Z', max - 1, max - 1);
+  const stub = scriptFetch([
+    page([first], 7, true),
+    page(
+      [
+        first,
+        video('b', '2026-10-02T00:00:00Z', 1, 0, 1),
+        video('old', '2026-09-30T00:00:00Z', 2, 2),
+      ],
+      0,
+      false,
+    ),
+  ]);
+  const data = dataOf(await run({ since: '2026-10-01' }, stub));
+  assert.equal(data.meta.scanned, 4);
+  assert.equal(data.summary.video_count, 2);
+  assert.equal(data.summary.views, max);
+  assert.equal(data.summary.engagement_rate, 1);
+  assert.equal(data.periods[0]?.views, max);
+});
+
 test('since ends the walk at the first video older than the bound', async () => {
   const stub = scriptFetch([
     page(

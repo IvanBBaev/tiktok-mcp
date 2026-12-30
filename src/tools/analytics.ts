@@ -224,13 +224,26 @@ export function totalsOf(videos: readonly Video[]): Totals {
     comments += count(video.comment_count);
     shares += count(video.share_count);
   }
+  // Individually safe counters can still round when added. All counts are
+  // nonnegative, so a safe engagement sum also covers its three components.
+  const engagements = likes + comments + shares;
+  if (!Number.isSafeInteger(views) || !Number.isSafeInteger(engagements)) {
+    throw new TikTokError({
+      kind: 'api',
+      code: 'upstream_error',
+      message:
+        'The video counters returned by TikTok exceed the safe integer range ' +
+        'when combined. Narrow the date range to compute exact totals.',
+      retryable: false,
+    });
+  }
   return {
     video_count: videos.length,
     views,
     likes,
     comments,
     shares,
-    engagement_rate: rate(likes + comments + shares, views),
+    engagement_rate: rate(engagements, views),
   };
 }
 

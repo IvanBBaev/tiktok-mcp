@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Video analytics now reports an error when views or engagements add up
+  to an unsafe integer, avoiding silently rounded totals.
 - Video lists and queries reject negative or fractional counts before they
   can distort analytics totals and rankings.
 - Publish-status subscriptions skip polls during a slow initial read and
