@@ -242,20 +242,21 @@ function asString(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
-function asSeconds(value: unknown): number | undefined {
-  const n = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
-}
-
-/** `now + seconds`, as the ISO-8601 UTC string the env file stores (CC-H2). */
-function expiryAt(nowMs: number, seconds: number): string {
-  return new Date(nowMs + seconds * 1_000).toISOString();
+/** Accept whole seconds, including decimal strings, only if the resulting UTC date exists. */
+function expiryAt(nowMs: number, value: unknown): string | undefined {
+  const seconds =
+    typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  if (typeof seconds !== 'number' || !Number.isSafeInteger(seconds) || seconds < 1) {
+    return undefined;
+  }
+  const expiry = new Date(nowMs + seconds * 1_000);
+  return Number.isFinite(expiry.getTime()) ? expiry.toISOString() : undefined;
 }
 
 /**
  * Validate a token response and turn it into a `TokenSet`.
  *
- * A missing field is a hard failure rather than a silent `undefined`: half a
+ * A missing or malformed field must fail before persistence. Half a
  * token set persisted over a working one is how a profile gets bricked. The
  * error names the fields, never the values.
  */
@@ -263,27 +264,27 @@ export function toTokenSet(raw: RawTokenResponse, nowMs: number): TokenSet {
   const accessToken = asString(raw.access_token);
   const refreshToken = asString(raw.refresh_token);
   const openId = asString(raw.open_id);
-  const expiresIn = asSeconds(raw.expires_in);
-  const refreshExpiresIn = asSeconds(raw.refresh_expires_in);
+  const accessExpiresAt = expiryAt(nowMs, raw.expires_in);
+  const refreshExpiresAt = expiryAt(nowMs, raw.refresh_expires_in);
 
-  const missing: string[] = [];
-  if (accessToken === undefined) missing.push('access_token');
-  if (refreshToken === undefined) missing.push('refresh_token');
-  if (openId === undefined) missing.push('open_id');
-  if (expiresIn === undefined) missing.push('expires_in');
-  if (refreshExpiresIn === undefined) missing.push('refresh_expires_in');
+  const invalid: string[] = [];
+  if (accessToken === undefined) invalid.push('access_token');
+  if (refreshToken === undefined) invalid.push('refresh_token');
+  if (openId === undefined) invalid.push('open_id');
+  if (accessExpiresAt === undefined) invalid.push('expires_in');
+  if (refreshExpiresAt === undefined) invalid.push('refresh_expires_in');
   if (
     accessToken === undefined ||
     refreshToken === undefined ||
     openId === undefined ||
-    expiresIn === undefined ||
-    refreshExpiresIn === undefined
+    accessExpiresAt === undefined ||
+    refreshExpiresAt === undefined
   ) {
     throw new TikTokError({
       kind: 'auth',
       code: 'oauth_error',
       message:
-        `The TikTok token endpoint answered without ${missing.join(', ')}. ` +
+        `Missing or invalid fields in the TikTok token response: ${invalid.join(', ')}. ` +
         'Nothing was stored.',
       retryable: false,
       remediation:
@@ -298,9 +299,9 @@ export function toTokenSet(raw: RawTokenResponse, nowMs: number): TokenSet {
   const scope = asString(raw.scope) ?? '';
   return {
     accessToken,
-    accessExpiresAt: expiryAt(nowMs, expiresIn),
+    accessExpiresAt,
     refreshToken,
-    refreshExpiresAt: expiryAt(nowMs, refreshExpiresIn),
+    refreshExpiresAt,
     openId,
     scopes: scope
       .split(',')

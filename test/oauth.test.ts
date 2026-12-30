@@ -508,6 +508,62 @@ test('a lifetime is coerced from a string, but zero is refused', async () => {
   );
 });
 
+test('exchange rejects coerced, fractional and out-of-range token lifetimes as OAuth errors', async () => {
+  for (const [field, value] of [
+    ['expires_in', true],
+    ['refresh_expires_in', [86_400]],
+    ['expires_in', { toString: 'not callable' }],
+    ['expires_in', 0.5],
+    ['refresh_expires_in', 1.5],
+    ['expires_in', '0x10'],
+    ['refresh_expires_in', '86400.5'],
+    ['expires_in', Number.MAX_SAFE_INTEGER + 1],
+    // This many seconds fits a Date from the epoch, but overflows once added to the clock.
+    ['refresh_expires_in', 8_640_000_000_000],
+  ] as const) {
+    const stub = scriptFetch([tokenResponse({ [field]: value })]);
+    await assert.rejects(
+      withFetch(stub, () => exchangeCode({ ...EXCHANGE_OPTS, clock: mockClock() })),
+      (error: unknown) => {
+        assert.ok(isTikTokError(error));
+        assert.equal(error.code, 'oauth_error');
+        assert.equal(error.retryable, false);
+        assert.ok(error.message.includes(field));
+        assert.doesNotMatch(error.message, /act\.new|rft\.new|not callable/);
+        return true;
+      },
+    );
+    assert.equal(stub.calls.length, 1);
+  }
+});
+
+test('a malformed refresh lifetime cannot replace the saved profile', async () => {
+  const fx = await fixture();
+  try {
+    const before = await fx.read();
+    const stub = scriptFetch([tokenResponse({ refresh_expires_in: [31_536_000] })]);
+    await assert.rejects(
+      withFetch(stub, () =>
+        ensureFreshAccessToken(fx.oauth, 'DEFAULT', {
+          env: fx.env,
+          settings: fx.settings,
+          clock: fx.clock,
+          logger: fx.logger,
+          force: true,
+        }),
+      ),
+      (error: unknown) =>
+        isTikTokError(error) &&
+        error.code === 'oauth_error' &&
+        error.message.includes('refresh_expires_in'),
+    );
+    assert.equal(stub.calls.length, 1);
+    assert.deepEqual(await fx.read(), before);
+  } finally {
+    await fx.cleanup();
+  }
+});
+
 test('cc-a7: a response with no scope at all yields an empty grant, not a crash', async () => {
   const set = await withFetch(scriptFetch([tokenResponse({ scope: undefined })]), () =>
     exchangeCode({ ...EXCHANGE_OPTS, clock: mockClock() }),
