@@ -162,6 +162,16 @@ function readCursor(cursor: unknown): string {
   return '';
 }
 
+function validVideoValue(field: VideoField, value: unknown): boolean {
+  if (!NUMERIC_VIDEO_FIELDS.has(field)) return typeof value === 'string';
+  if (typeof value !== 'number') return false;
+  // A negative counter would become zero in analytics. A fraction would
+  // survive into totals and rankings as part of a view, like, comment or share.
+  return field.endsWith('_count')
+    ? Number.isSafeInteger(value) && value >= 0
+    : Number.isFinite(value);
+}
+
 /** Validate the rows and keep only the fields requested for this call. */
 function readVideos(
   page: VideoPage,
@@ -199,10 +209,9 @@ function readVideos(
         // A missing counter can be omitted. A malformed one must not become
         // a measured zero in analytics (CC-C8).
         const value = source[field];
-        const valid = NUMERIC_VIDEO_FIELDS.has(field)
-          ? Number.isFinite(value)
-          : typeof value === 'string';
-        if (!valid) throw malformedPayload(endpoint, `videos[].${field}`);
+        if (!validVideoValue(field, value)) {
+          throw malformedPayload(endpoint, `videos[].${field}`);
+        }
         Object.assign(row, { [field]: value });
       }
     }

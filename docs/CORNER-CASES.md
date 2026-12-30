@@ -168,8 +168,9 @@ there.
   the result includes a `missing_ids` list so the model does not re-request
   forever.
 - **CC-C8 — malformed selected video field.** A requested field can be
-  absent. If present, a value of the wrong type fails the read with
-  `upstream_error` before analytics can count a malformed counter as zero.
+  absent. If present, it must have the expected type. Views, likes, comments
+  and shares must be nonnegative safe integers. Invalid values fail the read
+  with `upstream_error` before they affect analytics totals or rankings.
 - **CC-C9 — malformed profile fields.** Validate selected fields before
   displaying a profile. Zero counts and a false verification flag are valid.
   Ignore malformed extras outside the selection except for `open_id`, which

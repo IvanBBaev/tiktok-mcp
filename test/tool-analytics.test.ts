@@ -218,6 +218,23 @@ test('cc-c8: a malformed view count cannot lower the reported total', async () =
   assert.equal(stub.calls.length, 2);
 });
 
+test('cc-c8: negative or fractional counts cannot skew a multi-page report', async () => {
+  for (const views of [-1, 0.5]) {
+    const stub = scriptFetch([
+      page([video('v1', undefined, 10)], 7, true),
+      page([video('v2', undefined, views)], 8, true),
+      page([video('v3', undefined, 20)], 0, false),
+    ]);
+    await assert.rejects(run({}, stub), (error: unknown) => {
+      assert.ok(error instanceof TikTokError);
+      assert.equal(error.code, 'upstream_error');
+      assert.match(error.message, /videos\[\]\.view_count/);
+      return true;
+    });
+    assert.equal(stub.calls.length, 2);
+  }
+});
+
 test('since ends the walk at the first video older than the bound', async () => {
   const stub = scriptFetch([
     page(
