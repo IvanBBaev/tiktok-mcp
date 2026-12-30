@@ -738,7 +738,8 @@ Notes:
   following_count?, likes_count?, video_count? }, meta:
   { omitted_fields: string[] } }`. The profile only includes fields in the
   scope-filtered request, even if the response carries additional fields.
-- **Errors:** shared catalog only.
+- **Errors:** A missing or malformed user object or a non-string `open_id`
+  in the response returns `upstream_error`.
 
 ### 3.3 `tiktok_list_videos`
 

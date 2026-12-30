@@ -107,17 +107,21 @@ export async function getUserInfo(
     });
   }
 
-  const payload = await apiRequest<{ user?: UserInfo | null }>(ctx, {
+  const { user } = await apiRequest<{ user?: unknown }>(ctx, {
     method: 'GET',
     path: '/v2/user/info/',
     fields,
     ...(opts.signal === undefined ? {} : { signal: opts.signal }),
   });
-  // `null` too: JSON can say "no user" either way, and neither is a user.
-  if (payload.user === undefined || payload.user === null) {
+  // A scalar or array would otherwise render as an empty successful profile.
+  if (typeof user !== 'object' || user === null || Array.isArray(user)) {
     throw malformedPayload('/v2/user/info/', 'user object');
   }
-  return payload.user;
+  // The result renderer masks the identifier by slicing its string value.
+  if ('open_id' in user && typeof user.open_id !== 'string') {
+    throw malformedPayload('/v2/user/info/', 'user.open_id string');
+  }
+  return user;
 }
 
 /** Probe once with the login grant, without looking up or refreshing credentials. */

@@ -128,6 +128,32 @@ test('a 200 whose user is null reads as the same upstream shape change', async (
   });
 });
 
+test('malformed user results fail before rendering or masking the identifier', async () => {
+  for (const user of ['unexpected', false, 0, [], { open_id: null }, { open_id: 7 }]) {
+    const stub = scriptFetch([ttEnvelope({ user })]);
+    await withFetch(stub, async () => {
+      await assert.rejects(getUserInfo(apiCtx(), ['open_id']), (error: unknown) => {
+        assert.ok(isTikTokError(error));
+        assert.equal(error.kind, 'api');
+        assert.equal(error.code, 'upstream_error');
+        assert.equal(error.retryable, false);
+        assert.doesNotMatch(error.message, /unexpected/);
+        return true;
+      });
+    });
+    assert.equal(stub.calls.length, 1);
+  }
+});
+
+test('a user object can omit an unrequested identifier', async () => {
+  const user = { display_name: 'Example' };
+  const stub = scriptFetch([ttEnvelope({ user })]);
+  const result = await withFetch(stub, async () =>
+    getUserInfo(apiCtx(), ['display_name']),
+  );
+  assert.deepEqual(result, user);
+});
+
 test('an already-aborted signal stops the call at the transport', async () => {
   const stub = scriptFetch([ttEnvelope({ user: { open_id: 'x' } })]);
   const controller = new AbortController();
