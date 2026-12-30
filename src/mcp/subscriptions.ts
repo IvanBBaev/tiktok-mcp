@@ -84,6 +84,8 @@ interface Entry {
   readonly parsed: ParsedResourceUri;
   /** The last envelope's comparable form; `undefined` until a baseline is read. */
   fingerprint?: string;
+  /** A push supersedes a read that started before the notification. */
+  pendingRead?: { stale: boolean };
   /** No later read can differ, or none can succeed: polling has stopped. */
   settled: boolean;
 }
@@ -143,6 +145,8 @@ export function createSubscriptionHub(opts: SubscriptionHubOptions): Subscriptio
 
   /** One read of one entry: seed the baseline, or compare and notify. */
   async function check(uri: string, entry: Entry): Promise<void> {
+    const pending = { stale: false };
+    entry.pendingRead = pending;
     let result: ToolResult<unknown>;
     try {
       result = await opts.read(entry.match, entry.parsed);
@@ -152,9 +156,11 @@ export function createSubscriptionHub(opts: SubscriptionHubOptions): Subscriptio
         reason: reasonOf(cause),
       });
       return;
+    } finally {
+      delete entry.pendingRead;
     }
-    // Unsubscribed or closed while the read was out: nobody to tell.
-    if (stopping.signal.aborted || entries.get(uri) !== entry) return;
+    // A reply from before a push cannot seed the baseline for the next poll.
+    if (pending.stale || stopping.signal.aborted || entries.get(uri) !== entry) return;
     const next = fingerprintOf(entry.match, result);
     const previous = entry.fingerprint;
     entry.fingerprint = next;
@@ -179,7 +185,8 @@ export function createSubscriptionHub(opts: SubscriptionHubOptions): Subscriptio
           // A preceding read yielded. The URI may now have a new subscriber
           // with its own baseline, or no subscriber to spend a request on.
           if (entries.get(uri) !== entry) continue;
-          if (polled(entry)) await track(check(uri, entry));
+          // A slow initial read may still be seeding this URI. Other URIs can poll.
+          if (polled(entry) && !entry.pendingRead) await track(check(uri, entry));
         }
       }
     })().finally(() => {
@@ -209,6 +216,7 @@ export function createSubscriptionHub(opts: SubscriptionHubOptions): Subscriptio
         if (entries.get(uri) !== entry) continue;
         // The pushed change is announced here; the next poll re-seeds
         // silently instead of announcing it again.
+        if (entry.pendingRead) entry.pendingRead.stale = true;
         delete entry.fingerprint;
         if (await send(uri)) sent += 1;
       }

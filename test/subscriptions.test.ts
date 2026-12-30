@@ -127,6 +127,36 @@ test('a watched subscription is seeded silently, then notified when its answer m
   await f.hub.close();
 });
 
+test('a slow baseline skips only its own poll', async () => {
+  const pending = deferred<ToolResult<unknown>>();
+  const reads: string[] = [];
+  const other = 'tiktok://publish/v_2/status';
+  const f = fixture([], {
+    read: (_match, parsed) => {
+      reads.push(parsed.uri);
+      if (reads.length === 1) return pending.promise;
+      const status = reads.length === 2 ? 'PROCESSING_UPLOAD' : 'PUBLISH_COMPLETE';
+      return Promise.resolve(statusResult(status));
+    },
+  });
+  const spec = specOf(STATUS_WATCH);
+  f.hub.subscribe(URI, matchOf(spec), parsedOf(URI));
+  f.hub.subscribe(other, matchOf(spec, 'v_2'), parsedOf(other));
+  await flush();
+  await f.clock.advance(DEFAULT_SUBSCRIPTION_POLL_MS);
+  assert.deepEqual(reads, [URI, other, other]);
+  assert.deepEqual(f.sent, [other]);
+
+  pending.resolve(statusResult('PROCESSING_UPLOAD'));
+  await flush();
+  assert.deepEqual(f.sent, [other]);
+  await f.clock.advance(DEFAULT_SUBSCRIPTION_POLL_MS);
+  assert.deepEqual(reads, [URI, other, other, URI]);
+  assert.deepEqual(f.sent, [other, URI]);
+  assert.equal(f.clock.pending(), 0);
+  await f.hub.close();
+});
+
 test('the poll period is configurable', async () => {
   const f = fixture(
     [statusResult('PROCESSING_UPLOAD'), statusResult('PUBLISH_COMPLETE')],
@@ -327,6 +357,31 @@ test('a push drops the baseline, so the next poll does not announce the change a
   assert.deepEqual(f.sent, [URI], 'unchanged since the re-seed');
   await f.clock.advance(DEFAULT_SUBSCRIPTION_POLL_MS);
   assert.deepEqual(f.sent, [URI, URI]);
+  await f.hub.close();
+});
+
+test('a read started before a push cannot restore the old baseline', async () => {
+  const pending = deferred<ToolResult<unknown>>();
+  let reads = 0;
+  const f = fixture([], {
+    read: () => {
+      reads += 1;
+      if (reads === 2) return pending.promise;
+      const status = reads === 1 ? 'PROCESSING_UPLOAD' : 'PUBLISH_COMPLETE';
+      return Promise.resolve(statusResult(status));
+    },
+  });
+  f.hub.subscribe(URI, matchOf(specOf(STATUS_WATCH)), parsedOf(URI));
+  await flush();
+  await f.clock.advance(DEFAULT_SUBSCRIPTION_POLL_MS);
+  assert.equal(reads, 2);
+  assert.equal(await f.hub.notify(() => true), 1);
+  pending.resolve(statusResult('PROCESSING_UPLOAD'));
+  await flush();
+  await f.clock.advance(DEFAULT_SUBSCRIPTION_POLL_MS);
+  assert.equal(reads, 3);
+  assert.deepEqual(f.sent, [URI], 'the push already announced completion');
+  assert.equal(f.clock.pending(), 0);
   await f.hub.close();
 });
 

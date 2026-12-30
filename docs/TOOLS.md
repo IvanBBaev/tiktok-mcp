@@ -1947,9 +1947,11 @@ reads it. `resources/unsubscribe` answers `{}` for any URI, subscribed or not.
   Polling that URI stops once its status is terminal (`PUBLISH_COMPLETE`,
   `SEND_TO_USER_INBOX`, `FAILED`) or a read fails with `retryable: false`; a
   retryable failure keeps polling, and the same failure twice is not a change.
-  A pushed notification resets the baseline, so the next poll does not
-  announce the same change again. Each poll is one status request and counts
-  against TikTok's 30 per minute (§ 3.6).
+  A tick skips a URI whose initial read is still pending. A push resets the
+  baseline and discards any pending response for that URI. The next poll
+  seeds the baseline silently to avoid announcing the same change twice.
+  Each poll is one status request and counts against TikTok's 30 per minute
+  (§ 3.6).
 - **Not polled.** Every other resource is subscribable but notified only by a
   push — none exists for them today. Re-reading `tiktok://videos/recent` or
   `tiktok://user/info` on a timer would spend the user's rate limit on a guess;

@@ -157,6 +157,9 @@ plumbing stay in the commit history where they belong.
 
 - Video lists and queries reject negative or fractional counts before they
   can distort analytics totals and rankings.
+- Publish-status subscriptions skip polls during a slow initial read and
+  discard late replies from before a webhook notification. This prevents
+  duplicate updates and keeps the first read silent.
 - Resource reads and subscriptions now reject whitespace-only `account`
   values that could select the default profile or drop a journal filter.
 - Video list recovery now explains how to retry with manual paging when
