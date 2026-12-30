@@ -1141,6 +1141,43 @@ test('cc-d6 a 416 reporting the current chunk as done advances past it', async (
   });
 });
 
+test('cc-g4 contradictory final progress cannot confirm delivery or advance the caller', async () => {
+  await withMedia({ size: 25_000 }, async (media) => {
+    for (const range of [
+      'bytes 0-25000/45000',
+      'bytes 0-25001/25000',
+      'bytes 10000-25000/25000',
+      'bytes 0-25000/*',
+      '',
+    ]) {
+      const stub = putStub((ordinal) =>
+        ordinal === 1
+          ? bare(206)
+          : range
+            ? bare(416, { 'content-range': range })
+            : bare(416),
+      );
+      const progress: number[] = [];
+      const error = ttError(
+        await withFetch(stub.fetch, () =>
+          rejection(
+            uploadFile(apiCtx(), {
+              filePath: media.path,
+              plan: ladder(25_000, 10_000),
+              uploadUrl: UPLOAD_URL,
+              random: () => 0,
+              onProgress: (index) => progress.push(index),
+            }),
+          ),
+        ),
+      );
+      assert.equal(error.code, 'network_ambiguous', range);
+      assert.deepEqual(progress, [0]);
+      assert.equal(stub.puts.length, 2);
+    }
+  });
+});
+
 test('cc-d6 a 416 on the final chunk whose progress is past its last byte is the lost 201', async () => {
   await withMedia({ size: 25_000 }, async (media) => {
     // The final PUT's 201 was lost to a retry; the re-send draws a 416 whose
@@ -1413,30 +1450,34 @@ test('cc-d6 a 416 pointing back at the rejected range is a contradiction, not a 
   });
 });
 
-test('cc-d6 a 416 reporting progress inside a chunk is terminal and names the count', async () => {
-  await withMedia({ size: 30_000 }, async (media) => {
-    const stub = putStub((ordinal) =>
-      ordinal === 2 ? bare(416, { 'content-range': 'bytes 0-12345/30000' }) : bare(206),
-    );
+test('cc-d6 a 416 inside the current or a later chunk is terminal and names the count', async () => {
+  for (const rejected of [1, 2]) {
+    await withMedia({ size: 30_000 }, async (media) => {
+      const stub = putStub((ordinal) =>
+        ordinal === rejected
+          ? bare(416, { 'content-range': 'bytes 0-12345/30000' })
+          : bare(206),
+      );
 
-    const error = ttError(
-      await withFetch(stub.fetch, () =>
-        rejection(
-          uploadFile(apiCtx(), {
-            filePath: media.path,
-            plan: ladder(30_000, 10_000),
-            uploadUrl: UPLOAD_URL,
-            random: () => 0,
-          }),
+      const error = ttError(
+        await withFetch(stub.fetch, () =>
+          rejection(
+            uploadFile(apiCtx(), {
+              filePath: media.path,
+              plan: ladder(30_000, 10_000),
+              uploadUrl: UPLOAD_URL,
+              random: () => 0,
+            }),
+          ),
         ),
-      ),
-    );
+      );
 
-    assert.equal(error.code, 'upload_interrupted');
-    assert.match(error.message, /reports 12345 bytes of progress/);
-    assert.match(error.message, /not a chunk boundary of this plan/);
-    assert.equal(stub.puts.length, 2, 'a plan cannot resume inside a chunk');
-  });
+      assert.equal(error.code, 'upload_interrupted');
+      assert.match(error.message, /reports 12345 bytes of progress/);
+      assert.match(error.message, /not a chunk boundary of this plan/);
+      assert.equal(stub.puts.length, rejected, 'a plan cannot resume inside a chunk');
+    });
+  }
 });
 
 test('cc-d6 a 416 with no Content-Range is terminal: there is nothing to resync from', async () => {
@@ -1461,6 +1502,48 @@ test('cc-d6 a 416 with no Content-Range is terminal: there is nothing to resync 
     assert.match(error.message, /chunk 1\/2 \(bytes 0-9999\)/);
     assert.equal(stub.puts.length, 1);
   });
+});
+
+test('cc-d6 the resync cap limits more PUTs without discarding a final receipt', async () => {
+  for (const [prefix, confirmed] of [
+    ['bytes 0-25000/25000', true],
+    ['bytes 0-24999/25000', false],
+    ['bytes 0-25000/30000', false],
+  ] as const) {
+    await withMedia({ size: 25_000 }, async (media) => {
+      const clock = mockClock();
+      const stub = putStub((n) => {
+        // Both resyncs are spent before the final attempt.
+        if (n === 1) return bare(416, { 'content-range': 'bytes 0-10000/25000' });
+        if (n === 2) return bare(416, { 'content-range': 'bytes 0-0/25000' });
+        if (n === 3) return bare(206);
+        if (confirmed && n === 4) return new TypeError('fetch failed');
+        return bare(416, { 'content-range': prefix });
+      });
+      const positions: number[] = [];
+      const result = withFetch(stub.fetch, () =>
+        runVirtual(
+          clock,
+          uploadFile(apiCtx({ TT_CHUNK_RETRIES: '1' }, clock), {
+            filePath: media.path,
+            plan: ladder(25_000, 10_000),
+            uploadUrl: UPLOAD_URL,
+            onProgress: (index) => positions.push(index),
+            random: () => 0,
+          }),
+        ),
+      );
+      if (confirmed) {
+        await result;
+        assert.deepEqual(positions, [0, -1, 0, 1]);
+      } else {
+        assert.equal(ttError(await rejection(result)).code, 'network_ambiguous');
+        assert.deepEqual(positions, [0, -1, 0]);
+      }
+      assert.equal(stub.puts.length, confirmed ? 5 : 4);
+      assert.equal(stub.puts.at(-1)?.contentRange, 'bytes 10000-24999/25000');
+    });
+  }
 });
 
 test('cc-d6 a 416 ping-pong is failed once the resync budget is spent, not spun on', async () => {
@@ -2401,4 +2484,43 @@ test('a body cancelled by the transport does not spoil the retry that follows', 
     assert.equal(bodies.length, 1);
     assert.deepEqual(bodies[0], media.bytes);
   });
+});
+
+test('cc-g4 a receipt after a rewind still describes the entire upload', async () => {
+  for (const prefix of [25_000, 24_999]) {
+    await withMedia({ size: 25_000 }, async (media) => {
+      const clock = mockClock();
+      const stub = putStub((n) => {
+        if (n === 1) return bare(206);
+        if (n === 2) return new TypeError('fetch failed');
+        if (n === 3) return bare(416, { 'content-range': 'bytes 0-0/25000' });
+        if (n === 4)
+          return bare(416, { 'content-range': `bytes 0-${String(prefix)}/25000` });
+        return bare(403);
+      });
+      const positions: number[] = [];
+      const result = withFetch(stub.fetch, () =>
+        runVirtual(
+          clock,
+          uploadFile(apiCtx({ TT_CHUNK_RETRIES: '1' }, clock), {
+            filePath: media.path,
+            plan: ladder(25_000, 10_000),
+            uploadUrl: UPLOAD_URL,
+            onProgress: (index) => positions.push(index),
+            random: () => 0,
+          }),
+        ),
+      );
+      if (prefix === 25_000) {
+        await result;
+        assert.deepEqual(positions, [0, -1, 1]);
+      } else {
+        const error = ttError(await rejection(result));
+        assert.equal(error.code, 'network_ambiguous');
+        assert.match(error.message, /final chunk 2\/2/);
+        assert.deepEqual(positions, [0, -1]);
+      }
+      assert.equal(stub.puts.length, 4);
+    });
+  }
 });

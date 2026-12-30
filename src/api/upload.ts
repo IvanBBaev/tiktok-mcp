@@ -460,9 +460,9 @@ export async function uploadFile(
     // A 416 moves the cursor wherever TikTok says progress actually is, including
     // backwards. That is legitimate, but it is also the one way this loop can fail
     // to terminate: a server that keeps re-reporting the same progress would have
-    // us re-send the same chunks forever. Every chunk is allowed to trigger one
-    // resync, no more (`resyncBudget`); past that the upload is failed instead of
-    // spun on.
+    // us re-send the same chunks forever. Limit moves to another range.
+    // A terminal receipt needs no more PUTs, so interpret it even after
+    // the last permitted resync.
     const resyncBudget = chunkCount;
     let resyncs = 0;
     while (index < chunkCount) {
@@ -544,6 +544,15 @@ export async function uploadFile(
       }
 
       if (result.status === 416) {
+        index = resyncIndex(opts.plan, chunk, chunkCount, result.uploadedBytes, log);
+        if (index === chunkCount) {
+          // TikTok already holds every byte of the final chunk: its 201 was the
+          // response lost to the retry that drew this 416. The progress it reports
+          // is the completion the 201 would have signalled.
+          await assertIntactAtCompletion(handle, pinned, chunk, chunkCount);
+          progress(index - 1);
+          return;
+        }
         resyncs += 1;
         if (resyncs > resyncBudget) {
           throw interrupted(
@@ -553,15 +562,6 @@ export async function uploadFile(
               'the upload making progress',
             REPLAN,
           );
-        }
-        index = resyncIndex(opts.plan, chunk, chunkCount, result.uploadedBytes, log);
-        if (index === chunkCount) {
-          // TikTok already holds every byte of the final chunk: its 201 was the
-          // response lost to the retry that drew this 416. The progress it reports
-          // is the completion the 201 would have signalled.
-          await assertIntactAtCompletion(handle, pinned, chunk, chunkCount);
-          progress(index - 1);
-          return;
         }
         // The chunks TikTok says it holds count as accepted: the caller reads
         // both its progress and the position of a later failure from here, so a
@@ -640,34 +640,32 @@ function resyncIndex(
   log: ApiContext['log'],
 ): number {
   if (uploadedBytes === undefined) {
-    throw interrupted(
-      chunk,
-      chunkCount,
-      'HTTP 416 — TikTok reported a progress mismatch but no progress to resync from',
-      REPLAN,
-    );
+    const detail = 'HTTP 416 — no progress to resync from for this file';
+    const problem = interrupted(chunk, chunkCount, detail, REPLAN);
+    if (chunk.index === chunkCount - 1)
+      throw lostFinal(chunk, chunkCount, detail, problem);
+    throw problem;
   }
   log.warn('chunk range rejected as out of sync', {
     chunk_index: chunk.index,
     uploaded_bytes: uploadedBytes,
   });
 
-  if (chunk.index === chunkCount - 1 && uploadedBytes === chunk.end) {
+  // A retry can rewind the cursor. Interpret the prefix against the full
+  // file even when the rejected PUT was replaying an earlier range.
+  const last = plan.chunks[chunkCount - 1];
+  if (last && uploadedBytes === last.end + 1) return chunkCount;
+  if (last && uploadedBytes === last.end) {
     // Complete as a last-byte index, one byte short as a count. Declaring the
     // upload done could hand back a short video as posted; declaring it failed
     // could invite a second post. Until P-11 pins the unit the outcome is
     // unknown (CC-G4).
     throw lostFinal(
-      chunk,
+      last,
       chunkCount,
       `HTTP 416 with ${String(uploadedBytes)} bytes of progress, which is either ` +
         'every byte or all but one',
     );
-  }
-  if (uploadedBytes >= chunk.end) {
-    // Already recorded — advance past it (CC-D6 step 4). For the final chunk only
-    // progress past its last byte gets here, which no reading makes short.
-    return chunk.index + 1;
   }
   const next = plan.chunks.findIndex(
     (c) => c.start === uploadedBytes || c.start === uploadedBytes + 1,

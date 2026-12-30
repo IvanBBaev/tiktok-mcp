@@ -548,14 +548,21 @@ Binding retry rules (rationale: SYNTHESIS § 2.13):
   3. If not → re-PUT the same chunk (officially sanctioned for 5xx-class
      failures).
   4. If the re-PUT returns 416 → the range was already recorded; re-read
-     progress and advance. On the **final** chunk, a 416 whose reported
-     progress is `total` or more means the 201 was lost to the retry: the
-     transfer is complete, not `upload_interrupted`. A final-chunk 416 whose
+     progress and advance. Use only a zero-based prefix with the requested
+     file size. Missing, unknown or mismatched totals, nonzero starts and
+     progress greater than the file size cannot establish a resume offset.
+     Stop on an unusable range. On the **final** chunk this leaves delivery
+     uncertain (`network_ambiguous`). A matching 416 with progress equal
+     to `total` confirms completion after a lost 201, even when a previous
+     response moved the cursor back. Resume only at an exact chunk boundary
+     under one of the two readings of the reported prefix. A 416 whose
      progress equals the last byte index (`total − 1`) is `network_ambiguous`:
      until probe P-11 pins whether `UPLOADED_BYTES` is a count or a last-byte
      index, it is either every byte or all but one, and neither "complete" nor
      "failed" is safe to report (CC-G4). A backward resync moves the reported
-     chunk position back; MCP progress notifications never decrease.
+     chunk position back. MCP progress notifications never decrease.
+     The resync limit caps moves to another range. It cannot discard a
+     terminal receipt or make an ambiguous final response conclusive.
   5. On the **final** chunk, once an attempt lost its answer (`network_error`
      / `timeout`) and was replayed, any later failure of that chunk — `5xx`
      retries exhausted, or a terminal `403` / `404` / `400` answering the

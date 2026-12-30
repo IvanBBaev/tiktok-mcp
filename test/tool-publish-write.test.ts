@@ -3409,6 +3409,40 @@ test('progress never goes backwards when a resync moves the upload back (§ 2.7,
   });
 });
 
+test('a final range for a larger video stops duplicate posts until status is checked', async () => {
+  await withCtx({}, async (ctx, dir) => {
+    const path = await writeMedia(dir, 'clip.mp4', MEDIA_BYTES);
+    const stub = fakeApi({
+      init: () => fileInitResponse(),
+      chunk: () =>
+        new Response(null, {
+          status: 416,
+          headers: {
+            'content-range': `bytes 0-${String(MEDIA_BYTES)}/${String(MEDIA_BYTES * 2)}`,
+          },
+        }),
+    });
+    await withFetch(stub, async () => {
+      const preview = previewOf(await run(ctx, fileArgs(path)));
+      const result = await run(ctx, fileArgs(path, { plan_id: preview.plan_id }));
+      assert.equal(errorOf(result).code, 'network_ambiguous');
+      const [outcome] = linesOf(await readJournal(dir), 'outcome');
+      assert.equal(outcome?.['result'], 'send_ambiguous');
+      assert.equal(outcome?.['publish_id'], 'v_pub_file~test.456');
+      assert.equal(outcome?.['chunk'], 1);
+      const again = previewOf(await run(ctx, fileArgs(path)));
+      const blocked = await run(ctx, fileArgs(path, { plan_id: again.plan_id }));
+      assert.equal(errorOf(blocked).code, 'possible_duplicate');
+      assert.equal(countPath(stub, INIT_PATH), 1);
+      assert.equal(countPath(stub, '/upload/'), 1);
+      assert.deepEqual(
+        stub.puts.map((put) => put.bytes),
+        [MEDIA_BYTES],
+      );
+    });
+  });
+});
+
 test('a 206 or incomplete 416 after a lost receipt still blocks a duplicate', async () => {
   for (const status of [206, 416]) {
     await withCtx({ TT_CHUNK_RETRIES: '1' }, async (ctx, dir, clock) => {

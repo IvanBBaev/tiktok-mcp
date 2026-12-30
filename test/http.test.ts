@@ -2608,7 +2608,10 @@ test('putChunk exposes uploaded_bytes from the response Content-Range', async ()
     }),
   ]);
   const result = await withFetch(play.fetch, () =>
-    drive(clock, putChunk(chunkOptions({ clock, logger }))),
+    drive(
+      clock,
+      putChunk(chunkOptions({ clock, logger, contentRange: 'bytes 0-7/8388608' })),
+    ),
   );
   assert.equal(
     logsLike(records, 'chunk put response')[0]?.fields?.['uploaded_bytes'],
@@ -2616,6 +2619,31 @@ test('putChunk exposes uploaded_bytes from the response Content-Range', async ()
   );
   // 416 resolves — it is the resync source, not a failure (CC-D6).
   assert.deepEqual(result, { status: 416, uploadedBytes: 4_194_303 });
+});
+
+test('putChunk ignores 416 offsets that cannot describe the requested file', async () => {
+  for (const range of [
+    'bytes 1-8/8',
+    'bytes 0-9/8',
+    'bytes 0-8/9',
+    'bytes 0-7/7',
+    'bytes 0-4/*',
+    'bytes 0-9007199254740992/9007199254740992',
+  ]) {
+    const clock = mockClock();
+    const { logger, records } = recordingLogger();
+    const play = playFetch([
+      new Response('', { status: 416, headers: { 'content-range': range } }),
+    ]);
+    const result = await withFetch(play.fetch, () =>
+      drive(clock, putChunk(chunkOptions({ clock, logger }))),
+    );
+    assert.deepEqual(result, { status: 416 }, range);
+    assert.equal(
+      logsLike(records, 'chunk put response')[0]?.fields?.['uploaded_bytes'],
+      undefined,
+    );
+  }
 });
 
 test('putChunk omits uploadedBytes when Content-Range is absent or malformed', async () => {

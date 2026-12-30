@@ -280,13 +280,18 @@ export async function oauthRequest<T>(opts: OauthRequestOptions): Promise<T> {
 // ---------------------------------------------------------------------------
 
 /** `bytes 0-{UPLOADED_BYTES}/{TOTAL}` on the response — the 416 resync source. */
-function parseUploadedBytes(headers: Headers): number | undefined {
+function parseUploadedBytes(headers: Headers, requestRange: string): number | undefined {
   const raw = headers.get('content-range');
   if (raw === null) return undefined;
-  const match = /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(raw.trim());
+  const match = /^bytes\s+0-(\d+)\/(\d+)$/i.exec(raw.trim());
   if (match === null) return undefined;
-  const uploaded = Number(match[2]);
-  return Number.isFinite(uploaded) ? uploaded : undefined;
+  const uploaded = Number(match[1]);
+  const total = Number(match[2]);
+  const expected = Number(/^bytes\s+\d+-\d+\/(\d+)$/i.exec(requestRange.trim())?.[1]);
+  // A range for another file, a nonzero start or an impossible count
+  // cannot establish either a resume offset or a completion receipt.
+  if (!Number.isSafeInteger(total) || total < 1 || total !== expected) return undefined;
+  return Number.isSafeInteger(uploaded) && uploaded <= total ? uploaded : undefined;
 }
 
 /**
@@ -387,7 +392,7 @@ export async function putChunk(opts: PutChunkOptions): Promise<ChunkPutResult> {
       } catch (error) {
         return outcomeFromThrow<ChunkPutResult>(error);
       }
-      const uploadedBytes = parseUploadedBytes(raw.headers);
+      const uploadedBytes = parseUploadedBytes(raw.headers, opts.contentRange);
       logger.debug('chunk put response', {
         ...fields,
         attempt: attemptNo,

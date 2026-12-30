@@ -157,6 +157,10 @@ plumbing stay in the commit history where they belong.
 
 - A file change after the final bytes were sent cannot turn a lost reply
   into a safe retry. Check the post status before uploading again.
+- Uploads no longer accept a range for a different file size as proof of
+  completion. If a final HTTP 416 lacks usable progress, check the post
+  status before retrying to avoid posting twice. The upload still checks
+  the final receipt after the last allowed range correction.
 - A video changed while a chunk retry was waiting could send the replacement
   bytes. Uploads now stop before retrying a changed file. A lost final response
   still requires checking the post status before starting another upload.
