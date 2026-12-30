@@ -274,9 +274,10 @@ export function videoSender(
   const { init: fileSource, file } = src;
   let done = 0;
   let reported = 0;
-  // `done` counts accepted chunks, so the one that failed is the next one.
+  // A 206 for every chunk still lacks the final receipt. In that case the
+  // failure belongs to the last range, never a nonexistent following one.
   const position = (): ChunkPosition => ({
-    chunk: done + 1,
+    chunk: Math.min(done + 1, file.plan.totalChunkCount),
     total: file.plan.totalChunkCount,
   });
   return async (report) => {

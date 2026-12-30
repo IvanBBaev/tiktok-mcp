@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- A file change after the final bytes were sent cannot turn a lost reply
+  into a safe retry. Check the post status before uploading again.
 - A video changed while a chunk retry was waiting could send the replacement
   bytes. Uploads now stop before retrying a changed file. A lost final response
   still requires checking the post status before starting another upload.
@@ -164,6 +166,10 @@ plumbing stay in the commit history where they belong.
   Upload callbacks can also reject asynchronously without affecting a receipt.
 - If the final local file check fails after the upload, check the post status
   before retrying. A file close error no longer hides the transfer result.
+- When a video transfer ends without its final receipt, the error and local
+  history name the last chunk of the video instead of a nonexistent next one.
+- A lost final upload reply still triggers the duplicate-post check when a
+  retry returns only partial progress or a later range correction fails.
 
 ## [1.0.0] - 2026-10-23
 

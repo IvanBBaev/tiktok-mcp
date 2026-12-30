@@ -2234,6 +2234,40 @@ test('a failure before the request was dispatched is network_unsent, not ambiguo
   );
 });
 
+test('cc-g4: a late timestamp change and a lost upload reply still guard the same video', async () => {
+  await withCtx({ TT_CHUNK_RETRIES: '0' }, async (ctx, dir) => {
+    const path = await writeMedia(dir, 'clip.mp4', MEDIA_BYTES);
+    const stub = fakeApi({
+      init: () => fileInitResponse(),
+      chunk: async () => {
+        // The simulated server has drained the approved bytes. Change only
+        // the local timestamp before the client can check the lost response.
+        const stamp = new Date('2020-01-02T03:04:05Z');
+        await utimes(path, stamp, stamp);
+        throw new TypeError('fetch failed');
+      },
+    });
+    await withFetch(stub, async () => {
+      const first = previewOf(await run(ctx, fileArgs(path)));
+      const error = errorOf(await run(ctx, fileArgs(path, { plan_id: first.plan_id })));
+      assert.equal(error.code, 'network_ambiguous');
+      assert.deepEqual(error.details, { publish_id: 'v_pub_file~test.456' });
+      assert.deepEqual(
+        stub.puts.map((put) => put.bytes),
+        [MEDIA_BYTES],
+      );
+      const [outcome] = linesOf(await readJournal(dir), 'outcome');
+      assert.equal(outcome?.['result'], 'send_ambiguous');
+      assert.equal(outcome?.['chunk'], 1);
+      const again = previewOf(await run(ctx, fileArgs(path)));
+      const refused = errorOf(await run(ctx, fileArgs(path, { plan_id: again.plan_id })));
+      assert.equal(refused.code, 'possible_duplicate');
+      assert.equal(countPath(stub, INIT_PATH), 1);
+      assert.equal(stub.puts.length, 1);
+    });
+  });
+});
+
 test('cc-g4: a final chunk whose answer never came is send_ambiguous with its chunk, not upload_failed', async () => {
   // No retries, so the one lost answer is the whole story and no backoff has
   // to be stepped through on the mock clock.
@@ -3372,6 +3406,68 @@ test('progress never goes backwards when a resync moves the upload back (§ 2.7,
       [1, 2],
       [2, 2],
     ]);
+  });
+});
+
+test('a 206 or incomplete 416 after a lost receipt still blocks a duplicate', async () => {
+  for (const status of [206, 416]) {
+    await withCtx({ TT_CHUNK_RETRIES: '1' }, async (ctx, dir, clock) => {
+      const path = await writeMedia(dir, 'clip.mp4', MEDIA_BYTES);
+      const stub = fakeApi({
+        init: () => fileInitResponse(),
+        chunk: (n) => {
+          if (n > 0) return bare(status);
+          const failure = new TypeError('fetch failed');
+          if (status === 206) throw failure;
+          return Promise.reject(failure);
+        },
+      });
+      await withFetch(stub, async () => {
+        const preview = previewOf(await run(ctx, fileArgs(path)));
+        const result = await runVirtual(
+          clock,
+          run(ctx, fileArgs(path, { plan_id: preview.plan_id })),
+        );
+        assert.equal(errorOf(result).code, 'network_ambiguous');
+        const [outcome] = linesOf(await readJournal(dir), 'outcome');
+        assert.equal(outcome?.['result'], 'send_ambiguous');
+        assert.equal(outcome?.['chunk'], 1);
+        assert.equal(outcome?.['publish_id'], 'v_pub_file~test.456');
+        const again = previewOf(await run(ctx, fileArgs(path)));
+        const refused = errorOf(
+          await run(ctx, fileArgs(path, { plan_id: again.plan_id })),
+        );
+        assert.equal(refused.code, 'possible_duplicate');
+        assert.equal(countPath(stub, INIT_PATH), 1);
+        assert.equal(countPath(stub, '/upload/'), 2);
+        assert.deepEqual(
+          stub.puts.map((put) => put.bytes),
+          [MEDIA_BYTES, MEDIA_BYTES],
+        );
+      });
+    });
+  }
+});
+
+test('all chunks accepted with no final receipt reports the last valid position', async () => {
+  await withCtx({}, async (ctx, dir) => {
+    const path = await writeMedia(dir, 'clip.mp4', MEDIA_BYTES);
+    const stub = fakeApi({
+      init: () => fileInitResponse(),
+      chunk: () => bare(206),
+    });
+    const result = await withFetch(stub, async () => {
+      const preview = previewOf(await run(ctx, fileArgs(path)));
+      return await run(ctx, fileArgs(path, { plan_id: preview.plan_id }));
+    });
+    const error = errorOf(result);
+    assert.equal(error.code, 'upload_interrupted');
+    assert.equal(error.details?.['chunk'], 1);
+    assert.equal(error.details?.['total_chunks'], 1);
+    assert.equal(stub.puts.length, 1);
+    const [outcome] = linesOf(await readJournal(dir), 'outcome');
+    assert.equal(outcome?.['result'], 'upload_failed');
+    assert.equal(outcome?.['chunk'], 1);
   });
 });
 

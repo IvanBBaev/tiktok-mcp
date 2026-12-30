@@ -531,7 +531,11 @@ Binding retry rules (rationale: SYNTHESIS § 2.13):
   `plan_mismatch` before the first PUT. A size or modification time change
   between chunks or during retry backoff stops the next PUT. This reports
   `upload_interrupted`, unless a previous final PUT lost its response and
-  may have completed the upload (`network_ambiguous`). The file is
+  may have completed the upload (`network_ambiguous`). If the stream supplied
+  all final bytes before the response was lost, even a file change detected
+  on the first recheck leaves that outcome uncertain. A truncated stream
+  that could not supply the last bytes still reports the short read as an
+  interruption when the descriptor confirms the change. The file is
   re-checked once more after TikTok completes the upload. A change or
   an unreadable descriptor at that point gives `network_ambiguous` since
   TikTok may already have posted it (CC-G4). Closing the local file cannot
@@ -557,7 +561,9 @@ Binding retry rules (rationale: SYNTHESIS § 2.13):
      retries exhausted, or a terminal `403` / `404` / `400` answering the
      replay — is `network_ambiguous` rather than `upload_interrupted`: the
      lost attempt may have completed the upload, and reporting a clean
-     failure would invite a second post (CC-G4).
+     failure would invite a second post (CC-G4). This includes a final 206
+     with no completion receipt, an unusable 416 reply, or a later interruption
+     after the 416 rewound the upload. A confirmed completion still succeeds.
 - What a re-PUT of a *fully accepted* range returns (416 vs idempotent 206 vs
   other) is **probe P-2** — it must run before the Phase-2 retry-matrix
   freeze; **probe P-11** records the raw response fixtures (206/201 bodies,

@@ -39,6 +39,7 @@ import { displayPath } from '../core/config.js';
 import { isTikTokError, TikTokError } from '../core/errors.js';
 import { assertAllowedUrl, putChunk } from '../core/http.js';
 import type { ApiContext } from './context.js';
+import { chunkBody } from './upload/chunk-body.js';
 import { chunkReporter, type ChunkObserver } from './upload/progress.js';
 import {
   AMBIGUOUS,
@@ -451,6 +452,9 @@ export async function uploadFile(
   const progress = chunkReporter(opts, chunkCount, log);
 
   const { handle, pinned } = await pinFile(opts.filePath, total, opts.identity, log);
+  // A range correction may rewind several chunks after the last PUT lost
+  // its reply. A later interruption cannot settle that earlier outcome.
+  let unansweredFinal: ChunkRange | undefined;
   try {
     let index = 0;
     // A 416 moves the cursor wherever TikTok says progress actually is, including
@@ -518,6 +522,7 @@ export async function uploadFile(
         );
       }
 
+      if (final && trace.lostResponse) unansweredFinal = chunk;
       if (result.status === 201) {
         if (index < chunkCount - 1) {
           // Not the documented sequence, but TikTok says the transfer is done and
@@ -577,10 +582,8 @@ export async function uploadFile(
       );
     }
 
-    // Every chunk was accepted with a 206 and no 201 ever arrived. Reporting this
-    // as success would hand the caller a publish_id that will never leave
-    // PROCESSING; § 4.8 makes the 201 the completion signal, so its absence is a
-    // failure of the transfer, not of the post.
+    // A series of 206s alone lacks a completion receipt (§ 4.8). If an earlier
+    // final answer was lost, the catch below preserves that uncertainty.
     const last = opts.plan.chunks[chunkCount - 1];
     throw new TikTokError({
       kind: 'network',
@@ -590,6 +593,16 @@ export async function uploadFile(
         `the transfer (no HTTP 201 after bytes ${String(last?.start)}-${String(last?.end)}).`,
       remediation: REPLAN,
     });
+  } catch (cause) {
+    if (unansweredFinal && isTikTokError(cause) && cause.code === 'upload_interrupted') {
+      throw lostFinal(
+        unansweredFinal,
+        chunkCount,
+        'the retry did not confirm delivery',
+        cause,
+      );
+    }
+    throw cause;
   } finally {
     await closeUpload(handle, log);
   }
@@ -718,12 +731,13 @@ async function putChunkWithRetries(
     // stream for those bytes. Preserve the previous error so the caller can
     // distinguish a failed chunk from a lost final response.
     if (attempt > 1 && (await fileProblem(opts.handle, opts.pinned)) !== undefined) break;
+    const source = chunkBody(opts.handle, opts.chunk);
     try {
       return await putChunk({
         uploadUrl: opts.uploadUrl,
         contentRange: opts.contentRange,
         contentType: opts.contentType,
-        body: chunkStream(opts.handle, opts.chunk),
+        body: source.body,
         contentLength: opts.chunk.size,
         timeoutMs: ctx.settings.uploadTimeoutMs,
         chunkRetries: 0,
@@ -737,15 +751,18 @@ async function putChunkWithRetries(
     } catch (error) {
       // Only a transport-class failure is replayable; a validation error would
       // fail identically forever, and an abort is not an outcome at all.
-      if (!isTikTokError(error) || !error.retryable) throw error;
+      if (!isTikTokError(error)) throw error;
+      const lost = LOST_RESPONSE.has(error.code);
+      // A fully supplied range may have reached the server, even on the
+      // only attempt and even if the file changed before the re-stat.
+      if (lost && source.complete()) opts.trace.lostResponse = true;
+      if (!error.retryable) throw error;
       lastError = error;
-      // A modified file fails every replay the same way; stop spending the budget.
-      // It is checked before the lost-answer trace on purpose: a file cut short
-      // under the body fails as a transport error too, and then nothing arrived.
+      // A short read followed by a size change still identifies a failed body.
       if (attempt === opts.attempts) break;
       const problem = await fileProblem(opts.handle, opts.pinned);
       if (problem === MODIFIED) break;
-      if (LOST_RESPONSE.has(error.code)) opts.trace.lostResponse = true;
+      if (lost) opts.trace.lostResponse = true;
       if (problem !== undefined) break;
       const wait = backoffMs(attempt, opts.random);
       ctx.log.debug('retrying chunk', {
@@ -757,32 +774,4 @@ async function putChunkWithRetries(
     }
   }
   throw lastError;
-}
-
-/** Bytes read per pull — bounds memory whatever the chunk size. */
-const SLICE_BYTES = 1024 * 1024;
-
-/**
- * A fresh `ReadableStream` over one byte range. Never buffers the chunk.
- *
- * Positional reads, not `handle.createReadStream`: a destroyed or cancelled
- * FileHandle stream closes the handle even with `autoClose: false`, which
- * would break every retry after it, and each such stream leaves a listener on
- * the handle. Cancelling this stream only stops the reads.
- */
-function chunkStream(handle: FileHandle, chunk: ChunkRange): ReadableStream<Uint8Array> {
-  let position = chunk.start;
-  const end = chunk.end + 1;
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const length = Math.min(SLICE_BYTES, end - position);
-      const buffer = Buffer.alloc(length);
-      const { bytesRead } = await handle.read(buffer, 0, length, position);
-      // Truncated under us: fail the body; `uploadFile`'s re-stat names the cause.
-      if (bytesRead === 0) throw new Error('the media file ended before the chunk did');
-      position += bytesRead;
-      controller.enqueue(buffer.subarray(0, bytesRead));
-      if (position === end) controller.close();
-    },
-  });
 }

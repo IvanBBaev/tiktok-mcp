@@ -745,6 +745,73 @@ test('cc-g4 a final chunk whose lost attempt is followed by a terminal status is
   }
 });
 
+test('cc-g4 an inconclusive replay cannot replace a lost final response', async () => {
+  for (const response of [
+    bare(206),
+    bare(416),
+    bare(416, { 'content-range': 'bytes 0-0/25000' }),
+    bare(416, { 'content-range': 'bytes 0-123/25000' }),
+  ]) {
+    await withMedia({ size: 25_000 }, async (media) => {
+      const clock = mockClock();
+      const stub = putStub((n) => (n === 1 ? new TypeError('fetch failed') : response));
+      const error = ttError(
+        await withFetch(stub.fetch, () =>
+          rejection(
+            runVirtual(
+              clock,
+              uploadFile(apiCtx({ TT_CHUNK_RETRIES: '1' }, clock), {
+                filePath: media.path,
+                plan: planChunks(media.bytes.length),
+                uploadUrl: UPLOAD_URL,
+                random: () => 0,
+              }),
+            ),
+          ),
+        ),
+      );
+      assert.equal(error.code, 'network_ambiguous');
+      assert.equal(ttError(error.cause).code, 'upload_interrupted');
+      assert.ok(error.remediation?.startsWith(CHECK_STATUS_FIRST));
+      assert.equal(stub.puts.length, 2);
+    });
+  }
+});
+
+test('cc-g4 a resync after a lost final response needs proof of completion', async () => {
+  for (const last of [201, 403]) {
+    await withMedia({ size: 30_000 }, async (media) => {
+      const clock = mockClock();
+      const stub = putStub((n) => {
+        if (n === 3) return new TypeError('fetch failed');
+        if (n === 4) return bare(416, { 'content-range': 'bytes 0-9999/30000' });
+        return bare(n < 5 || (last === 201 && n === 5) ? 206 : last);
+      });
+      const result = withFetch(stub.fetch, () =>
+        runVirtual(
+          clock,
+          uploadFile(apiCtx({ TT_CHUNK_RETRIES: '1' }, clock), {
+            filePath: media.path,
+            plan: ladder(30_000, 10_000),
+            uploadUrl: UPLOAD_URL,
+            random: () => 0,
+          }),
+        ),
+      );
+      if (last === 201) {
+        await result;
+        assert.equal(stub.puts.length, 6);
+      } else {
+        const error = ttError(await rejection(result));
+        assert.equal(error.code, 'network_ambiguous');
+        assert.match(error.message, /final chunk 3\/3/);
+        assert.match(ttError(error.cause).message, /chunk 2\/3.*HTTP 403/);
+        assert.equal(stub.puts.length, 5);
+      }
+    });
+  }
+});
+
 test('cc-g4 a lost answer on a non-final chunk followed by a failure stays upload_interrupted', async () => {
   const cases: [Response, RegExp][] = [
     [bare(500), /2 attempt\(s\) failed — .*HTTP 500/],
@@ -843,6 +910,54 @@ test('cc-d6 rechecks the pinned file after backoff, before sending another byte'
         assert.equal(error.code, 'upload_interrupted');
         assert.match(error.message, /file was modified during the upload/);
       }
+    });
+  }
+});
+
+test('cc-g4 losing the response after draining the last bytes outweighs a fresh file change', async () => {
+  for (const { retries, single, sameSize } of [
+    { retries: '0', single: true, sameSize: false },
+    { retries: '0', single: false, sameSize: true },
+    { retries: '1', single: true, sameSize: true },
+    { retries: '1', single: false, sameSize: false },
+  ]) {
+    await withMedia({ size: 25_000 }, async (media) => {
+      const clock = mockClock();
+      const plan = single
+        ? planChunks(media.bytes.length)
+        : ladder(media.bytes.length, 10_000);
+      const stub = putStub(() => bare(206));
+      const lose: FetchStub = async (input, init) => {
+        const response = await stub.fetch(input, init);
+        if (stub.puts.length !== plan.chunks.length) return response;
+        // The entire requested range arrived before the connection failed.
+        // The first post-send stat will already see a different file.
+        if (sameSize) await rewriteSameSize(media);
+        else await appendFile(media.path, 'extra');
+        throw new TypeError('fetch failed');
+      };
+      const failure = ttError(
+        await withFetch(lose, () =>
+          rejection(
+            runVirtual(
+              clock,
+              uploadFile(apiCtx({ TT_CHUNK_RETRIES: retries }, clock), {
+                filePath: media.path,
+                plan,
+                uploadUrl: UPLOAD_URL,
+                random: () => 0,
+              }),
+            ),
+          ),
+        ),
+      );
+      assert.equal(failure.code, 'network_ambiguous');
+      assert.equal(failure.retryable, false);
+      assert.match(failure.message, /final chunk .* may have reached TikTok/);
+      assert.deepEqual(
+        stub.puts.map((put) => put.bodyBytes),
+        plan.chunks.map((chunk) => chunk.size),
+      );
     });
   }
 });

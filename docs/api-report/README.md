@@ -318,6 +318,19 @@ export interface UploadFileOptions {
 export declare function uploadFile(ctx: ApiContext, opts: UploadFileOptions): Promise<void>;
 ```
 
+## src-api-upload-chunk-body
+
+[`src/api/upload/chunk-body.ts`](../../src/api/upload/chunk-body.ts)
+
+```ts
+import type { FileHandle } from "node:fs/promises";
+import type { ChunkRange } from "./chunks.js";
+export declare function chunkBody(handle: FileHandle, chunk: ChunkRange): {
+    body: ReadableStream<Uint8Array>;
+    complete: () => boolean;
+};
+```
+
 ## src-api-upload-chunks
 
 [`src/api/upload/chunks.ts`](../../src/api/upload/chunks.ts)
