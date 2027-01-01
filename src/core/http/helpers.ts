@@ -48,6 +48,19 @@ function hasFractionalPart(source: string): boolean {
   return places > 0 && /[1-9]/.test((whole + fraction).slice(-places));
 }
 
+// These fields must represent whole units on the wire (CC-C8, CC-C9).
+const WHOLE_FIELDS = new Set([
+  'create_time',
+  'view_count',
+  'like_count',
+  'comment_count',
+  'share_count',
+  'follower_count',
+  'following_count',
+  'likes_count',
+  'video_count',
+]);
+
 /**
  * TikTok ids are int64 and some arrive as bare JSON numbers
  * (`publicaly_available_post_id`). Past 2^53 a `number` silently rounds to a
@@ -63,12 +76,14 @@ function keepUnsafeIntegers(
   // CC-C1: 1e-400 parses as 0, a valid but unrelated cursor. Only the reviver
   // can still tell whether a safe integer came from a fractional wire value.
   if (
-    key === 'cursor' &&
     typeof value === 'number' &&
     Number.isSafeInteger(value) &&
+    (key === 'cursor' || WHOLE_FIELDS.has(key)) &&
     hasFractionalPart(context.source)
   ) {
-    return undefined;
+    // Drop an unusable cursor, but keep a malformed measurement present.
+    // The API layer must reject it when selected, not assume a missing zero.
+    return key === 'cursor' ? undefined : null;
   }
   return typeof value === 'number' &&
     !Number.isSafeInteger(value) &&

@@ -174,6 +174,23 @@ test('cc-c9: a malformed selected value fails without quoting its contents', asy
   }
 });
 
+test('cc-c9: an underflowed profile count stays invalid only when selected', async () => {
+  const body =
+    '{"data":{"user":{"follower_count":1e-400,"video_count":1.0e1}},' +
+    '"error":{"code":"ok"}}';
+  const reply = () =>
+    new Response(body, { headers: { 'content-type': 'application/json' } });
+  const stub = scriptFetch([reply(), reply()]);
+  await withFetch(stub, async () => {
+    await assert.rejects(getUserInfo(apiCtx(), ['follower_count']), {
+      code: 'upstream_error',
+      message: /user\.follower_count/,
+    });
+    const user = await getUserInfo(apiCtx(), ['video_count']);
+    assert.equal(user.video_count, 10);
+  });
+});
+
 test('cc-c9: omitted fields, false and zero survive malformed extras', async () => {
   const user = { is_verified: false, video_count: 0, likes_count: 'extra' };
   const stub = scriptFetch([ttEnvelope({ user })]);

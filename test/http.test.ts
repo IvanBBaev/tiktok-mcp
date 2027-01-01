@@ -489,6 +489,29 @@ test('cc-c1: rounded fractions cannot turn into safe integer cursors', () => {
   }
 });
 
+test('rounded metrics stay present for validation without changing other fields', () => {
+  for (const field of [
+    'view_count',
+    'like_count',
+    'comment_count',
+    'share_count',
+    'follower_count',
+    'following_count',
+    'likes_count',
+    'video_count',
+    'create_time',
+  ]) {
+    assert.deepEqual(parseJsonBody(`{"${field}":1e-400,"duration":1e-400}`), {
+      ok: true,
+      value: { [field]: null, duration: 0 },
+    });
+    assert.deepEqual(parseJsonBody(`{"${field}":1000E-2}`), {
+      ok: true,
+      value: { [field]: 10 },
+    });
+  }
+});
+
 test('assertAllowedUrl accepts the api host and hands back the parsed URL', () => {
   const parsed = assertAllowedUrl(`${API_URL}?fields=open_id`, 'api');
   assert.equal(parsed.hostname, 'open.tiktokapis.com');

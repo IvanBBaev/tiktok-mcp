@@ -128,6 +128,23 @@ test('cc-c8: list and query reject malformed selected video fields', async () =>
   }
 });
 
+test('cc-c8: rounded fractions cannot become views or creation dates', async () => {
+  for (const [field, raw] of [
+    ['view_count', '9.99999999999999999E-1'],
+    ['create_time', '1700000000.00000001'],
+  ] as const) {
+    const row = `{"id":"v1","${field}":${raw}}`;
+    const body = `{"data":{"videos":[${row}]},"error":{"code":"ok"}}`;
+    const reply = () =>
+      new Response(body, { headers: { 'content-type': 'application/json' } });
+    const stub = scriptFetch([reply(), reply()]);
+    await withFetch(stub, async () => {
+      await assert.rejects(listVideos(apiCtx(), {}), { code: 'upstream_error' });
+      await assert.rejects(queryVideos(apiCtx(), ['v1']), { code: 'upstream_error' });
+    });
+  }
+});
+
 test('the id is always requested, whatever fields the caller asked for', async () => {
   const stub = scriptFetch([ttEnvelope({ videos: [], has_more: false })]);
   await withFetch(stub, async () => listVideos(apiCtx(), { fields: ['title'] }));

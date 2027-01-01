@@ -3483,7 +3483,7 @@ export interface UserInfoData {
 }
 export declare const getUserInfoTool: import("../mcp/define.js").ToolSpec<{
     account?: string | undefined;
-    fields?: ("display_name" | "username" | "avatar_url" | "bio_description" | "follower_count" | "following_count" | "likes_count" | "video_count" | "profile_web_link")[] | undefined;
+    fields?: ("display_name" | "follower_count" | "following_count" | "likes_count" | "video_count" | "username" | "avatar_url" | "bio_description" | "profile_web_link")[] | undefined;
 }, UserInfoData>;
 ```
 
@@ -3580,12 +3580,12 @@ export declare const listVideosTool: import("../mcp/define.js").ToolSpec<{
     cursor?: string | undefined;
     max_count?: number | undefined;
     fetch_all?: boolean | undefined;
-    fields?: ("title" | "id" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
+    fields?: ("title" | "create_time" | "view_count" | "like_count" | "comment_count" | "share_count" | "id" | "duration" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link")[] | undefined;
 }, ListVideosData>;
 export declare const queryVideosTool: import("../mcp/define.js").ToolSpec<{
     video_ids: string[];
     account?: string | undefined;
-    fields?: ("title" | "id" | "duration" | "create_time" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link" | "like_count" | "comment_count" | "share_count" | "view_count")[] | undefined;
+    fields?: ("title" | "create_time" | "view_count" | "like_count" | "comment_count" | "share_count" | "id" | "duration" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link")[] | undefined;
 }, QueryVideosData>;
 ```
 
