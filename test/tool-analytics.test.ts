@@ -387,6 +387,43 @@ test('fractional bounds exclude the preceding second and preserve the exact wind
   assert.equal(data.meta.until, '2026-10-19T12:00:01.125Z');
 });
 
+test('cc-h2: analytics rejects ambiguous or lossy bounds before requesting videos', async () => {
+  const stub = scriptFetch([]);
+  await withFetch(stub, async () => {
+    for (const value of [
+      '2026-10-25T03:30:00',
+      '2026-10-25 03:30 UTC',
+      '2026-10-25T03:30:00.0001Z',
+      '2026-10-25T03:30:00.1230001+02:00',
+    ]) {
+      await assert.rejects(
+        getVideoAnalyticsTool.handler({ since: value }, toolCtx()),
+        invalidParams(/since must be an ISO-8601 date/),
+      );
+      await assert.rejects(
+        getVideoAnalyticsTool.handler({ until: value }, toolCtx()),
+        invalidParams(/until must be an ISO-8601 date/),
+      );
+    }
+  });
+  assert.equal(stub.calls.length, 0);
+});
+
+test('cc-h2: explicit offsets disambiguate a repeated hour and preserve exact bounds', async () => {
+  const data = dataOf(
+    await run(
+      {
+        since: '2026-10-25T03:30:00.123000+03:00',
+        until: '2026-10-25T03:30+0200',
+        timezone: 'Europe/Sofia',
+      },
+      scriptFetch([page([], 0, false)]),
+    ),
+  );
+  assert.equal(data.meta.since, '2026-10-25T00:30:00.123Z');
+  assert.equal(data.meta.until, '2026-10-25T01:30:00.000Z');
+});
+
 test('the same millisecond is a valid window even when seconds are inexact', async () => {
   const instant = '1970-01-01T00:00:01.001Z';
   const data = dataOf(

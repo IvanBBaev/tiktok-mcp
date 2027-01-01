@@ -157,6 +157,8 @@ plumbing stay in the commit history where they belong.
 
 - Video analytics rounds exact halfway engagement rates up to four decimal
   places so a lower rate can no longer tie and outrank them.
+- Video analytics rejects date-times without an explicit time zone and
+  instants that would lose precision when converted to milliseconds.
 - Repeated `SELF_ONLY` entries no longer hide the audit warning in creator
   info or direct post previews. Empty or padded privacy choices are rejected.
 - Creator info and direct posts reject malformed comment, duet and stitch

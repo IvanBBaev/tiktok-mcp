@@ -128,6 +128,11 @@ function invalid(detail: string): TikTokError {
   });
 }
 
+// Date.parse uses the host's local zone for unqualified date-times and silently
+// drops sub-millisecond digits. Allow extra zeroes when the instant stays exact.
+const WINDOW_INSTANT =
+  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3}0*)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/i;
+
 /**
  * An instant from an ISO-8601 date or date-time. A bare date is a whole UTC
  * day: its first second as a lower bound, its last second as an upper one —
@@ -135,9 +140,12 @@ function invalid(detail: string): TikTokError {
  * window nobody meant.
  */
 export function parseInstant(name: string, value: string, endOfDay = false): number {
-  const ms = parseCalendarInstant(value);
+  const ms = WINDOW_INSTANT.test(value) ? parseCalendarInstant(value) : Number.NaN;
   if (Number.isNaN(ms)) {
-    throw invalid(`${name} must be an ISO-8601 date or date-time such as 2026-10-01`);
+    throw invalid(
+      `${name} must be an ISO-8601 date or a date-time with Z or an explicit offset ` +
+        'and no finer than millisecond precision, e.g. 2026-10-01T10:00:00.123Z',
+    );
   }
   // Video timestamps are whole seconds, but a lower bound can fall between them.
   const seconds = ms / 1000;

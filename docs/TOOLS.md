@@ -1408,9 +1408,12 @@ Notes:
   the newest part of the window only. An unusable or repeated cursor reports
   `cursor_stuck` (as § 3.3). Neither carries a `resume_cursor` — an aggregate
   cannot be resumed.
-- **Errors:** shared catalog; `invalid_params` for an unparseable `since` /
-  `until`, `since` later than `until`,   `until`, or an unknown `timezone` — all before any
-  network.
+- **Window:** date-times in `since` and `until` require `Z` or an explicit UTC
+  offset. Millisecond precision is supported, including trailing zeroes.
+  The reporting `timezone` does not supply an offset for these bounds.
+- **Errors:** shared catalog. Invalid or ambiguous bounds, sub-millisecond
+  instants, `since` later than `until` and unknown time zones return
+  `invalid_params` before any request.
 
 ---
 
