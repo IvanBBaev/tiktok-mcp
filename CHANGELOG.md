@@ -157,6 +157,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Negative video pagination cursors now keep their numeric type within
+  JavaScript's safe integer range.
 - Video analytics now rounds average views once for the summary, weekdays and
   hours. Large totals could raise an average by one view.
 - Video analytics rounds exact halfway engagement rates up to four decimal

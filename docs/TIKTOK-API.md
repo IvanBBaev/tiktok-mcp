@@ -199,6 +199,9 @@ user at consent time. A granted-scope mismatch surfaces as
 ### 3.2 `POST /v2/video/list/?fields=…` — recent videos
 
 - `fields` in the **query string**; JSON body `{ "cursor": <int64 ms>, "max_count": 1–20 }`.
+  The tool carries the cursor as a string. On the next request, canonical
+  signed integers within the JavaScript safe range go back as JSON numbers.
+  Other tokens, including padded or larger integers, keep their exact spelling.
 - Returns `videos[]`, `cursor` (for the next page), `has_more`. Sorted by
   `create_time` descending. Only **public** videos of the authorized user.
   A `videos[]` entry that is not an object with a string `id` makes the whole

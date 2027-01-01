@@ -430,6 +430,19 @@ test('cc-c3: a cursor that does not advance stops the walk instead of looping', 
   assert.ok(hint.text.includes('same pagination cursor twice'));
 });
 
+test('cc-c1: a negative cursor stays numeric and its repeat ends the walk', async () => {
+  const stub = scriptFetch([page([], -1, true), page(['v1'], -1, true)]);
+  const result = await list({ fetch_all: true }, stub);
+  assert.equal(stub.calls.length, 2);
+  assert.equal(bodyOf(stub.calls[1])['cursor'], -1);
+  assert.equal(listData(result).meta.next_cursor, undefined);
+  assert.deepEqual(listData(result).meta.truncation, {
+    truncated: true,
+    reason: 'cursor_stuck',
+    returned: 1,
+  });
+});
+
 test('cc-c1: zero is a usable continuation even on an empty page', async () => {
   const stub = scriptFetch([page([], 0, true), page(['v1'], 0, false)]);
   const result = await list({ fetch_all: true }, stub);

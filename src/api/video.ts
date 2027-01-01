@@ -144,8 +144,7 @@ function withId(fields: readonly string[]): readonly string[] {
  */
 function cursorForRequest(cursor: string): string | number {
   const asNumber = Number(cursor);
-  const lossless =
-    /^\d+$/.test(cursor) && Number.isSafeInteger(asNumber) && String(asNumber) === cursor;
+  const lossless = Number.isSafeInteger(asNumber) && String(asNumber) === cursor;
   return lossless ? asNumber : cursor;
 }
 

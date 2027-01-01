@@ -190,6 +190,24 @@ test('cc-c1: a numeric cursor round-trips as a JSON number, anything else as a s
   assert.equal(bodyOf(stub.calls[2])['cursor'], '99999999999999999999');
 });
 
+test('cc-c1: only canonical safe signed integers become JSON numbers', async () => {
+  for (const [cursor, expected] of [
+    ['-1', -1],
+    ['-9007199254740991', Number.MIN_SAFE_INTEGER],
+    ['-9007199254740993', '-9007199254740993'],
+    ['-0', '-0'],
+    ['-01', '-01'],
+    ['+1', '+1'],
+    ['-1.0', '-1.0'],
+    ['-1e1', '-1e1'],
+    [' 1', ' 1'],
+  ] as const) {
+    const stub = scriptFetch([ttEnvelope({ videos: [], has_more: false })]);
+    await withFetch(stub, async () => listVideos(apiCtx(), { cursor }));
+    assert.equal(bodyOf(stub.calls[0])['cursor'], expected, cursor);
+  }
+});
+
 test('cc-c1: no cursor means "from the start" — the key is absent, not empty', async () => {
   const stub = scriptFetch([ttEnvelope({ videos: [], has_more: false })]);
   await withFetch(stub, async () => listVideos(apiCtx(), {}));
