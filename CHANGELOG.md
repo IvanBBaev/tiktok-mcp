@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Video analytics now rounds average views once for the summary, weekdays and
+  hours. Large totals could raise an average by one view.
 - Video analytics rounds exact halfway engagement rates up to four decimal
   places so a lower rate can no longer tie and outrank them.
 - Video analytics rejects date-times without an explicit time zone and

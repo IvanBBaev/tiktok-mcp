@@ -277,8 +277,26 @@ test('cc-c8: an exact boundary total ignores overlapping and out-of-window rows'
   assert.equal(data.meta.scanned, 4);
   assert.equal(data.summary.video_count, 2);
   assert.equal(data.summary.views, max);
+  assert.equal(data.summary.avg_views, 4_503_599_627_370_496);
   assert.equal(data.summary.engagement_rate, 1);
   assert.equal(data.periods[0]?.views, max);
+});
+
+test('cc-c8: a large view average rounds once in the summary and slots', async () => {
+  const instant = '2026-10-05T00:00:00Z';
+  const first = video('a', instant, Number.MAX_SAFE_INTEGER - 2);
+  const stub = scriptFetch([
+    page([first], 7, true),
+    page([first, video('b', instant, 1), video('c', instant, 1)], 0, false),
+  ]);
+  const data = dataOf(await run({}, stub));
+  assert.equal(data.meta.scanned, 4);
+  assert.equal(data.summary.video_count, 3);
+  assert.equal(data.summary.views, Number.MAX_SAFE_INTEGER);
+  const expected = 3_002_399_751_580_330;
+  assert.equal(data.summary.avg_views, expected);
+  assert.equal(data.posting_times.by_weekday[0]?.avg_views, expected);
+  assert.equal(data.posting_times.by_hour[0]?.avg_views, expected);
 });
 
 test('since ends the walk at the first video older than the bound', async () => {

@@ -306,11 +306,19 @@ export function rankKey(video: RankedVideo, by: RankBy): number {
   return video[by];
 }
 
+function averageViews(totals: Totals): number {
+  if (totals.video_count === 0) return 0;
+  // MAX_SAFE_INTEGER / 3 rounds a third up to a half in floating point.
+  // Round the ratio once using the safe integer counts from totalsOf.
+  const divisor = BigInt(totals.video_count);
+  return Number((BigInt(totals.views) + divisor / 2n) / divisor);
+}
+
 function slot(videos: readonly Video[]): SlotRow {
   const totals = totalsOf(videos);
   return {
     video_count: totals.video_count,
-    avg_views: videos.length === 0 ? 0 : Math.round(totals.views / videos.length),
+    avg_views: averageViews(totals),
     engagement_rate: totals.engagement_rate,
   };
 }
@@ -360,7 +368,7 @@ export function computeAnalytics(
   return {
     summary: {
       ...totals,
-      avg_views: videos.length === 0 ? 0 : Math.round(totals.views / videos.length),
+      avg_views: averageViews(totals),
       median_views: median(videos.map((video) => count(video.view_count))),
       ...(firstPost === undefined ? {} : { first_post: firstPost }),
       ...(lastPost === undefined ? {} : { last_post: lastPost }),
