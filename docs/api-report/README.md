@@ -3581,12 +3581,12 @@ export declare const listVideosTool: import("../mcp/define.js").ToolSpec<{
     cursor?: string | undefined;
     max_count?: number | undefined;
     fetch_all?: boolean | undefined;
-    fields?: ("title" | "create_time" | "view_count" | "like_count" | "comment_count" | "share_count" | "id" | "duration" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link")[] | undefined;
+    fields?: ("title" | "create_time" | "view_count" | "like_count" | "comment_count" | "share_count" | "video_description" | "share_url" | "cover_image_url" | "embed_link" | "embed_html" | "id" | "duration" | "height" | "width")[] | undefined;
 }, ListVideosData>;
 export declare const queryVideosTool: import("../mcp/define.js").ToolSpec<{
     video_ids: string[];
     account?: string | undefined;
-    fields?: ("title" | "create_time" | "view_count" | "like_count" | "comment_count" | "share_count" | "id" | "duration" | "video_description" | "height" | "width" | "cover_image_url" | "share_url" | "embed_html" | "embed_link")[] | undefined;
+    fields?: ("title" | "create_time" | "view_count" | "like_count" | "comment_count" | "share_count" | "video_description" | "share_url" | "cover_image_url" | "embed_link" | "embed_html" | "id" | "duration" | "height" | "width")[] | undefined;
 }, QueryVideosData>;
 ```
 

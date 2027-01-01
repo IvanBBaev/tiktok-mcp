@@ -61,6 +61,16 @@ const WHOLE_FIELDS = new Set([
   'video_count',
 ]);
 
+// CC-C8: an unquoted integer is never a caption, link or embed snippet.
+const VIDEO_TEXT_FIELDS = new Set([
+  'title',
+  'video_description',
+  'share_url',
+  'cover_image_url',
+  'embed_link',
+  'embed_html',
+]);
+
 /**
  * TikTok ids are int64 and some arrive as bare JSON numbers
  * (`publicaly_available_post_id`). Past 2^53 a `number` silently rounds to a
@@ -100,6 +110,9 @@ export function parseJsonBody(
   // The reviver sees each array element before it knows the field name. Mark
   // rounded fractions on the owning array, then reject them only in post ids.
   const rounded = new WeakMap<unknown[], number[]>();
+  // Wait for the videos array before marking a converted number invalid. Other
+  // objects and quoted strings with identical digits keep their exact text.
+  const convertedText = new WeakMap<object, string[]>();
   function revive(
     this: unknown,
     key: string,
@@ -123,7 +136,27 @@ export function parseJsonBody(
     ) {
       for (const index of rounded.get(value) ?? []) value[index] = null;
     }
-    return keepUnsafeIntegers(key, value, context);
+    const parsed = keepUnsafeIntegers(key, value, context);
+    if (
+      typeof value === 'number' &&
+      typeof parsed === 'string' &&
+      VIDEO_TEXT_FIELDS.has(key)
+    ) {
+      const row = asRecord(this);
+      if (row) {
+        const fields = convertedText.get(row) ?? [];
+        fields.push(key);
+        convertedText.set(row, fields);
+      }
+    }
+    if (key === 'videos' && Array.isArray(value)) {
+      for (const item of value as unknown[]) {
+        const row = asRecord(item);
+        if (!row) continue;
+        for (const field of convertedText.get(row) ?? []) row[field] = null;
+      }
+    }
+    return parsed;
   }
   try {
     return {

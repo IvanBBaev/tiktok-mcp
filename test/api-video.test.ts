@@ -131,6 +131,25 @@ test('cc-c8: list and query reject malformed selected video fields', async () =>
   }
 });
 
+test('cc-c8: large integer literals are invalid in selected video text', async () => {
+  const digits = '9007199254740993';
+  const row = `{"id":${digits},"title":${digits},"share_url":-${digits}}`;
+  const body = `{"data":{"videos":[${row}]},"error":{"code":"ok"}}`;
+  const reply = () =>
+    new Response(body, { headers: { 'content-type': 'application/json' } });
+  const stub = scriptFetch([reply(), reply(), reply()]);
+  await withFetch(stub, async () => {
+    await assert.rejects(listVideos(apiCtx(), { fields: ['title'] }), {
+      code: 'upstream_error',
+    });
+    await assert.rejects(queryVideos(apiCtx(), [digits], { fields: ['share_url'] }), {
+      code: 'upstream_error',
+    });
+    const page = await listVideos(apiCtx(), { fields: ['id'] });
+    assert.deepEqual(page.videos, [{ id: digits }]);
+  });
+});
+
 test('cc-c8: rounded fractions cannot become views or creation dates', async () => {
   for (const [field, raw] of [
     ['view_count', '9.99999999999999999E-1'],

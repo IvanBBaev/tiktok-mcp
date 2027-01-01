@@ -502,6 +502,30 @@ test('only post id lists mark fractions rounded to whole numbers as invalid', ()
   }
 });
 
+test('only video rows reject numbers converted to strings in text fields', () => {
+  const digits = '9007199254740993';
+  const row =
+    `{"title":"${digits}","video_description":${digits},` +
+    `"embed_html":${digits},"embed_link":${digits},"cover_image_url":${digits}}`;
+  const other = `"other":{"embed_link":${digits}},"cursor":${digits}`;
+  assert.deepEqual(parseJsonBody(`{"videos":[${row}],${other}}`), {
+    ok: true,
+    value: {
+      videos: [
+        {
+          title: digits,
+          video_description: null,
+          embed_html: null,
+          embed_link: null,
+          cover_image_url: null,
+        },
+      ],
+      other: { embed_link: digits },
+      cursor: digits,
+    },
+  });
+});
+
 test('rounded metrics stay present for validation without changing other fields', () => {
   for (const field of [
     'view_count',

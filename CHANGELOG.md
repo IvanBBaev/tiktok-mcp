@@ -157,6 +157,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Video list and query now reject large numeric values in selected text fields.
+  A malformed title or link could previously appear as a string of digits.
 - Video analytics keeps the exact reporting window when a timestamp has
   extra trailing zeroes. A bound of .0100000000 seconds could be read as
   100 milliseconds instead of 10.
