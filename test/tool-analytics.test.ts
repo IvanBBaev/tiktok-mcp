@@ -537,6 +537,7 @@ test('cc-h2: analytics rejects ambiguous or lossy bounds before requesting video
       '2026-10-25 03:30 UTC',
       '2026-10-25T03:30:00.0001Z',
       '2026-10-25T03:30:00.1230001+02:00',
+      '2026-10-25T03:30:00.0100000001Z',
     ]) {
       await assert.rejects(
         getVideoAnalyticsTool.handler({ since: value }, toolCtx()),
@@ -564,6 +565,35 @@ test('cc-h2: explicit offsets disambiguate a repeated hour and preserve exact bo
   );
   assert.equal(data.meta.since, '2026-10-25T00:30:00.123Z');
   assert.equal(data.meta.until, '2026-10-25T01:30:00.000Z');
+});
+
+test('cc-h2: padded fractions keep leading zeroes at both analytics bounds', async () => {
+  const data = dataOf(
+    await run(
+      {
+        since: '2026-10-19T12:00:00.0100000000Z',
+        until: '2026-10-19T14:00:00.010+02:00',
+      },
+      scriptFetch([page([], 0, false)]),
+    ),
+  );
+  assert.equal(data.meta.since, '2026-10-19T12:00:00.010Z');
+  assert.equal(data.meta.until, data.meta.since);
+
+  const stub = scriptFetch([]);
+  await withFetch(stub, async () => {
+    await assert.rejects(
+      getVideoAnalyticsTool.handler(
+        {
+          since: '2026-10-19T12:00:00.011Z',
+          until: '2026-10-19T14:00:00.0100000000+02:00',
+        },
+        toolCtx(),
+      ),
+      invalidParams(/since must not be later than until/),
+    );
+  });
+  assert.equal(stub.calls.length, 0);
 });
 
 test('the same millisecond is a valid window even when seconds are inexact', async () => {

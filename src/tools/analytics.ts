@@ -142,7 +142,11 @@ const WINDOW_INSTANT =
  * window nobody meant.
  */
 export function parseInstant(name: string, value: string, endOfDay = false): number {
-  const ms = WINDOW_INSTANT.test(value) ? parseCalendarInstant(value) : Number.NaN;
+  // Validate first. Long fractions can lose leading zeroes in Date.parse,
+  // so remove only the redundant zeroes beyond millisecond precision.
+  const ms = WINDOW_INSTANT.test(value)
+    ? parseCalendarInstant(value.replace(/(\.\d{3})0+/, '$1'))
+    : Number.NaN;
   if (Number.isNaN(ms)) {
     throw invalid(
       `${name} must be an ISO-8601 date or a date-time with Z or an explicit offset ` +

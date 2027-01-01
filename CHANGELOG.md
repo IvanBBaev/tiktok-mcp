@@ -157,6 +157,9 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Video analytics keeps the exact reporting window when a timestamp has
+  extra trailing zeroes. A bound of .0100000000 seconds could be read as
+  100 milliseconds instead of 10.
 - The publish journal now respects all nine fractional digits of a `since`
   timestamp. An earlier attempt within the same millisecond could appear in
   the results and inflate the matching count.
