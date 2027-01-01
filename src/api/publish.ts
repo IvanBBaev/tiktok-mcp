@@ -161,8 +161,7 @@ function readText(value: unknown): string {
 }
 
 /**
- * `privacy_level_options` is the one member a shape change must not be
- * survivable on: everything else here is display, but silently reading this as
+ * `privacy_level_options` must be a string array. Silently reading this as
  * "no options" would turn every post into a `privacy_level_unavailable`
  * refusal, and reading it as "anything goes" would let the server offer a
  * visibility the account does not have.
@@ -172,6 +171,20 @@ function readPrivacyOptions(value: unknown): readonly string[] {
     throw malformedPayload(CREATOR_INFO_PATH, 'privacy_level_options string array');
   }
   return value as readonly string[];
+}
+
+// CC-E4: an omitted switch defaults to false. A malformed switch such as
+// "true" must not grant an interaction in the preview or on a later apply.
+function readDisabled(
+  payload: CreatorInfoPayload,
+  field: 'comment_disabled' | 'duet_disabled' | 'stitch_disabled',
+): boolean {
+  const value = payload[field];
+  if (value === undefined) return false;
+  if (typeof value !== 'boolean') {
+    throw malformedPayload(CREATOR_INFO_PATH, `${field} boolean`);
+  }
+  return value;
 }
 
 /**
@@ -203,11 +216,9 @@ export async function getCreatorInfo(
       ? { avatarUrl: payload.creator_avatar_url }
       : {}),
     privacyLevelOptions: readPrivacyOptions(payload.privacy_level_options),
-    // Absent reads as "not disabled": these are display-and-force inputs, and a
-    // missing switch must not silently forbid an interaction the creator allows.
-    commentDisabled: payload.comment_disabled === true,
-    duetDisabled: payload.duet_disabled === true,
-    stitchDisabled: payload.stitch_disabled === true,
+    commentDisabled: readDisabled(payload, 'comment_disabled'),
+    duetDisabled: readDisabled(payload, 'duet_disabled'),
+    stitchDisabled: readDisabled(payload, 'stitch_disabled'),
     ...(typeof duration === 'number' && Number.isFinite(duration)
       ? { maxVideoPostDurationSec: duration }
       : {}),

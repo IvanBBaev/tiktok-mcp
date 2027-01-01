@@ -138,7 +138,25 @@ test('absent creator_info members read as "not disabled" and stay absent', async
   assert.equal('maxVideoPostDurationSec' in info, false);
 });
 
-test('privacy_level_options is the one member a shape change cannot survive', async () => {
+test('cc-e4: malformed creator switches cannot enable interactions', async () => {
+  for (const field of ['comment_disabled', 'duet_disabled', 'stitch_disabled']) {
+    for (const value of ['true', 'false', 0, 1, null, { flag: 'private-marker' }]) {
+      const stub = scriptFetch([ttEnvelope({ ...CREATOR_PAYLOAD, [field]: value })]);
+      await withFetch(stub, async () => {
+        await assert.rejects(getCreatorInfo(apiCtx()), (error: unknown) => {
+          assert.ok(isTikTokError(error));
+          assert.equal(error.code, 'upstream_error');
+          assert.equal(error.retryable, false);
+          assert.ok(error.message.includes(field));
+          assert.ok(!error.message.includes('private-marker'));
+          return true;
+        });
+      });
+    }
+  }
+});
+
+test('privacy_level_options must be a string array', async () => {
   const stub = scriptFetch([
     ttEnvelope({ privacy_level_options: 'SELF_ONLY' }),
     ttEnvelope({ privacy_level_options: ['SELF_ONLY', 7] }),

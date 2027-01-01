@@ -1210,6 +1210,19 @@ test('cc-e1: a privacy level the account does not offer is refused at preview', 
   });
 });
 
+test('cc-e4: a malformed comment switch prevents an approvable plan', async () => {
+  await withCtx({}, async (ctx) => {
+    const stub = fakeApi({
+      creator: () => creatorResponse({ comment_disabled: 'true' }),
+    });
+    const result = await withFetch(stub, async () => run(ctx, previewArgs()));
+
+    assert.equal(errorOf(result).code, 'upstream_error');
+    assert.equal(result.data, undefined);
+    assert.deepEqual(paths(stub), [CREATOR_PATH]);
+  });
+});
+
 test('a creator_info refusal fails the preview instead of planning without it', async () => {
   await withCtx({}, async (ctx) => {
     const stub = fakeApi({
@@ -1412,6 +1425,22 @@ test('TT_WRITE_MODE=apply still refuses to post without a privacy_level', async 
     assert.equal(error.code, 'invalid_params');
     assert.ok(error.message.includes('privacy_level'));
     assert.equal(countPath(stub, INIT_PATH), 0);
+  });
+});
+
+test('cc-e4: a malformed switch at apply stops the post before init', async () => {
+  await withCtx({}, async (ctx) => {
+    const stub = fakeApi({
+      creator: (n) => creatorResponse(n === 0 ? {} : { stitch_disabled: 1 }),
+    });
+    const result = await withFetch(stub, async () => {
+      const preview = previewOf(await run(ctx, previewArgs()));
+      return await run(ctx, previewArgs({ plan_id: preview.plan_id }));
+    });
+
+    assert.equal(errorOf(result).code, 'upstream_error');
+    assert.equal(result.data, undefined);
+    assert.deepEqual(paths(stub), [CREATOR_PATH, CREATOR_PATH]);
   });
 });
 

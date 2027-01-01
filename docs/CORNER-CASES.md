@@ -253,7 +253,9 @@ there.
   counting surprises are explainable.
 - **CC-E4 — creator has interactions disabled.** `comment_disabled` etc. from
   creator_info gate the request flags at plan time instead of failing at
-  publish.
+  publish. A supplied switch must be boolean. For example, the string
+  `"true"` must never be treated as permission to enable comments.
+  A malformed switch stops both preview and apply before init.
 - **CC-E5 — duration cap.** `max_video_post_duration_sec` cannot be checked
   locally (no media probing); the plan preview includes the cap so the human
   sees it, and the async `FAILED` maps to a clear message.

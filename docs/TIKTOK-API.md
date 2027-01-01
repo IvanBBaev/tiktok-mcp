@@ -247,7 +247,9 @@ Fields:
   be one of these.** For unaudited clients only `SELF_ONLY` is returned (§ 7).
   Private accounts get `FOLLOWER_OF_CREATOR` instead of `PUBLIC_TO_EVERYONE`.
 - `comment_disabled`, `duet_disabled`, `stitch_disabled` — creator-level
-  switches (`duet`/`stitch` are `true` for private accounts).
+  switches (`duet`/`stitch` are `true` for private accounts). An omitted
+  switch defaults to `false`. A supplied non-boolean returns `upstream_error`
+  with the field name only, including during a direct post recheck (CC-E4).
 - `max_video_post_duration_sec` — per-creator upload duration cap.
 - `creator_username`, `creator_nickname`, `creator_avatar_url`.
 

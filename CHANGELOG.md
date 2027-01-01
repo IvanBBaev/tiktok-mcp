@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Creator info and direct posts reject malformed comment, duet and stitch
+  switches before treating a disabled interaction as available.
 - User info rejects negative, fractional or imprecise profile counts when
   requested and granted. Invalid counts outside the selection stay ignored.
 - Video analytics now reports an error when views or engagements add up
