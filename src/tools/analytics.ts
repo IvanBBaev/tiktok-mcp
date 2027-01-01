@@ -207,6 +207,17 @@ export function periodLabel(parts: LocalParts, period: Period): string {
 /** Four decimals: enough to rank on, short enough for the character budget. */
 export function rate(engagements: number, views: number): number | null {
   if (views <= 0) return null;
+  if (
+    Number.isSafeInteger(engagements) &&
+    engagements >= 0 &&
+    Number.isSafeInteger(views)
+  ) {
+    // Scale before division so 3/20000 is exactly halfway, not just below it.
+    const divisor = BigInt(views);
+    const units = (BigInt(engagements) * 10_000n + divisor / 2n) / divisor;
+    // Scale back before converting to Number: units can exceed MAX_SAFE_INTEGER.
+    return Number(`${units}e-4`);
+  }
   return Math.round((engagements / views) * 10_000) / 10_000;
 }
 

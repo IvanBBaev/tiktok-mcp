@@ -677,6 +677,29 @@ test('a live signal is forwarded; an aborted one stops before any request', asyn
   assert.equal(stub.calls.length, 0);
 });
 
+test('halfway engagement rates round up in rankings and daily totals', async () => {
+  const stub = scriptFetch([
+    page(
+      [
+        video('lower', '2026-10-05T00:00:00Z', 20_001, 3),
+        video('half', '2026-10-04T00:00:00Z', 20_000, 1, 1, 1),
+      ],
+      0,
+      false,
+    ),
+  ]);
+  const data = dataOf(await run({ rank_by: 'engagement_rate', period: 'day' }, stub));
+  assert.deepEqual(
+    data.top_videos.map((row) => [row.id, row.engagement_rate]),
+    [
+      ['half', 0.0002],
+      ['lower', 0.0001],
+    ],
+  );
+  assert.equal(data.periods[0]?.engagement_rate, 0.0002);
+  assert.equal(data.summary.engagement_rate, 0.0001);
+});
+
 test('time zone, day period and engagement ranking reach the computation', async () => {
   const stub = scriptFetch([
     page(
@@ -811,6 +834,11 @@ test('median handles odd, even and empty inputs', () => {
 
 test('rate rounds to four decimals and is null without views', () => {
   assert.equal(rate(1, 3), 0.3333);
+  assert.equal(rate(3, 20_001), 0.0001);
+  assert.equal(rate(3, 20_000), 0.0002);
+  assert.equal(rate(3, 19_999), 0.0002);
+  assert.equal(rate(Number.MAX_SAFE_INTEGER, 1), Number.MAX_SAFE_INTEGER);
+  assert.equal(rate(1.5, 3), 0.5);
   assert.equal(rate(5, 0), null);
 });
 

@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Video analytics rounds exact halfway engagement rates up to four decimal
+  places so a lower rate can no longer tie and outrank them.
 - Repeated `SELF_ONLY` entries no longer hide the audit warning in creator
   info or direct post previews. Empty or padded privacy choices are rejected.
 - Creator info and direct posts reject malformed comment, duet and stitch

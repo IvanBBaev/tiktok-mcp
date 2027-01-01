@@ -1395,8 +1395,9 @@ Notes:
   comments, shares, engagement_rate }], posting_times: { by_weekday: [...],
   by_hour: [...] }, meta: { timezone, period, rank_by, since?, until?, scanned,
   top?, truncation? } }`. `engagement_rate` is `(likes + comments + shares) /
-  views` rounded to four decimals, `null` when there are no views. Period labels
-  and posting-time slots are in `timezone`; every timestamp is UTC (Conventions).
+  views` rounded to four decimals, with exact halfway values rounded up. It is
+  `null` when there are no views. Period labels and posting-time slots are in
+  `timezone`; every timestamp is UTC (Conventions).
   Posting-time rows with no videos are omitted.
 - **Walk:** `video/list` newest first with only the counted fields, ending at the
   end of the list, at the first video older than `since`, or at
