@@ -469,6 +469,20 @@ test('privacy options of exactly SELF_ONLY raise the audit flag and one note', a
   });
 });
 
+test('cc-e1: duplicate SELF_ONLY entries still warn about the audit', async () => {
+  await withCtx({}, async (ctx) => {
+    const options = ['SELF_ONLY', 'SELF_ONLY'];
+    const stub = fakeApi({
+      creator: () => creatorResponse({ privacy_level_options: options }),
+    });
+    const result = await withFetch(stub, () => creatorInfo(ctx));
+    const data = dataOf(result);
+    assert.deepEqual(data.creator.privacy_level_options, ['SELF_ONLY']);
+    assert.equal(data.audit_restrictions_active, true);
+    assert.match(hintsOf(result)[0]?.text ?? '', /SELF_ONLY/u);
+  });
+});
+
 test('a creator info read delays on a drained bucket instead of refusing', async () => {
   await withCtx({}, async (ctx, clock) => {
     drainPublishBucket(ctx);

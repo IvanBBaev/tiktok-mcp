@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Repeated `SELF_ONLY` entries no longer hide the audit warning in creator
+  info or direct post previews. Empty or padded privacy choices are rejected.
 - Creator info and direct posts reject malformed comment, duet and stitch
   switches before treating a disabled interaction as available.
 - User info rejects negative, fractional or imprecise profile counts when

@@ -835,7 +835,7 @@ Notes:
   comment_disabled, duet_disabled, stitch_disabled,
   max_video_post_duration_sec }, audit_restrictions_active: boolean }` — the
   derived flag is `true` when the options are exactly `["SELF_ONLY"]`, with an
-  explanatory `note` hint.
+  explanatory `note` hint. Repeated options count once, in first-seen order.
 - **Errors:** shared catalog (notably `missing_scope` on draft-only
   profiles — the draft tools' descriptions tell the model it never needs this
   call). Under local rate pressure this tool waits for a bucket token up to

@@ -1065,14 +1065,16 @@ test('a preview without privacy_level returns the options and NO plan_id', async
 
 test('an unaudited account carries the SELF_ONLY warning on every preview shape', async () => {
   await withCtx({}, async (ctx) => {
+    const options = ['SELF_ONLY', 'SELF_ONLY'];
     const stub = fakeApi({
-      creator: () => creatorResponse({ privacy_level_options: ['SELF_ONLY'] }),
+      creator: () => creatorResponse({ privacy_level_options: options }),
     });
     await withFetch(stub, async () => {
       const complete = await run(ctx, previewArgs());
       const incomplete = await run(ctx, previewArgs({ privacy_level: undefined }));
       for (const result of [complete, incomplete]) {
         assert.equal(previewOf(result).audit_restrictions_active, true);
+        assert.deepEqual(previewOf(result).creator.privacy_level_options, ['SELF_ONLY']);
         assert.ok(hintsOf(result).some((hint) => hint.text.includes('SELF_ONLY')));
       }
     });

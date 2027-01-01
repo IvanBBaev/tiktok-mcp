@@ -167,10 +167,16 @@ function readText(value: unknown): string {
  * visibility the account does not have.
  */
 function readPrivacyOptions(value: unknown): readonly string[] {
-  if (!Array.isArray(value) || value.some((option) => typeof option !== 'string')) {
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (level) => typeof level !== 'string' || level === '' || level !== level.trim(),
+    )
+  ) {
     throw malformedPayload(CREATOR_INFO_PATH, 'privacy_level_options string array');
   }
-  return value as readonly string[];
+  // Repeated SELF_ONLY entries still describe a single choice (CC-E1).
+  return [...new Set(value as readonly string[])];
 }
 
 // CC-E4: an omitted switch defaults to false. A malformed switch such as

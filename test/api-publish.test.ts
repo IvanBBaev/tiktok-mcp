@@ -174,6 +174,36 @@ test('privacy_level_options must be a string array', async () => {
   });
 });
 
+test('cc-e1: creator choices stay distinct and preserve first-seen order', async () => {
+  const options = ['SELF_ONLY', 'FUTURE_LEVEL', 'SELF_ONLY', 'PUBLIC_TO_EVERYONE'];
+  const stub = scriptFetch([ttEnvelope({ privacy_level_options: options })]);
+  const info = await withFetch(stub, async () => getCreatorInfo(apiCtx()));
+  assert.deepEqual(info.privacyLevelOptions, [
+    'SELF_ONLY',
+    'FUTURE_LEVEL',
+    'PUBLIC_TO_EVERYONE',
+  ]);
+  assert.equal(auditRestrictionsActive(info), false);
+});
+
+test('cc-e1: empty or padded privacy options cannot mask a restriction', async () => {
+  for (const option of ['', ' ', ' SELF_ONLY', 'private-marker ']) {
+    const stub = scriptFetch([
+      ttEnvelope({ privacy_level_options: ['SELF_ONLY', option] }),
+    ]);
+    await withFetch(stub, async () => {
+      await assert.rejects(getCreatorInfo(apiCtx()), (error: unknown) => {
+        assert.ok(isTikTokError(error));
+        assert.equal(error.code, 'upstream_error');
+        assert.equal(error.retryable, false);
+        assert.match(error.message, /privacy_level_options/);
+        assert.doesNotMatch(error.message, /private-marker/);
+        return true;
+      });
+    });
+  }
+});
+
 test('audit_restrictions_active is true exactly when SELF_ONLY is the only option', () => {
   assert.equal(
     auditRestrictionsActive(creator({ privacyLevelOptions: ['SELF_ONLY'] })),

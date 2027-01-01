@@ -248,6 +248,8 @@ Fields:
   `FOLLOWER_OF_CREATOR`, `SELF_ONLY`. **The privacy level sent in a post must
   be one of these.** For unaudited clients only `SELF_ONLY` is returned (§ 7).
   Private accounts get `FOLLOWER_OF_CREATOR` instead of `PUBLIC_TO_EVERYONE`.
+  Repeated options appear once in their original order. Empty or padded
+  options return `upstream_error` before a visibility choice is offered.
 - `comment_disabled`, `duet_disabled`, `stitch_disabled` — creator-level
   switches (`duet`/`stitch` are `true` for private accounts). An omitted
   switch defaults to `false`. A supplied non-boolean returns `upstream_error`
