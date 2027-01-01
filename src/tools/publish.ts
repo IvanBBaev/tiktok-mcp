@@ -96,6 +96,21 @@ const ISO_UTC_TIMESTAMP =
   /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
 const MAX_LIMIT = 100;
 
+/** The part Date.parse drops, in nanoseconds within its epoch millisecond. */
+function subMillisecondNs(value: string): number {
+  const digits = /\.\d{3}(\d{1,6})/.exec(value)?.[1];
+  return digits === undefined ? 0 : Number(digits.padEnd(6, '0'));
+}
+
+function journalInstant(value: string): { ms: number; ns: number } | undefined {
+  if (!ISO_UTC_TIMESTAMP.test(value)) return undefined;
+  const ms = parseCalendarInstant(value);
+  const ns = subMillisecondNs(value);
+  // Only exact midnight can be written as 24:00.
+  if (!Number.isFinite(ms) || (value.includes('T24:') && ns > 0)) return undefined;
+  return { ms, ns };
+}
+
 const DESCRIPTION =
   "Read this server's local, append-only journal of publish attempts: timestamp, account, " +
   'tool, title excerpt, publish_id, and outcome. Outcomes: "ok" (upstream accepted the ' +
@@ -645,13 +660,8 @@ export const listPublishJournalTool = defineTool<ListJournalInput, ListJournalDa
     // Strict on the form, not only on parseability: `Date.parse` also takes
     // "1" or "Jan 1 2026", and reads a zone-less date-time in the host's local
     // time — a window shifted by the UTC offset. A date alone is UTC midnight.
-    const sinceMs =
-      args.since === undefined
-        ? undefined
-        : ISO_UTC_TIMESTAMP.test(args.since)
-          ? parseCalendarInstant(args.since)
-          : Number.NaN;
-    if (sinceMs !== undefined && !Number.isFinite(sinceMs))
+    const since = args.since === undefined ? undefined : journalInstant(args.since);
+    if (args.since !== undefined && since === undefined)
       return {
         ok: false,
         error: invalidParamsError(
@@ -680,11 +690,13 @@ export const listPublishJournalTool = defineTool<ListJournalInput, ListJournalDa
     const matching = attempts.filter((attempt) => {
       if (locked !== undefined && attempt.profile !== locked) return false;
       if (account !== undefined && attempt.profile !== account) return false;
-      if (sinceMs === undefined) return true;
-      const at = Date.parse(attempt.ts);
-      // An unparsable timestamp survived the record validator but cannot be
-      // compared; keeping it out of a bounded window is the honest answer.
-      return Number.isFinite(at) && at >= sinceMs;
+      if (since === undefined) return true;
+      // The record validator only requires a string. Do not let Date.parse
+      // roll an invalid day forward or interpret a missing zone as local time.
+      const at = journalInstant(attempt.ts);
+      if (at === undefined) return false;
+      // Adding the fraction to epoch milliseconds would round away nanoseconds.
+      return at.ms === since.ms ? at.ns >= since.ns : at.ms > since.ms;
     });
 
     const limit = args.limit ?? DEFAULT_LIMIT;

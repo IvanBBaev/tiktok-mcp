@@ -157,6 +157,9 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- The publish journal now respects all nine fractional digits of a `since`
+  timestamp. An earlier attempt within the same millisecond could appear in
+  the results and inflate the matching count.
 - Publish status and completed posting tools now omit an invalid first public
   post ID while keeping the observed status. A malformed response could
   previously show a rounded fraction or an object as the post ID.

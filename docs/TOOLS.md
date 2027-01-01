@@ -926,6 +926,9 @@ Notes:
   outcome, error_code? }], meta: { journal_path, total_matching,
   skipped_lines } }` — `skipped_lines` counts torn-tail or
   unknown-version lines the reader ignored.
+- The inclusive `since` filter compares up to nine fractional digits before
+  counting matches or applying `limit`. For example, an entry at
+  `12:00:00.123Z` precedes a bound of `12:00:00.123000001Z` on the same day.
 - **Outcome presentation (normative):** entries are folded from
   intent/outcome record pairs by `attempt_id`. The read-side outcome
   vocabulary is exactly `ok` · `error` · `upload_failed` · `unknown`. The

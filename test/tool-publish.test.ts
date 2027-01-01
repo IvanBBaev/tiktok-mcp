@@ -420,6 +420,64 @@ test('since is inclusive of its own instant', async () => {
   );
 });
 
+test('since compares all fractional digits before counting and limiting', async () => {
+  const since = '2026-01-01T14:05:00.123000002+02:00';
+  const exact = '2026-01-01T12:05:00.123000002Z';
+  const later = '2026-01-01T12:05:00.123001Z';
+  const result = await withJournal(
+    [
+      { attemptId: 'A1', ts: '2026-01-01T12:05:00.123Z', outcome: 'ok' },
+      { attemptId: 'A2', ts: exact, outcome: 'ok' },
+      { attemptId: 'A3', ts: later, outcome: 'ok' },
+    ],
+    async (ctx) => listPublishJournalTool.handler({ since, limit: 1 }, ctx),
+  );
+  const data = dataOf(result);
+  assert.equal(data.meta.total_matching, 2);
+  assert.deepEqual(
+    data.entries.map((entry) => entry.ts),
+    [later],
+  );
+});
+
+test('since excludes rolled dates and local times only on bounded reads', async () => {
+  const since = '2026-03-01T00:00:00.123000001Z';
+  const exact = '2026-03-01T02:00:00.123000001+02:00';
+  await withJournal(
+    [
+      { attemptId: 'A1', ts: exact, outcome: 'ok' },
+      { attemptId: 'A2', ts: '2026-02-29T00:00:00.123000001Z', outcome: 'ok' },
+      { attemptId: 'A3', ts: '2026-03-01T24:00:00.000000001Z', outcome: 'ok' },
+      { attemptId: 'A4', ts: '2026-03-03T03:04:05', outcome: 'ok' },
+    ],
+    async (ctx) => {
+      const all = dataOf(await listPublishJournalTool.handler({}, ctx));
+      assert.equal(all.entries.length, 4);
+      const data = dataOf(await listPublishJournalTool.handler({ since, limit: 1 }, ctx));
+      assert.equal(data.meta.total_matching, 1);
+      assert.equal(data.meta.skipped_lines, 0);
+      assert.equal(data.entries[0]?.ts, exact);
+    },
+  );
+});
+
+test('since compares fractions on either side of the Unix epoch', async () => {
+  const midnight = '1970-01-01T00:00:00Z';
+  const result = await withJournal(
+    [
+      { attemptId: 'A1', ts: '1969-12-31T23:59:59.999Z', outcome: 'ok' },
+      { attemptId: 'A2', ts: midnight, outcome: 'ok' },
+      { attemptId: 'A3', ts: 'not-a-time', outcome: 'ok' },
+    ],
+    async (ctx) =>
+      listPublishJournalTool.handler({ since: '1969-12-31T23:59:59.999999999Z' }, ctx),
+  );
+  assert.deepEqual(
+    dataOf(result).entries.map((entry) => entry.ts),
+    [midnight],
+  );
+});
+
 test('an unparsable since is an argument error, not an empty answer', async () => {
   const result = await withJournal(
     [{ attemptId: 'A1', ts: AT(0), outcome: 'ok' }],
@@ -444,6 +502,8 @@ test('since is strict on its form: what Date.parse merely tolerates is refused',
     '2026-13-45',
     '2026-02-29',
     '2026-04-31T00:30:00+02:00',
+    '2026-01-01T24:00:00.000000001Z',
+    '2026-01-01T12:05:00.1234567890Z',
   ]) {
     const result = await withJournal(
       [{ attemptId: 'A1', ts: AT(0), outcome: 'ok' }],
@@ -462,6 +522,8 @@ test('since takes a bare date as UTC midnight, and a Z or an explicit offset', a
     ['2024-02-29T00:30:00+02:00', [AT(10), AT(5), AT(0)]],
     ['2026-01-01T12:05Z', [AT(10), AT(5)]],
     ['2026-01-01T12:05:00.000Z', [AT(10), AT(5)]],
+    ['2026-01-01T12:05:00.000000000Z', [AT(10), AT(5)]],
+    ['2026-01-01T12:05:00.000000001Z', [AT(10)]],
     ['2026-01-01T14:05:00+02:00', [AT(10), AT(5)]],
     ['2026-01-01T07:10:00-05:00', [AT(10)]],
   ];
