@@ -146,6 +146,24 @@ test('has_more without a usable cursor advertises no resume token', async () => 
   assert.match(result.hints?.[0]?.text ?? '', /no usable pagination cursor/);
 });
 
+test('cc-c3: a fractional cursor cannot resume a list in either mode', async () => {
+  for (const fetch_all of [false, true]) {
+    const stub = scriptFetch([page(['v1'], 1.5, true), page(['v2'], 0, false)]);
+    const result = await list({ fetch_all }, stub);
+    const data = listData(result);
+    assert.equal(stub.calls.length, 1);
+    assert.deepEqual(
+      data.videos.map((video) => video.id),
+      ['v1'],
+    );
+    assert.deepEqual(data.meta, {
+      has_more: true,
+      truncation: { truncated: true, reason: 'cursor_stuck', returned: 1 },
+    });
+    assert.match(result.hints?.[0]?.text ?? '', /no usable pagination cursor/);
+  }
+});
+
 test('cc-c3: manual paging does not send the caller back to the same page', async () => {
   const cursor = 'upstream-marker';
   const stub = scriptFetch([page(['v1'], cursor, true)]);

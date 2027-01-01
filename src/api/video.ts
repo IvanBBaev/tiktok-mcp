@@ -158,7 +158,9 @@ function cursorForRequest(cursor: string): string | number {
  */
 function readCursor(cursor: unknown): string {
   if (typeof cursor === 'string') return cursor;
-  if (typeof cursor === 'number') return String(cursor);
+  // The HTTP reader preserves long integer literals as exact strings. A
+  // fraction or overflowing exponent must not become a made-up resume token.
+  if (typeof cursor === 'number' && Number.isSafeInteger(cursor)) return String(cursor);
   return '';
 }
 

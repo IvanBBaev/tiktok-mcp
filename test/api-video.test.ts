@@ -197,6 +197,28 @@ test('cc-c1: the response cursor is carried as an opaque string, never parsed', 
   );
 });
 
+test('cc-c1: numeric cursors need exact integers while strings stay opaque', async () => {
+  // Use wire text to preserve both the overflow and the exact int64 digits.
+  for (const [raw, expected] of [
+    ['1.5', ''],
+    ['1e309', ''],
+    ['1e30', ''],
+    ['"1.5"', '1.5'],
+    ['"Infinity"', 'Infinity'],
+    ['9007199254740991', '9007199254740991'],
+    ['9007199254740993', '9007199254740993'],
+  ] as const) {
+    const body =
+      '{"data":{"videos":[],"has_more":true,"cursor":' + raw + '},"error":{"code":"ok"}}';
+    const stub = scriptFetch([
+      new Response(body, { headers: { 'content-type': 'application/json' } }),
+    ]);
+    const page = await withFetch(stub, async () => listVideos(apiCtx(), {}));
+    assert.equal(page.cursor, expected, raw);
+    assert.equal(page.hasMore, true);
+  }
+});
+
 test('cc-c2: an empty page with has_more true is legal, not an error', async () => {
   const stub = scriptFetch([ttEnvelope({ cursor: 5, has_more: true })]);
   const page = await withFetch(stub, async () => listVideos(apiCtx(), {}));

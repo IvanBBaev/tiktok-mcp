@@ -473,6 +473,22 @@ test('HTTP helpers preserve out-of-range integer digits and omit opaque URL quer
   );
 });
 
+test('cc-c1: rounded fractions cannot turn into safe integer cursors', () => {
+  const rounded = ['1712345678000.00001', '1e-400', '-1e-400', '9.99999999999999999E-1'];
+  for (const raw of rounded) {
+    assert.deepEqual(parseJsonBody(`{"data":{"cursor":${raw},"count":1e-400}}`), {
+      ok: true,
+      value: { data: { count: 0 } },
+    });
+  }
+  for (const raw of ['10', '10.00', '1.0e1', '1000E-2']) {
+    assert.deepEqual(parseJsonBody(`{"cursor":${raw}}`), {
+      ok: true,
+      value: { cursor: 10 },
+    });
+  }
+});
+
 test('assertAllowedUrl accepts the api host and hands back the parsed URL', () => {
   const parsed = assertAllowedUrl(`${API_URL}?fields=open_id`, 'api');
   assert.equal(parsed.hostname, 'open.tiktokapis.com');

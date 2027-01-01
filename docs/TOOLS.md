@@ -776,9 +776,11 @@ Notes:
   Each row keeps the video ID and only the selected fields present in the
   response. The default selection excludes embed markup and cover URLs.
 - **Errors:** shared catalog only. If `has_more` is true but the continuation
-  is missing or repeats a cursor sent in this call, both manual paging and
-  `fetch_all` report `cursor_stuck` with a `note` and omit the continuation
-  (CC-C3). The current page's videos remain available.
+  is missing, is an unusable number or repeats a cursor sent in this call,
+  both manual paging and `fetch_all` report `cursor_stuck` with a `note`
+  and omit the continuation (CC-C3). The current page's videos remain
+  available. Fractional numbers and overflowing exponents cannot supply a
+  cursor. Opaque strings and exact integer digits are preserved (CC-C1).
 
 ### 3.4 `tiktok_query_videos`
 
@@ -1402,7 +1404,7 @@ Notes:
   toward the cap. Aggregates and rankings use the first in-window row per
   video ID. A cap that cuts the window
   reports `truncation.reason: "item_cap"` and a `note`: the figures then cover
-  the newest part of the window only. A non-advancing cursor reports
+  the newest part of the window only. An unusable or repeated cursor reports
   `cursor_stuck` (as § 3.3). Neither carries a `resume_cursor` — an aggregate
   cannot be resumed.
 - **Errors:** shared catalog; `invalid_params` for an unparseable `since` /

@@ -622,6 +622,22 @@ test('a cursor that does not advance stops the walk and is reported', async () =
   );
 });
 
+test('cc-c3: an invalid numeric cursor preserves only confirmed figures', async () => {
+  const stub = scriptFetch([
+    page([video('a', undefined, 7)], 1.5, true),
+    page([video('b', undefined, 11)], 0, false),
+  ]);
+  const data = dataOf(await run({}, stub));
+  assert.equal(stub.calls.length, 1);
+  assert.equal(data.summary.views, 7);
+  assert.equal(data.meta.scanned, 1);
+  assert.deepEqual(data.meta.truncation, {
+    truncated: true,
+    reason: 'cursor_stuck',
+    returned: 1,
+  });
+});
+
 test('a missing cursor past the since bound does not truncate a complete window', async () => {
   const stub = scriptFetch([
     ttEnvelope({ videos: [video('a', '2026-09-01T00:00:00Z', 1)], has_more: true }),

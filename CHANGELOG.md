@@ -168,6 +168,8 @@ plumbing stay in the commit history where they belong.
   duplicate updates and keeps the first read silent.
 - Resource reads and subscriptions now reject whitespace-only `account`
   values that could select the default profile or drop a journal filter.
+- Video lists and analytics keep the current page and report partial results
+  when a fractional or overflowing cursor prevents reliable pagination.
 - Video list recovery now explains how to retry with manual paging when
   the response budget removes a continuation or the first page exceeds
   the item cap without a starting cursor.

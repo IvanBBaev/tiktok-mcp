@@ -40,7 +40,14 @@ export function asString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-/** CC-B2: a body that is not JSON is an outcome, not an exception. */
+/** Check the digits after the decimal point once the JSON exponent is applied. */
+function hasFractionalPart(source: string): boolean {
+  const [mantissa = '', exponent = '0'] = source.split(/[eE]/);
+  const [whole = '', fraction = ''] = mantissa.split('.');
+  const places = fraction.length - Number(exponent);
+  return places > 0 && /[1-9]/.test((whole + fraction).slice(-places));
+}
+
 /**
  * TikTok ids are int64 and some arrive as bare JSON numbers
  * (`publicaly_available_post_id`). Past 2^53 a `number` silently rounds to a
@@ -49,10 +56,20 @@ export function asString(value: unknown): string | undefined {
  * source-text context (Node 22+).
  */
 function keepUnsafeIntegers(
-  _key: string,
+  key: string,
   value: unknown,
   context: { source: string },
 ): unknown {
+  // CC-C1: 1e-400 parses as 0, a valid but unrelated cursor. Only the reviver
+  // can still tell whether a safe integer came from a fractional wire value.
+  if (
+    key === 'cursor' &&
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    hasFractionalPart(context.source)
+  ) {
+    return undefined;
+  }
   return typeof value === 'number' &&
     !Number.isSafeInteger(value) &&
     /^-?\d+$/.test(context.source)
@@ -60,6 +77,7 @@ function keepUnsafeIntegers(
     : value;
 }
 
+/** CC-B2: a body that is not JSON is an outcome, not an exception. */
 export function parseJsonBody(
   text: string,
 ): { ok: true; value: unknown } | { ok: false } {
