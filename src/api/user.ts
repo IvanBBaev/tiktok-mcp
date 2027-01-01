@@ -77,7 +77,9 @@ export const USER_FIELD_SCOPES: Readonly<Record<UserField, string>> = Object.fre
 
 function validUserValue(field: UserField, value: unknown): boolean {
   if (field === 'is_verified') return typeof value === 'boolean';
-  if (field.endsWith('_count')) return Number.isFinite(value);
+  if (field.endsWith('_count')) {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  }
   return typeof value === 'string';
 }
 

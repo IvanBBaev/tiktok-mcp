@@ -246,6 +246,25 @@ test('an explicit field list narrows the request but keeps the identity fields',
   });
 });
 
+test('cc-c9: reject a fractional profile count only when granted and selected', async () => {
+  const user = { ...UPSTREAM_USER, video_count: 2.5 };
+  const stub = scriptFetch([ttEnvelope({ user }), ttEnvelope({ user })]);
+  await withFetch(stub, async () => {
+    const basic = await withScopes('user.info.basic', async (ctx) =>
+      getUserInfoTool.handler({ fields: ['video_count'] }, ctx),
+    );
+    assert.deepEqual(dataOf(basic).meta.omitted_fields, ['video_count']);
+    assert.equal(dataOf(basic).user.video_count, undefined);
+    await assert.rejects(
+      withScopes(BASELINE_SCOPES, async (ctx) =>
+        getUserInfoTool.handler({ fields: ['video_count'] }, ctx),
+      ),
+      { code: 'upstream_error', retryable: false, message: /user\.video_count/ },
+    );
+  });
+  assert.equal(stub.calls.length, 2);
+});
+
 test('asking twice for a field asks TikTok once', async () => {
   const stub = scriptFetch([ttEnvelope({ user: UPSTREAM_USER })]);
   await withScopes(BASELINE_SCOPES, async (ctx) =>

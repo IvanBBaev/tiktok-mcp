@@ -174,7 +174,8 @@ there.
   Analytics also checks the summed views and combined engagements after
   filtering and deduplication. Two valid counts can add up to an unsafe total.
 - **CC-C9 — malformed profile fields.** Validate selected fields before
-  displaying a profile. Zero counts and a false verification flag are valid.
+  displaying a profile. Counts must be nonnegative safe integers. Zero counts
+  and a false verification flag are valid.
   Ignore malformed extras outside the selection except for `open_id`, which
   the tool always masks.
 

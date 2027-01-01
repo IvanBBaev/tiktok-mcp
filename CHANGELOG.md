@@ -155,6 +155,8 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- User info rejects negative, fractional or imprecise profile counts when
+  requested and granted. Invalid counts outside the selection stay ignored.
 - Video analytics now reports an error when views or engagements add up
   to an unsafe integer, avoiding silently rounded totals.
 - Video lists and queries reject negative or fractional counts before they

@@ -154,6 +154,10 @@ test('cc-c9: a malformed selected value fails without quoting its contents', asy
     ['following_count', null],
     ['likes_count', false],
     ['video_count', {}],
+    ['follower_count', -1],
+    ['following_count', 0.5],
+    ['likes_count', Number.MAX_SAFE_INTEGER + 1],
+    ['video_count', -2],
   ] as const) {
     const stub = scriptFetch([ttEnvelope({ user: { [field]: value } })]);
     await withFetch(stub, async () => {
@@ -179,6 +183,21 @@ test('cc-c9: omitted fields, false and zero survive malformed extras', async () 
   assert.equal(result.is_verified, false);
   assert.equal(result.video_count, 0);
   assert.equal(result.username, undefined);
+});
+
+test('cc-c9: keep exact profile counts and ignore invalid unselected counters', async () => {
+  const user = {
+    follower_count: Number.MAX_SAFE_INTEGER,
+    following_count: 0,
+    likes_count: -1,
+    video_count: 1.5,
+  };
+  const stub = scriptFetch([ttEnvelope({ user })]);
+  const result = await withFetch(stub, async () =>
+    getUserInfo(apiCtx(), ['follower_count', 'following_count']),
+  );
+  assert.equal(result.follower_count, Number.MAX_SAFE_INTEGER);
+  assert.equal(result.following_count, 0);
 });
 
 test('a user object can omit an unrequested identifier', async () => {
