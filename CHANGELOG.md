@@ -193,6 +193,8 @@ plumbing stay in the commit history where they belong.
   still consume the scan budget.
 - Video lists and queries reject wrongly typed fields. Analytics no longer
   treats a malformed view count as zero.
+- Video lists and queries now ignore malformed creation times when the caller
+  did not request that field. Default reads and analytics still validate it.
 - Video queries reject duplicate and unrequested response IDs before
   reporting how many requested videos were found.
 - Manual video paging now flags missing or repeated continuation tokens and

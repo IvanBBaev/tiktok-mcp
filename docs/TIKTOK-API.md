@@ -203,7 +203,8 @@ user at consent time. A granted-scope mismatch surfaces as
   `create_time` descending. Only **public** videos of the authorized user.
   A `videos[]` entry that is not an object with a string `id` makes the whole
   answer a malformed payload (`upstream_error`), on this endpoint and on
-  `video/query`. Requested optional fields can be absent. When present,
+  `video/query`. Ignore unrequested fields, including `create_time`, on both
+  endpoints. Requested optional fields can be absent. When present,
   counters must be nonnegative safe integers, dimensions and duration must
   be finite numbers, creation time must be a representable whole Unix second,
   and text and links must be strings (CC-C8). Whole-number checks for video

@@ -117,6 +117,30 @@ test('a plain call fetches one page and reports the end of the list', async () =
   assert.equal(result.hints, undefined);
 });
 
+test('cc-c8: an unsolicited timestamp cannot discard a list or query result', async () => {
+  const row = { id: 'v2', title: 'second', create_time: null };
+  const stub = scriptFetch([
+    page(['v1'], 7, true),
+    ttEnvelope({ videos: [row], has_more: false }),
+    ttEnvelope({ videos: [row] }),
+  ]);
+  const result = await list({ fetch_all: true, fields: ['title'] }, stub);
+  assert.deepEqual(listData(result), {
+    videos: [
+      { id: 'v1', title: 'title v1' },
+      { id: 'v2', title: 'second' },
+    ],
+    meta: { has_more: false },
+  });
+  const queried = await withFetch(stub, async () =>
+    queryVideosTool.handler({ video_ids: ['v2', 'v3'], fields: ['title'] }, toolCtx()),
+  );
+  assert.deepEqual(queryData(queried), {
+    videos: [{ id: 'v2', title: 'second' }],
+    meta: { requested: 2, returned: 1, missing_ids: ['v3'] },
+  });
+});
+
 test('cc-c1: the next cursor is handed back exactly as TikTok sent it', async () => {
   const stub = scriptFetch([page(['v1'], 1712345678000, true)]);
   const result = await list({}, stub);

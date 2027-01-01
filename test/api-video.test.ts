@@ -100,6 +100,9 @@ test('cc-c8: list and query reject malformed selected video fields', async () =>
   for (const [field, value] of [
     ['title', { text: 'private-marker' }],
     ['share_url', ['private-marker']],
+    ['create_time', 'private-marker'],
+    ['create_time', 1.25],
+    ['create_time', 8_640_000_000_001],
     ['view_count', 'private-marker'],
     ['view_count', -1],
     ['like_count', 0.5],

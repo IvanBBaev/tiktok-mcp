@@ -167,6 +167,10 @@ function readCursor(cursor: unknown): string {
 function validVideoValue(field: VideoField, value: unknown): boolean {
   if (!NUMERIC_VIDEO_FIELDS.has(field)) return typeof value === 'string';
   if (typeof value !== 'number') return false;
+  // Analytics selects this field and needs whole seconds it can format as UTC.
+  if (field === 'create_time') {
+    return Number.isSafeInteger(value) && isRenderableUnixTime(value);
+  }
   // A negative counter would become zero in analytics. A fraction would
   // survive into totals and rankings as part of a view, like, comment or share.
   return field.endsWith('_count')
@@ -194,15 +198,7 @@ function readVideos(
     ) {
       throw malformedPayload(endpoint, 'videos[].id');
     }
-    // Undated videos are valid. A supplied timestamp must survive UTC formatting.
     const source = video as Video;
-    const seconds = source.create_time;
-    if (
-      seconds !== undefined &&
-      (!Number.isSafeInteger(seconds) || !isRenderableUnixTime(seconds))
-    ) {
-      throw malformedPayload(endpoint, 'videos[].create_time');
-    }
     // Unrequested embed snippets and temporary URLs can otherwise crowd
     // selected fields out of a size-limited response.
     const row: Video = { id: source.id };
