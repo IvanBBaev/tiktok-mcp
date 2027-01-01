@@ -114,6 +114,8 @@ export interface VideoAnalyticsData {
     until?: string;
     /** Public videos read from TikTok before the window was applied. */
     scanned: number;
+    /** Unique videos in the totals without a date for the calendar breakdowns. */
+    undated?: number;
     /** The `top` actually used — present only when the requested one was clamped. */
     top?: number;
     truncation?: TruncationInfo;
@@ -392,6 +394,7 @@ export function computeAnalytics(
 interface Scan {
   videos: Video[];
   scanned: number;
+  undated: number;
   /** The cap ended the walk while older videos inside the window remained. */
   capped: boolean;
   /** A missing or repeated token prevented further paging. */
@@ -400,8 +403,8 @@ interface Scan {
 
 /**
  * Read the list newest first until it ends, the window's lower bound is passed,
- * or the cap is reached. Only videos inside `[since, until]` are kept; `scanned`
- * counts everything read, so the caller can see what the window cost.
+ * or the cap is reached. Keep videos inside `[since, until]` and count those
+ * retained without a date separately. `scanned` counts everything read.
  */
 async function scan(
   ctx: ToolCtx,
@@ -409,8 +412,10 @@ async function scan(
   until: number | undefined,
 ): Promise<Scan> {
   const cap = ctx.api.settings.fetchAllCap;
-  const kept: Video[] = [];
-  const counted = new Set<string>();
+  const candidates: Video[] = [];
+  const dated = new Set<string>();
+  // An undated first row is provisional. A null entry rules it out in either order.
+  const provisional = new Map<string, Video | null>();
   let scanned = 0;
   const seen = new Set<string>();
   let cursor: string | undefined;
@@ -431,16 +436,25 @@ async function scan(
     for (const video of page.videos.slice(0, room)) {
       scanned += 1;
       const time = video.create_time;
-      if (since !== undefined && time !== undefined && time < since) {
-        passedSince = true;
+      const older = since !== undefined && time !== undefined && time < since;
+      if (older || (until !== undefined && time !== undefined && time > until)) {
+        provisional.set(video.id, null);
+        if (older) {
+          passedSince = true;
+          break;
+        }
         continue;
       }
-      if (until !== undefined && time !== undefined && time > until) continue;
-      // Pages can overlap. Count the first in-window snapshot of each video,
-      // but every row still consumes the scan budget.
-      if (counted.has(video.id)) continue;
-      counted.add(video.id);
-      kept.push(video);
+      // Keep the first dated candidate even if an earlier undated row still
+      // qualifies. A later page may rule out just that undated row.
+      if (dated.has(video.id)) continue;
+      if (time === undefined) {
+        if (provisional.has(video.id)) continue;
+        provisional.set(video.id, video);
+      } else {
+        dated.add(video.id);
+      }
+      candidates.push(video);
     }
     ctx.progress?.(scanned, cap);
     // Even a final page can exceed max_count and leave rows unscanned.
@@ -455,9 +469,15 @@ async function scan(
     cursor = page.cursor;
   }
 
+  // Filtering in scan order preserves the order of tied rankings.
+  const videos = candidates.filter((video) => {
+    const first = provisional.get(video.id);
+    return first ? video === first : video.create_time !== undefined;
+  });
   return {
-    videos: kept,
+    videos,
     scanned,
+    undated: videos.filter((video) => video.create_time === undefined).length,
     capped: hasMore && !passedSince && problem === undefined,
     problem,
   };
@@ -596,6 +616,20 @@ export const getVideoAnalyticsTool = defineTool<VideoAnalyticsInput, VideoAnalyt
           ? stuckNote(walk.scanned, walk.problem)
           : capNote(ctx.api.settings.fetchAllCap),
       );
+    }
+
+    if (walk.undated > 0) {
+      meta.undated = walk.undated;
+      if (since !== undefined || until !== undefined) {
+        const noun = walk.undated === 1 ? 'video' : 'videos';
+        hints.push({
+          type: 'note',
+          text:
+            `The totals include ${walk.undated} undated ${noun}. ` +
+            'Posts without dates may fall outside the requested window and are ' +
+            'excluded from period and posting-time breakdowns.',
+        });
+      }
     }
 
     const result: ToolResult<VideoAnalyticsData> = {

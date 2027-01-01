@@ -14,6 +14,8 @@ plumbing stay in the commit history where they belong.
 
 ### Added
 
+- Video analytics reports how many videos in the totals have no creation
+  date and warns when their inclusion could affect a date-filtered report.
 - **DNS resolve-and-pin for outbound requests.** API calls and upload chunk
   PUTs now resolve the TikTok hostname once, refuse any private or reserved
   answer, and pin the connection to the vetted addresses, so a DNS-rebinding

@@ -352,13 +352,137 @@ test('a bare-date until includes that whole UTC day', async () => {
       false,
     ),
   ]);
-  const data = dataOf(await run({ until: '2026-10-19' }, stub));
+  const result = await run({ until: '2026-10-19' }, stub);
+  const data = dataOf(result);
 
   assert.deepEqual(
     data.top_videos.map((row) => row.id),
     ['last-second', 'undated'],
   );
   assert.equal(data.meta.until, '2026-10-19T23:59:59.000Z');
+  assert.equal(data.meta.undated, 1);
+  assert.match(result.hints?.[0]?.text ?? '', /outside the requested window/);
+});
+
+test('undated counts respect page overlap even with top zero', async () => {
+  const first = video('first', undefined, 7);
+  const dated = video('dated', '2026-10-02T00:00:00Z', 5);
+  const stub = scriptFetch([
+    page([first, dated], 7, true),
+    page(
+      [
+        first,
+        video('dated', undefined, 99),
+        video('first', '2026-10-01T00:00:00Z', 42),
+        video('last', undefined, 3),
+      ],
+      0,
+      false,
+    ),
+  ]);
+  const result = await run({ since: '2026-10-01', top: 0 }, stub);
+  const data = dataOf(result);
+  assert.equal(data.meta.scanned, 6);
+  assert.equal(data.meta.undated, 2);
+  assert.equal(data.summary.video_count, 3);
+  assert.equal(data.summary.views, 15);
+  assert.equal(data.periods[0]?.views, 5);
+  assert.deepEqual(data.top_videos, []);
+  assert.equal(data.meta.truncation, undefined);
+  assert.match(result.hints?.[0]?.text ?? '', /include 2 undated videos/);
+});
+
+test('undated counts preserve the clamp and partial list warnings', async () => {
+  const stub = scriptFetch([page([video('first', undefined, 7)], 7, true)]);
+  const result = await run(
+    { since: '2026-10-01', top: 50 },
+    stub,
+    toolCtx({ TT_FETCH_ALL_CAP: '1' }),
+  );
+  assert.equal(dataOf(result).meta.truncation?.reason, 'item_cap');
+  assert.equal(result.hints?.length, 3);
+  assert.match(result.hints?.[0]?.text ?? '', /top 50 is outside/);
+  assert.match(result.hints?.[1]?.text ?? '', /TT_FETCH_ALL_CAP/);
+  assert.match(result.hints?.[2]?.text ?? '', /include 1 undated video\./);
+});
+
+test('undated copies cannot bring an excluded video back past until', async () => {
+  const after = video('after', '2026-10-20T00:00:00Z', 20);
+  const missing = video('after', undefined, 30);
+  const edge = video('last', '2026-10-19T23:59:59Z', 4);
+  for (const [first, second] of [
+    [after, missing],
+    [missing, after],
+  ] as const) {
+    const stub = scriptFetch([page([first], 7, true), page([second, edge], 0, false)]);
+    const result = await run({ until: '2026-10-19' }, stub);
+    const data = dataOf(result);
+    assert.equal(data.meta.scanned, 3);
+    assert.equal(data.meta.undated, undefined);
+    assert.equal(data.summary.video_count, 1);
+    assert.equal(data.summary.views, 4);
+    assert.equal(data.top_videos[0]?.id, 'last');
+    assert.equal(result.hints, undefined);
+  }
+});
+
+test('the first older video ends the window before undated rows', async () => {
+  const stub = scriptFetch([
+    page([video('old', undefined, 12)], 7, true),
+    page(
+      [
+        video('edge', '2026-10-01T00:00:00Z', 5),
+        video('old', '2026-09-30T23:59:59Z', 10),
+        video('old', undefined, 15),
+        video('later', undefined, 20),
+      ],
+      7,
+      true,
+    ),
+  ]);
+  const result = await run({ since: '2026-10-01' }, stub);
+  const data = dataOf(result);
+  assert.equal(data.meta.scanned, 3);
+  assert.equal(data.meta.undated, undefined);
+  assert.equal(data.meta.truncation, undefined);
+  assert.equal(data.summary.video_count, 1);
+  assert.equal(data.summary.views, 5);
+  assert.equal(data.top_videos[0]?.id, 'edge');
+  assert.equal(result.hints, undefined);
+});
+
+test('excluding an undated copy preserves the first dated row and ties', async () => {
+  const stub = scriptFetch([
+    page([video('a', undefined, 99), video('b', '2026-10-04T00:00:00Z', 5)], 7, true),
+    page(
+      [
+        video('a', '2026-10-03T00:00:00Z', 5),
+        video('a', '2026-10-02T00:00:00Z', 42),
+        video('a', '2026-09-30T00:00:00Z', 3),
+      ],
+      0,
+      false,
+    ),
+  ]);
+  const result = await run({ since: '2026-10-01' }, stub);
+  const data = dataOf(result);
+  assert.equal(data.meta.scanned, 5);
+  assert.equal(data.meta.undated, undefined);
+  assert.equal(data.summary.views, 10);
+  assert.equal(data.periods[0]?.video_count, 2);
+  assert.deepEqual(
+    data.top_videos.map((row) => row.id),
+    ['b', 'a'],
+  );
+  assert.equal(result.hints, undefined);
+});
+
+test('unbounded analytics report undated videos without a window warning', async () => {
+  const stub = scriptFetch([page([video('first', undefined, 7)], 0, false)]);
+  const result = await run({}, stub);
+  assert.equal(dataOf(result).meta.undated, 1);
+  assert.deepEqual(dataOf(result).periods, []);
+  assert.equal(result.hints, undefined);
 });
 
 test('a date-time until is used exactly as given', async () => {

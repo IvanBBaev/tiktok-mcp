@@ -1394,13 +1394,19 @@ Notes:
   shares, engagement_rate }], periods: [{ period, video_count, views, likes,
   comments, shares, engagement_rate }], posting_times: { by_weekday: [...],
   by_hour: [...] }, meta: { timezone, period, rank_by, since?, until?, scanned,
-  top?, truncation? } }`. `engagement_rate` is `(likes + comments + shares) /
+  undated?, top?, truncation? } }`. `engagement_rate` is `(likes + comments + shares) /
   views` rounded to four decimals, with exact halfway values rounded up. It is
   `null` when there are no views. The summary and posting-time rows round
   `avg_views` to the nearest whole view, with exact halves rounded up.
   Period labels and posting-time slots are in `timezone`. Every timestamp is
   UTC (Conventions).
   Posting-time rows with no videos are omitted.
+  When a video lacks a creation time, it still contributes to totals and
+  rankings but has no period or posting-time slot. If a dated copy of the
+  same video falls outside the window, its undated copies are excluded
+  regardless of page order. `meta.undated` counts the remaining undated
+  videos after deduplication and is omitted when zero. With either date
+  bound, a note warns that they may fall outside the requested window.
 - **Walk:** `video/list` newest first with only the counted fields, ending at the
   end of the list, at the first video older than `since`, or at
   `TT_FETCH_ALL_CAP` rows read (`meta.scanned`). Overlapping rows still count

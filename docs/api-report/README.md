@@ -2755,6 +2755,7 @@ export interface VideoAnalyticsData {
         since?: string;
         until?: string;
         scanned: number;
+        undated?: number;
         top?: number;
         truncation?: TruncationInfo;
     };
