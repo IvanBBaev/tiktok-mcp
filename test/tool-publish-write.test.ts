@@ -2342,6 +2342,31 @@ test('cc-g4: a final chunk whose answer never came is send_ambiguous with its ch
 // wait_for_completion (§ 2.7)
 // ---------------------------------------------------------------------------
 
+test('wait_for_completion keeps completion when the first public id is malformed', async () => {
+  await withCtx({}, async (ctx) => {
+    const stub = fakeApi({
+      status: () =>
+        ttEnvelope({
+          status: 'PUBLISH_COMPLETE',
+          publicaly_available_post_id: [{}, 456],
+        }),
+    });
+    const result = await withFetch(stub, async () => {
+      const preview = previewOf(await run(ctx, previewArgs()));
+      return await run(
+        ctx,
+        previewArgs({ plan_id: preview.plan_id, wait_for_completion: true }),
+      );
+    });
+
+    const data = appliedOf(result);
+    assert.equal(data.status, 'PUBLISH_COMPLETE');
+    assert.ok(!Object.hasOwn(data, 'public_post_id'));
+    assert.equal(countPath(stub, INIT_PATH), 1);
+    assert.ok(hintsOf(result).every((hint) => hint.type !== 'poll'));
+  });
+});
+
 test('wait_for_completion returns the terminal status and the public post id', async () => {
   await withCtx({}, async (ctx) => {
     const stub = fakeApi({

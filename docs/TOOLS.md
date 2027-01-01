@@ -877,7 +877,9 @@ Notes:
   spellings accepted) and is always a string of the exact decimal id: TikTok
   sends these int64 ids as bare JSON numbers, and an integer beyond 2^53 is
   kept as its exact source digits when the response is parsed instead of being
-  rounded to a different id. `fail_recovery` carries the normative text from
+  rounded to a different id. If the first id is malformed, the status is
+  still reported without `public_post_id`. Later ids never replace the first.
+  `fail_recovery` carries the normative text from
   Appendix A for the reported `fail_reason`.
 - **Wait semantics:** terminal-beats-deadline; timeout-is-not-error (§ 2.7).
   On timeout the result carries a `poll` hint with a fresh absolute

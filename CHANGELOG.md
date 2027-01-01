@@ -157,6 +157,9 @@ plumbing stay in the commit history where they belong.
 
 ### Fixed
 
+- Publish status and completed posting tools now omit an invalid first public
+  post ID while keeping the observed status. A malformed response could
+  previously show a rounded fraction or an object as the post ID.
 - Negative video pagination cursors now keep their numeric type within
   JavaScript's safe integer range.
 - Video analytics now rounds average views once for the summary, weekdays and

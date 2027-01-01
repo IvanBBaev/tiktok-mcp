@@ -835,11 +835,18 @@ interface StatusPayload {
  * every consumer — the journal, the result formatter, the share URL — wants
  * text. An id above 2^53 already arrives here as its exact source digits —
  * `core/http` keeps an unsafe integer as a string at parse time, the only point
- * where the precision still exists. Non-numeric entries are echoed as given.
+ * where the precision still exists. Keep the valid prefix only: both tools use
+ * the first position, so a later id cannot stand in for a malformed first one.
  */
 function readPostIds(value: unknown): readonly string[] | undefined {
   if (!Array.isArray(value)) return undefined;
-  return value.map((id) => (typeof id === 'string' ? id : String(id)));
+  const ids: string[] = [];
+  for (const id of value as unknown[]) {
+    if (typeof id === 'string' && /^-?\d+$/.test(id)) ids.push(id);
+    else if (typeof id === 'number' && Number.isSafeInteger(id)) ids.push(String(id));
+    else break;
+  }
+  return ids;
 }
 
 function readCount(value: unknown): number | undefined {

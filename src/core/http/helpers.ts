@@ -97,13 +97,38 @@ export function parseJsonBody(
   text: string,
 ): { ok: true; value: unknown } | { ok: false } {
   if (text.trim() === '') return { ok: false };
+  // The reviver sees each array element before it knows the field name. Mark
+  // rounded fractions on the owning array, then reject them only in post ids.
+  const rounded = new WeakMap<unknown[], number[]>();
+  function revive(
+    this: unknown,
+    key: string,
+    value: unknown,
+    context: { source: string },
+  ): unknown {
+    if (
+      Array.isArray(this) &&
+      typeof value === 'number' &&
+      Number.isSafeInteger(value) &&
+      /[.eE]/.test(context.source) &&
+      hasFractionalPart(context.source)
+    ) {
+      const indices = rounded.get(this) ?? [];
+      indices.push(Number(key));
+      rounded.set(this, indices);
+    }
+    if (
+      Array.isArray(value) &&
+      (key === 'publicaly_available_post_id' || key === 'publicly_available_post_id')
+    ) {
+      for (const index of rounded.get(value) ?? []) value[index] = null;
+    }
+    return keepUnsafeIntegers(key, value, context);
+  }
   try {
     return {
       ok: true,
-      value: JSON.parse(
-        text,
-        keepUnsafeIntegers as Parameters<typeof JSON.parse>[1],
-      ) as unknown,
+      value: JSON.parse(text, revive as Parameters<typeof JSON.parse>[1]) as unknown,
     };
   } catch {
     return { ok: false };

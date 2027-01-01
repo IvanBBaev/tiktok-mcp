@@ -700,6 +700,21 @@ test('public_post_id is omitted when the upstream list is absent or empty', asyn
   });
 });
 
+test('a malformed first public id leaves a completed post without an id', async () => {
+  await withCtx({}, async (ctx) => {
+    const stub = fakeApi({
+      status: () =>
+        ttEnvelope({
+          status: 'PUBLISH_COMPLETE',
+          publicly_available_post_id: [null, 456],
+        }),
+    });
+    const data = dataOf(await runStatus(ctx, stub, { publish_id: PUBLISH_ID }));
+    assert.equal(data.status, 'PUBLISH_COMPLETE');
+    assert.ok(!Object.hasOwn(data, 'public_post_id'));
+  });
+});
+
 test('byte counters travel through only while upstream reports them', async () => {
   await withCtx({}, async (ctx) => {
     const args = { publish_id: PUBLISH_ID, wait_for_completion: false };

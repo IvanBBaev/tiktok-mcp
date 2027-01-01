@@ -489,6 +489,19 @@ test('cc-c1: rounded fractions cannot turn into safe integer cursors', () => {
   }
 });
 
+test('only post id lists mark fractions rounded to whole numbers as invalid', () => {
+  for (const field of ['publicaly_available_post_id', 'publicly_available_post_id']) {
+    const values = '[1e-400,9.99999999999999999E-1,15.00,120e-1,7412345678901234567]';
+    assert.deepEqual(parseJsonBody(`{"${field}":${values},"other":${values}}`), {
+      ok: true,
+      value: {
+        [field]: [null, null, 15, 12, '7412345678901234567'],
+        other: [0, 1, 15, 12, '7412345678901234567'],
+      },
+    });
+  }
+});
+
 test('rounded metrics stay present for validation without changing other fields', () => {
   for (const field of [
     'view_count',

@@ -1017,6 +1017,48 @@ test('getPublishStatus keeps a post id beyond 2^53 digit-exact, and only that', 
   });
 });
 
+test('a malformed post id never substitutes a different id or hides completion', async () => {
+  for (const raw of [
+    'null',
+    'false',
+    '{}',
+    '[12]',
+    '""',
+    '" 12 "',
+    '"not-an-id"',
+    '1.5',
+    '1e500',
+    '1e-400',
+    '123.00000000000000001',
+    '9007199254740993.5',
+  ]) {
+    const body =
+      '{"data":{"status":"PUBLISH_COMPLETE",' +
+      `"publicaly_available_post_id":[${raw},456]},"error":{"code":"ok"}}`;
+    const stub = scriptFetch([
+      new Response(body, { headers: { 'content-type': 'application/json' } }),
+    ]);
+    const result = await withFetch(stub, async () =>
+      getPublishStatus(apiCtx(), 'v_pub~complete'),
+    );
+    assert.equal(result.status, 'PUBLISH_COMPLETE');
+    assert.equal(result.publicPostIds?.[0], undefined, raw);
+  }
+});
+
+test('getPublishStatus retains exact leading ids before a malformed entry', async () => {
+  const stub = scriptFetch([
+    ttEnvelope({
+      status: 'PUBLISH_COMPLETE',
+      publicly_available_post_id: ['007', 12, null, 456],
+    }),
+  ]);
+  const result = await withFetch(stub, async () =>
+    getPublishStatus(apiCtx(), 'v_pub~complete'),
+  );
+  assert.deepEqual(result.publicPostIds, ['007', '12']);
+});
+
 test('getPublishStatus accepts the corrected spelling too, and reports a failure reason', async () => {
   const stub = scriptFetch([
     ttEnvelope({
